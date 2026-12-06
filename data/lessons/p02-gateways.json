@@ -1,0 +1,363 @@
+{
+ "id": "p02-gateways",
+ "part": "platform",
+ "title": "LLM gateways and rate limits",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Tokens per minute, retries, fallbacks: the front door to every model.",
+ "tags": [
+  "gateways-cost",
+  "rpc-reliability"
+ ],
+ "gut": [
+  {
+   "q": "Three teams share one organisation's API limit. The eval team starts a 50,000-case run, and the live chat product starts getting <strong>429s</strong>. What's the real fix?",
+   "opts": [
+    {
+     "html": "Give the chat product more aggressive retries",
+     "correct": false
+    },
+    {
+     "html": "Split the limit: a separate quota per team, enforced before calls reach the provider",
+     "correct": true
+    },
+    {
+     "html": "Ask the provider for a higher limit and hope it holds",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The limit belongs to the organisation, so whoever bursts first takes it from everyone else. Retries only add load. The fix is a quota per team, in a gateway or in the provider's own workspace limits, so the eval run can only spend its own share."
+   ]
+  },
+  {
+   "q": "A gateway enforces a <strong>tokens-per-hour</strong> limit on a streaming call. When does it learn how many tokens that call used?",
+   "opts": [
+    {
+     "html": "Before sending, from the prompt",
+     "correct": false
+    },
+    {
+     "html": "Only after the response completes",
+     "correct": true
+    },
+    {
+     "html": "Never: it only counts requests",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The output length isn't known until the model stops. Envoy AI Gateway's docs say token usage is charged after the response completes, and an admitted stream is not cut off even if it crosses the limit. So a token quota is enforced one request late."
+   ]
+  },
+  {
+   "q": "Your primary provider is down, and the gateway falls back to a second one. Besides staying up, what changes?",
+   "opts": [
+    {
+     "html": "Nothing: the same prompt gives the same answers",
+     "correct": false
+    },
+    {
+     "html": "The model's behaviour and your cache: the backup is a different model, and its prompt cache starts cold",
+     "correct": true
+    },
+    {
+     "html": "Only the price",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A fallback is a different model, so answers, formats and tool calling can differ. And a provider can only reuse prefixes it has seen, so the backup starts with none of yours cached: higher cost and slower first tokens until it warms up."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a Tuesday morning. Three teams call models with the same organisation key: the live chat product, an eval team, and a new agent feature. At ten, the eval team starts a 50,000-case run. Within minutes the chat product is answering users with errors.",
+    "Nobody's code is wrong. The provider's limit belongs to the whole organisation, and the eval run spent it first. The fix isn't in any of the three apps. It's a layer in front of all of them: the gateway."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "One front door for every model call"
+  },
+  {
+   "t": "p",
+   "html": "An <strong>LLM gateway</strong> is a proxy that every model call in your company passes through. Apps talk to it with one API; it holds the real provider keys, decides where each call goes, and records what happened. Open-source ones like LiteLLM and Envoy AI Gateway run in your cluster; hosted ones like <a class=\"src\" href=\"https://developers.cloudflare.com/ai-gateway/\">Cloudflare AI Gateway</a> sit at the edge."
+  },
+  {
+   "t": "p",
+   "html": "Strip away the product names and a gateway does five jobs in order, as the picture shows. The rest of this lesson takes the ones that cause incidents: quotas, routing and fallbacks, and the cost of the gateway itself."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 360\" role=\"img\" aria-label=\"Three apps send calls through one gateway, which checks the key and quota, routes, retries or falls back, caches and logs, then calls one of three model providers\" style=\"color:var(--ink)\"><rect x=\"20\" y=\"50\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"95\" y=\"81\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">chat (live users)</text><path d=\"M172 76 L236 150\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M228.7 146.8 L236 150 L233.9 142.3\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"20\" y=\"150\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"95\" y=\"181\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">eval runs</text><path d=\"M172 176 L236 180\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M228.6 183.0 L236 180 L229.0 176.1\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"20\" y=\"250\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"95\" y=\"281\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">new agent</text><path d=\"M172 276 L236 210\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M233.5 217.6 L236 210 L228.5 212.7\" stroke=\"currentColor\" stroke-opacity=\"0.45\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"240\" y=\"40\" width=\"280\" height=\"290\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.1\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"380\" y=\"66\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">LLM gateway</text><rect x=\"256\" y=\"84\" width=\"248\" height=\"40\" rx=\"7\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"268\" y=\"101\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">1  who is calling?</text><text x=\"268\" y=\"117\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">virtual key per team</text><rect x=\"256\" y=\"132\" width=\"248\" height=\"40\" rx=\"7\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"268\" y=\"149\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">2  over quota or budget?</text><text x=\"268\" y=\"165\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">tokens/min, $ per month</text><rect x=\"256\" y=\"180\" width=\"248\" height=\"40\" rx=\"7\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"268\" y=\"197\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">3  which model?</text><text x=\"268\" y=\"213\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">route, retry, fall back</text><rect x=\"256\" y=\"228\" width=\"248\" height=\"40\" rx=\"7\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"268\" y=\"245\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">4  seen this exact call?</text><text x=\"268\" y=\"261\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">cache</text><rect x=\"256\" y=\"276\" width=\"248\" height=\"40\" rx=\"7\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"268\" y=\"293\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">5  write it down</text><text x=\"268\" y=\"309\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.7\">log tokens, cost, latency</text><path d=\"M522 155 L586 76\" stroke=\"var(--acc)\" stroke-opacity=\"0.6\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M584.2 83.8 L586 76 L578.8 79.4\" stroke=\"var(--acc)\" stroke-opacity=\"0.6\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"590\" y=\"50\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"665\" y=\"81\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">provider A</text><path d=\"M522 185 L586 176\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\" stroke-dasharray=\"5 4\"/><path d=\"M579.4 180.4 L586 176 L578.4 173.6\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"590\" y=\"150\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"665\" y=\"181\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">provider B</text><path d=\"M522 215 L586 276\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M578.4 273.5 L586 276 L583.2 268.5\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"590\" y=\"250\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"665\" y=\"281\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\"1\">own GPUs (vLLM)</text><text x=\"612\" y=\"345\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">dashed: fallback when A fails</text></svg>",
+   "caption": "The five jobs of a gateway, in the order a call meets them. Apps never hold provider keys; the gateway does, and it is the one place that can see every team's traffic at once."
+  },
+  {
+   "t": "h2",
+   "text": "Split the limit before your teams fight over it"
+  },
+  {
+   "t": "refresh",
+   "term": "Rate limits",
+   "from": "k02-reliable-calls",
+   "html": "Providers meter you on requests, input tokens and output tokens per minute, as a token bucket that refills continuously. A burst can drain it, and then calls get 429s until it refills."
+  },
+  {
+   "t": "p",
+   "html": "Provider limits are set for the whole organisation. OpenAI says <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/rate-limits\">rate limits are defined at the organization level and at the project level</a>, and Anthropic lets you <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">set custom spend and rate limits for each workspace</a>. Its own example: with an organisation limit of 40,000 input tokens a minute, you might cap one workspace at 30,000 so it can't starve the rest."
+  },
+  {
+   "t": "p",
+   "html": "A gateway goes finer than that. It hands each team, feature or customer a <strong>virtual key</strong>: a key the gateway issues and maps to the real provider key, with its own limits and budget. In LiteLLM, a key or a team gets <a class=\"src\" href=\"https://docs.litellm.ai/docs/proxy/users\">its own tokens-per-minute and requests-per-minute limits</a>, and a <code>max_budget</code> in dollars. After the key crosses it, requests fail."
+  },
+  {
+   "t": "p",
+   "html": "Back to Tuesday: give the eval team a virtual key capped at a slice of the organisation's limit, and their run slows down instead of taking the chat product with it. Better still, send work nobody is waiting on to the provider's batch queue, which is cheaper and outside your live traffic."
+  },
+  {
+   "t": "h2",
+   "text": "A token quota is enforced one request late"
+  },
+  {
+   "t": "p",
+   "html": "Counting requests is easy. Counting tokens has a catch: you don't know how many output tokens a call will use until the model stops. So gateways charge after the fact. In <a class=\"src\" href=\"https://theagentrouter.ai/docs/capabilities/traffic/usage-based-ratelimiting/\">Envoy AI Gateway's docs</a>, the gateway checks the budget against usage already charged, admits or rejects with a 429, and adds the new call's tokens when the response completes."
+  },
+  {
+   "t": "quiz",
+   "q": "A team has a 1,000-token hourly limit and has used none of it. It sends one streaming request that produces 1,200 tokens. What happens?",
+   "opts": [
+    {
+     "html": "The gateway cuts the stream off at 1,000 tokens",
+     "correct": false
+    },
+    {
+     "html": "The stream completes; the team's next requests get 429s until usage expires from the window",
+     "correct": true
+    },
+    {
+     "html": "The request is rejected up front",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "That's the docs' own example. An admitted stream isn't interrupted; the 1,200 tokens are charged at the end, and later requests are rejected until enough usage leaves the window.",
+    "So a token quota can be overshot by one request per client. If that matters, cap <code>max_tokens</code> per request too, which bounds the overshoot."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Fallbacks and cooldowns"
+  },
+  {
+   "t": "p",
+   "html": "The gateway is the natural home for the retries you met in Part 1, plus two things a single app can't do well. A <strong>fallback</strong> sends a failed call to a different model: in LiteLLM, <a class=\"src\" href=\"https://docs.litellm.ai/docs/proxy/reliability\">if a call fails after its retries, it falls back to another model group</a>. It has special cases too: a call that's too long for one model's context window can fall back to a model with a bigger one."
+  },
+  {
+   "t": "p",
+   "html": "A <strong>cooldown</strong> takes a failing deployment out of rotation for a while, so traffic stops hitting something that's broken. LiteLLM's reliability config, for example, cools down a deployment once it <a class=\"src\" href=\"https://docs.litellm.ai/docs/proxy/reliability\">fails more than 3 calls within the cooldown time</a>, for 30 seconds, while <a class=\"src\" href=\"https://docs.litellm.ai/docs/routing\">other healthy deployments continue serving</a>."
+  },
+  {
+   "t": "p",
+   "html": "Fallbacks aren't free. The backup is a different model, so test your prompts and tool calls on it before the day you need it. And a provider can only reuse prefixes it has already seen, so the backup's prompt cache starts cold and the first minutes on it cost more. And if every app falls back to the same backup at once, you can rate-limit that one too."
+  },
+  {
+   "t": "h2",
+   "text": "Not all traffic is equal"
+  },
+  {
+   "t": "p",
+   "html": "A user waiting on a chat reply and a nightly eval shouldn't compete as equals. Tag every call at the gateway with who it's for, and when a limit gets tight, slow or shed the low-priority calls first. Providers sell the same split: OpenAI's <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/fast-mode\">Fast mode</a> charges a per-token premium for faster, steadier service, and its <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/flex-processing\">Flex processing</a> is cheaper but slower, and may return a 429 when capacity is short."
+  },
+  {
+   "t": "drawer",
+   "sum": "Provider service tiers change often",
+   "paras": [
+    "Check the current docs before you design around a tier. OpenAI renamed priority processing to Fast mode on 30 July 2026, and says Flex is being wound down and won't be added to new models. Anthropic now calls its service tiers legacy: <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/service-tiers\">Priority Tier capacity commitments are no longer available for purchase</a>.",
+    "The gateway pattern outlives the tiers. Whatever the providers sell this year, the decision about which of your calls are urgent belongs in your gateway."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What the gateway costs you"
+  },
+  {
+   "t": "p",
+   "html": "Every call now makes one more hop. LiteLLM's <a class=\"src\" href=\"https://docs.litellm.ai/docs/benchmarks\">own benchmark</a>, against a mock provider, measured 2 ms median and 8 ms p95 (the time 95% of calls beat) of gateway overhead with four instances, and 12 ms and 29 ms with two. That's small next to a model call that takes seconds, but it grows when the gateway runs hot, so size it like any other service."
+  },
+  {
+   "t": "p",
+   "html": "The bigger cost is that the gateway is now on the path of every model call you make. Run several copies, keep its config in version control, and know what happens if it goes down: if it fails closed (rejects every call), every app stops; if it fails open (passes calls straight through), quotas stop protecting anyone."
+  },
+  {
+   "t": "drawer",
+   "sum": "A word on caching at the gateway",
+   "paras": [
+    "Exact-match caching is safe: Cloudflare's gateway <a class=\"src\" href=\"https://developers.cloudflare.com/ai-gateway/configuration/caching/\">applies only to identical requests</a>. It helps for repeated identical calls, such as evals re-run on the same inputs.",
+    "Semantic caching returns a stored answer for a question that is merely similar. Redis's own docs are blunt about the trade-off: <a class=\"src\" href=\"https://redis.io/docs/latest/develop/ai/langcache/concepts/\">a false-positive match can return a wrong answer</a>. Use it only where a near-miss answer is acceptable, and measure how often it happens."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "A gateway is one front door for every model call: virtual keys, quotas and budgets, routing and fallbacks, caching, and a log of tokens and cost.",
+    "Provider limits are organisation-wide. Split them per team or feature before one burst takes everyone down.",
+    "Token quotas are charged after the response, so they're enforced one request late. Cap max_tokens to bound the overshoot.",
+    "Fallbacks change the model and start with a cold cache: test the backup before you need it. Cooldowns stop traffic hitting a broken deployment.",
+    "The gateway adds milliseconds and becomes critical: run it redundantly and decide how it fails."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A teammate asks why you'd add a gateway when every app could call the provider directly. Answer in three sentences.",
+   "points": [
+    "The provider's limit and budget are shared by the whole organisation, and only a layer that sees every call can split them per team so one burst doesn't take down the live product.",
+    "It's also the one place to put retries, fallbacks and cooldowns, a log of tokens and cost per team, and priority, so urgent calls win when capacity is tight.",
+    "It costs a few milliseconds and must run redundantly, which is a good trade for one key, one policy and one bill."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: the cost of a token, from the price of a GPU-hour to the number on the invoice, and the levers that move it."
+  }
+ ],
+ "line": "\"Every model call goes through the gateway: one virtual key per team with its own token quota and budget, tested fallbacks, and priority for live users.\"",
+ "miss": [
+  "Provider rate limits are organisation-wide: without per-team quotas, a batch job can starve the live product.",
+  "Token quotas are charged after the response, so one request can overshoot them.",
+  "A fallback is a different model with a cold cache, not a transparent spare."
+ ],
+ "sources": [
+  {
+   "title": "Virtual keys, budgets and rate limits",
+   "by": "LiteLLM docs",
+   "url": "https://docs.litellm.ai/docs/proxy/users",
+   "note": "Read 6 Dec 2026. max_budget per key (requests fail after it is crossed); tpm_limit and rpm_limit per key or team."
+  },
+  {
+   "title": "Reliability: retries, fallbacks, cooldowns",
+   "by": "LiteLLM docs",
+   "url": "https://docs.litellm.ai/docs/proxy/reliability",
+   "note": "Falls back to another model group after num_retries; context_window_fallbacks; allowed_fails: 3, cooldown_time: 30 in the example config."
+  },
+  {
+   "title": "Router: routing strategies",
+   "by": "LiteLLM docs",
+   "url": "https://docs.litellm.ai/docs/routing",
+   "note": "simple-shuffle (default), latency-based, least-busy, usage-based and cost-based routing; deployments in cooldown are removed from the pool."
+  },
+  {
+   "title": "Benchmarks",
+   "by": "LiteLLM docs",
+   "url": "https://docs.litellm.ai/docs/benchmarks",
+   "note": "Mock OpenAI endpoint, 4 vCPU / 8 GB per instance: gateway overhead p50 2 ms, p95 8 ms (4 instances); 12 ms, 29 ms (2 instances). Vendor-run."
+  },
+  {
+   "title": "Rate limits",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/api/rate-limits",
+   "note": "Custom spend and rate limits per workspace; example org 40,000 ITPM, one workspace capped at 30,000."
+  },
+  {
+   "title": "Rate limits",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/rate-limits",
+   "note": "Rate limits are defined at the organization level and at the project level."
+  },
+  {
+   "title": "Usage-based rate limiting",
+   "by": "Envoy AI Gateway (now the Agent Router, Agentic AI Foundation)",
+   "url": "https://theagentrouter.ai/docs/capabilities/traffic/usage-based-ratelimiting/",
+   "note": "Token usage charged after the response completes; admitted streams are not interrupted; 1,000-token limit example streaming 1,200 tokens."
+  },
+  {
+   "title": "AI Gateway overview",
+   "by": "Cloudflare docs",
+   "url": "https://developers.cloudflare.com/ai-gateway/",
+   "note": "Analytics, logging, caching, rate limiting, retries and model fallback."
+  },
+  {
+   "title": "AI Gateway caching",
+   "by": "Cloudflare docs",
+   "url": "https://developers.cloudflare.com/ai-gateway/configuration/caching/",
+   "note": "Caching applies only to identical requests."
+  },
+  {
+   "title": "Fast mode",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/fast-mode",
+   "note": "Priority processing renamed Fast mode on 30 Jul 2026; per-token premium over Standard."
+  },
+  {
+   "title": "Flex processing",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/flex-processing",
+   "note": "Lower cost, slower responses, may return 429 Resource Unavailable (not charged); being wound down."
+  },
+  {
+   "title": "Service tiers",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/api/service-tiers",
+   "note": "Service tiers are legacy; Priority Tier commitments no longer available for purchase."
+  },
+  {
+   "title": "LangCache concepts",
+   "by": "Redis docs",
+   "url": "https://redis.io/docs/latest/develop/ai/langcache/concepts/",
+   "note": "Semantic caching: a false-positive match can return a wrong answer."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why can one team's batch job cause 429s for a different team's live product?",
+   "a": "Provider rate limits belong to the whole organisation, so whoever bursts first drains the shared bucket. Per-team quotas at the gateway, or provider workspace limits, keep each team inside its own slice."
+  },
+  {
+   "q": "What is a virtual key, and why does a gateway issue them?",
+   "a": "A key the gateway hands out and maps to the real provider key, with its own limits and budget. It lets you meter, cap and bill each team or feature separately without sharing the real secret."
+  },
+  {
+   "q": "Why is a tokens-per-minute quota enforced one request late?",
+   "a": "Output length is unknown until the model stops, so the gateway charges tokens after the response completes. A request admitted under the limit can push past it; capping max_tokens bounds the overshoot."
+  },
+  {
+   "q": "Name two things that change when a gateway falls back to another provider.",
+   "a": "The model, so its answers and tool calling can differ. And the prompt cache, which starts cold on the backup, so cost and time to first token rise until it warms."
+  },
+  {
+   "q": "What does a cooldown do in a gateway?",
+   "a": "It takes a deployment that keeps failing out of rotation for a set time, so traffic stops hitting something broken while healthy deployments keep serving."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "llm-gateway",
+   "term": "LLM gateway",
+   "def": "A proxy every model call passes through, which holds the provider keys and applies quotas, routing, fallbacks, caching and logging.",
+   "aka": [
+    "AI gateway",
+    "model gateway",
+    "LLM proxy"
+   ]
+  },
+  {
+   "slug": "virtual-key",
+   "term": "Virtual key",
+   "def": "A key issued by the gateway and mapped to the real provider key, with its own rate limits and budget.",
+   "aka": [
+    "gateway key"
+   ]
+  },
+  {
+   "slug": "cooldown",
+   "term": "Cooldown",
+   "def": "Taking a deployment that keeps failing out of rotation for a set time so traffic goes to healthy ones.",
+   "aka": [
+    "circuit breaking"
+   ]
+  }
+ ]
+}

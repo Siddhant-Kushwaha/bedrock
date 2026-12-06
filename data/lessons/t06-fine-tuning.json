@@ -1,0 +1,383 @@
+{
+ "id": "t06-fine-tuning",
+ "part": "platform",
+ "title": "Fine-tuning: LoRA to full",
+ "depth": "gist",
+ "verified": true,
+ "promise": "When to fine-tune instead of prompting or retrieving, and what LoRA changes about serving it.",
+ "tags": [
+  "fine-tuning"
+ ],
+ "gut": [
+  {
+   "q": "Your support bot doesn't know your product's latest features. A teammate suggests fine-tuning it on all your docs. Good plan?",
+   "opts": [
+    {
+     "html": "Yes: fine-tuning is how a model learns new facts",
+     "correct": false
+    },
+    {
+     "html": "No: put the docs in the context with retrieval; fine-tuning is poor at adding knowledge",
+     "correct": true
+    },
+    {
+     "html": "Yes, as long as you use LoRA",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Research finds models learn new facts through fine-tuning slowly, and that once they do, they hallucinate more. A comparison of the two found retrieval consistently beat fine-tuning for knowledge. Fine-tuning changes how a model answers; retrieval changes what it knows right now."
+   ]
+  },
+  {
+   "q": "LoRA trains only small extra matrices. Once it's trained, does serving the model get slower?",
+   "opts": [
+    {
+     "html": "Yes: every token goes through the extra matrices",
+     "correct": false
+    },
+    {
+     "html": "Not if you merge them into the weights; if you keep them separate, one base model can serve many adapters",
+     "correct": true
+    },
+    {
+     "html": "Yes, by about 3 times",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The LoRA paper notes the trained matrices can be merged into the frozen weights, adding no inference latency by construction. Keeping them separate costs a little but lets one GPU serve many fine-tunes, which is usually the better deal."
+   ]
+  },
+  {
+   "q": "You fine-tuned a hosted model a year ago. The provider retires its base model. What happens to your fine-tune?",
+   "opts": [
+    {
+     "html": "It keeps working: it's your model now",
+     "correct": false
+    },
+    {
+     "html": "It retires too: a hosted fine-tune lives only as long as its base",
+     "correct": true
+    },
+    {
+     "html": "It is automatically moved to the newer base",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "OpenAI's deprecation notice says you can run an existing fine-tuned model until OpenAI retires its underlying base model. A hosted fine-tune is a lease, and your training data and evals are what you actually own."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a support assistant with two complaints against it. It answers in a rambling style when the team wants three crisp bullet points, and it doesn't know about features shipped last month. Someone proposes one fix for both: fine-tune it on all the product docs.",
+    "That's two different problems, and fine-tuning fixes only one of them well. This lesson is about telling them apart, then about LoRA, the cheap way to fine-tune, and what it changes when you serve the result."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Three levers for three different problems"
+  },
+  {
+   "t": "refresh",
+   "term": "RAG",
+   "from": "a02-rag-infra",
+   "html": "Retrieval-augmented generation fetches the passages relevant to a question and puts them in the prompt. The model answers from fresh text instead of from memory."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Fine-tuning</strong> means training a model further on your own examples so its weights change. OpenAI's accuracy guide lays out when it fits. <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy\">Prompt engineering is typically the best place to start</a>. Reach for context, meaning retrieval, when the model lacks knowledge, has out-of-date knowledge or needs your private data."
+  },
+  {
+   "t": "p",
+   "html": "Change the model itself when it gives inconsistent formats, the wrong tone or style, or doesn't follow the reasoning you want. So the rambling style is a fine-tuning problem, and the missing features are a retrieval problem."
+  },
+  {
+   "t": "p",
+   "html": "The research backs the split. One study found models learn new facts through fine-tuning <a class=\"src\" href=\"https://arxiv.org/abs/2405.05904\">significantly slower</a> than facts they already know, and that learning them makes the model more likely to hallucinate. Another found <a class=\"src\" href=\"https://arxiv.org/abs/2312.05934\">RAG consistently outperforms</a> unsupervised fine-tuning (training on raw text) for both old and new knowledge."
+  },
+  {
+   "t": "h2",
+   "text": "Fine-tuning also buys cost and speed"
+  },
+  {
+   "t": "p",
+   "html": "The second reason to fine-tune is efficiency. A fine-tuned model can use shorter prompts with fewer examples, and OpenAI notes you can <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/model-optimization\">train a smaller, cheaper, faster model to excel at a particular task</a>. Anthropic's own example on a moderation task: fine-tuning a small model <a class=\"src\" href=\"https://claude.com/resources/articles/fine-tune-claude-3-haiku\">improved classification accuracy from 81.5% to 99.6%</a> while cutting tokens per query by 85%."
+  },
+  {
+   "t": "refresh",
+   "term": "Evals",
+   "from": "a04-evals-infra",
+   "html": "An eval is a fixed set of cases with a way to score the model's answers, run on every change. It turns \"seems better\" into a number you can compare."
+  },
+  {
+   "t": "p",
+   "html": "You need less data than people expect, and you need evals first. OpenAI's guide says <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/supervised-fine-tuning\">start with 50 well-crafted demonstrations</a> and evaluate, and its first rule is to set up evals before investing in fine-tuning. If 50 good examples change nothing, rethink the task before adding more."
+  },
+  {
+   "t": "h2",
+   "text": "Full fine-tuning or LoRA"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Full fine-tuning</strong> updates every weight. That's expensive: training needs the weights plus a gradient and optimizer state for each one, about <a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/1910.02054\">16 bytes per parameter</a> in standard mixed-precision training, against 2 to serve it. And you end up with a whole new copy of the model."
+  },
+  {
+   "t": "p",
+   "html": "<strong>LoRA</strong> (low-rank adaptation), which you met as adapters in the routing lesson, freezes the original weights and trains two thin matrices per layer, whose product is added to the frozen weights. The <strong>rank</strong> is their width, the dial that sets how much the adapter can learn. On GPT-3 175B, the LoRA paper cut trainable parameters <a class=\"src\" href=\"https://arxiv.org/abs/2106.09685\">by 10,000 times and GPU memory by 3 times</a>."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 320\" role=\"img\" aria-label=\"LoRA: the big weight matrix W stays frozen; two thin matrices B and A are trained, and their product is added to W\" style=\"color:var(--ink)\"><rect x=\"40\" y=\"50\" width=\"200\" height=\"200\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.1\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"140\" y=\"145\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"30\" fill=\"currentColor\" fill-opacity=\"0.9\">W</text><text x=\"140\" y=\"175\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\"0.7\">frozen</text><text x=\"140\" y=\"275\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.7\">4096 × 4096</text><text x=\"140\" y=\"293\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.7\">16.8M numbers</text><text x=\"280\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"34\" fill=\"currentColor\" fill-opacity=\"0.7\">+</text><rect x=\"330\" y=\"50\" width=\"22\" height=\"200\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.45\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"341\" y=\"40\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\">B</text><text x=\"380\" y=\"155\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"26\" fill=\"currentColor\" fill-opacity=\"0.7\">×</text><rect x=\"410\" y=\"139\" width=\"200\" height=\"22\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.45\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"510\" y=\"130\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\">A</text><text x=\"470\" y=\"275\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.7\">4096 × 16  and  16 × 4096</text><text x=\"470\" y=\"293\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"var(--acc)\" fill-opacity=\"0.9\">131k numbers, trained (0.8%)</text><text x=\"690\" y=\"130\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\"0.8\">rank r = 16</text><text x=\"690\" y=\"150\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.6\">(the dial)</text><text x=\"740\" y=\"18\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\"0.4\">ILLUSTRATION · ONE 4096-WIDE LAYER</text></svg>",
+   "caption": "One layer, for illustration. W is frozen. LoRA trains B and A, two thin matrices whose product has W's shape, and adds it to W. At rank 16 that's under 1% of the layer's numbers."
+  },
+  {
+   "t": "p",
+   "html": "Freeze the base in 4-bit as well and you get QLoRA, which <a class=\"src\" href=\"https://arxiv.org/abs/2305.14314\">fine-tunes a 65B model on a single 48 GB GPU</a>. That's why most fine-tuning of open models today starts with LoRA."
+  },
+  {
+   "t": "h2",
+   "text": "Is LoRA as good?"
+  },
+  {
+   "t": "p",
+   "html": "Usually, with two conditions. Thinking Machines found that LoRA <a class=\"src\" href=\"https://thinkingmachines.ai/blog/lora/\">performs the same as full fine-tuning</a> on small-to-medium instruction and reasoning datasets, when it's applied to all layers and has enough capacity for the data. For reinforcement learning it matched even at small ranks."
+  },
+  {
+   "t": "quiz",
+   "q": "So when does LoRA fall short of full fine-tuning?",
+   "opts": [
+    {
+     "html": "On small datasets of a few hundred examples",
+     "correct": false
+    },
+    {
+     "html": "When the dataset holds more than the adapter can store, like billions of tokens of new code",
+     "correct": true
+    },
+    {
+     "html": "Whenever you use reinforcement learning",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Thinking Machines: for datasets that exceed LoRA's capacity, it underperforms. A study on code and math, with up to 20 billion tokens of training text, found LoRA in its standard low-rank settings learned less than full fine-tuning, but kept more of the base model's other skills: it learns less and forgets less."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "That second finding, from the <a class=\"src\" href=\"https://arxiv.org/abs/2405.09673\">\"learns less, forgets less\"</a> study, is a feature for most product work. You usually want a narrow behaviour change without breaking everything else the model does."
+  },
+  {
+   "t": "h2",
+   "text": "What LoRA changes about serving"
+  },
+  {
+   "t": "p",
+   "html": "You have two choices. Merge the adapter into the weights, and the paper notes there's <a class=\"src\" href=\"https://arxiv.org/abs/2106.09685\">no additional inference latency</a>, but each fine-tune is now its own full model needing its own GPUs. Or keep adapters separate and serve many on one base model."
+  },
+  {
+   "t": "refresh",
+   "term": "Multi-LoRA serving",
+   "from": "i09-routing",
+   "html": "One copy of the base model sits on the GPU, and each request names the small adapter it wants. The engine applies different adapters to different requests in the same batch."
+  },
+  {
+   "t": "p",
+   "html": "The second choice changes the economics. S-LoRA showed <a class=\"src\" href=\"https://arxiv.org/abs/2311.03285\">thousands of LoRA adapters</a> served on a single GPU, and vLLM lets a request name its adapter like a model, with <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/features/lora/\">minimal overhead</a>. So a fine-tune per customer stops meaning a GPU per customer."
+  },
+  {
+   "t": "p",
+   "html": "If a provider hosts the fine-tune for you, expect to pay more per token than for the base model. On <a class=\"src\" href=\"https://developers.openai.com/api/docs/pricing\">OpenAI's price list</a>, a fine-tuned gpt-4.1-mini costs $0.80 in and $3.20 out per million tokens, twice the base model's $0.40 and $1.60. The saving has to come from the shorter prompts or the smaller model the fine-tune lets you use."
+  },
+  {
+   "t": "h2",
+   "text": "Where you can fine-tune now"
+  },
+  {
+   "t": "p",
+   "html": "This is shifting fast. OpenAI is <a class=\"src\" href=\"https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning\">winding down self-serve fine-tuning</a>: no new jobs from 15 December 2026, and existing fine-tunes run only until their base model retires. The <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/glossary\">Claude API does not currently offer fine-tuning</a>. In practice, fine-tuning today mostly means LoRA on an open-weights model that you, or a host, serve."
+  },
+  {
+   "t": "take",
+   "items": [
+    "Prompt first. Retrieval for knowledge. Fine-tuning for format, tone, consistent behaviour, or to make a smaller model good enough.",
+    "Evals before fine-tuning; start with about 50 good examples.",
+    "LoRA freezes the weights and trains small low-rank matrices; with enough rank on all layers it usually matches full fine-tuning, and forgets less.",
+    "Merged adapters add no latency but need their own GPUs; separate adapters let one base model serve thousands of fine-tunes.",
+    "A hosted fine-tune dies with its base model. Your data and evals are the asset."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A product manager asks to fine-tune the model on the company wiki. Answer in three sentences.",
+   "points": [
+    "Fine-tuning is poor at teaching facts: it learns them slowly and makes the model more likely to hallucinate, so the wiki belongs in retrieval, where updates show up the same day.",
+    "If the problem is how it answers, such as format or tone, a LoRA fine-tune on about 50 good examples is worth testing, measured against our evals.",
+    "And if we do fine-tune, we keep the adapter separate on an open model so one GPU can serve it alongside others."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path, after the optional training deep dives: the first case file, a chat product at scale, followed from request to GPU to bill."
+  }
+ ],
+ "line": "\"Fine-tune for behaviour, retrieve for knowledge: and if we fine-tune, it's a LoRA adapter on an open base, served alongside others, gated by our evals.\"",
+ "miss": [
+  "Fine-tuning is a weak way to add facts; it can increase hallucination. Use retrieval for knowledge.",
+  "LoRA usually matches full fine-tuning on typical post-training data when applied to all layers, and forgets less of what the base model knew.",
+  "A hosted fine-tune lives only as long as its base model."
+ ],
+ "sources": [
+  {
+   "title": "Optimizing LLM accuracy",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/optimizing-llm-accuracy",
+   "note": "Prompt engineering first; context optimization for missing, outdated or proprietary knowledge; LLM optimization for format, tone and reasoning."
+  },
+  {
+   "title": "Model optimization",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/model-optimization",
+   "note": "Fine-tuning gives consistent formats, shorter prompts, and lets a smaller, cheaper, faster model excel at a task."
+  },
+  {
+   "title": "Supervised fine-tuning",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/guides/supervised-fine-tuning",
+   "note": "Evals first; minimum 10 examples; start with 50 well-crafted demonstrations; platform being wound down."
+  },
+  {
+   "title": "Deprecations: self-serve fine-tuning",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning",
+   "note": "Read 6 Dec 2026. No new self-serve fine-tuning jobs from 15 Dec 2026; existing fine-tunes run until the base model retires."
+  },
+  {
+   "title": "Does fine-tuning LLMs on new knowledge encourage hallucinations?",
+   "by": "Gekhman et al., EMNLP 2024",
+   "url": "https://arxiv.org/abs/2405.05904",
+   "note": "New-knowledge examples are learned significantly slower and, once learned, increase hallucination."
+  },
+  {
+   "title": "Fine-tuning or retrieval? Comparing knowledge injection in LLMs",
+   "by": "Ovadia et al., 2023",
+   "url": "https://arxiv.org/abs/2312.05934",
+   "note": "RAG consistently outperforms unsupervised fine-tuning for existing and new knowledge."
+  },
+  {
+   "title": "Fine-tune Claude 3 Haiku",
+   "by": "Anthropic, Jul 2024 (updated Nov 2024)",
+   "url": "https://claude.com/resources/articles/fine-tune-claude-3-haiku",
+   "note": "Moderation example: accuracy 81.5% to 99.6%, 85% fewer tokens per query."
+  },
+  {
+   "title": "Glossary: fine-tuning",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/glossary",
+   "note": "The Claude API does not currently offer fine-tuning."
+  },
+  {
+   "title": "ZeRO: memory optimizations toward training trillion parameter models",
+   "by": "Rajbhandari et al.",
+   "url": "https://ar5iv.labs.arxiv.org/html/1910.02054",
+   "note": "Read 6 Dec 2026. Mixed-precision Adam: 2Ψ + 2Ψ + KΨ = 16Ψ bytes of model state."
+  },
+  {
+   "title": "LoRA: low-rank adaptation of large language models",
+   "by": "Hu et al., 2021",
+   "url": "https://arxiv.org/abs/2106.09685",
+   "note": "10,000x fewer trainable parameters, 3x less GPU memory vs GPT-3 175B with Adam; mergeable, no additional inference latency."
+  },
+  {
+   "title": "QLoRA: efficient finetuning of quantized LLMs",
+   "by": "Dettmers et al., 2023",
+   "url": "https://arxiv.org/abs/2305.14314",
+   "note": "Fine-tunes a 65B model on a single 48 GB GPU."
+  },
+  {
+   "title": "LoRA without regret",
+   "by": "John Schulman, Thinking Machines Lab, 29 Sep 2025",
+   "url": "https://thinkingmachines.ai/blog/lora/",
+   "note": "LoRA matches full fine-tuning on small-to-medium SFT datasets when applied to all layers and not capacity-constrained; underperforms past capacity; equivalent for RL at small ranks."
+  },
+  {
+   "title": "LoRA learns less and forgets less",
+   "by": "Biderman et al., 2024",
+   "url": "https://arxiv.org/abs/2405.09673",
+   "note": "Code and math; ~100K instruction pairs and 20B-token continued pretraining. In standard low-rank settings LoRA underperforms full fine-tuning but better keeps the base model's out-of-domain performance."
+  },
+  {
+   "title": "Pricing",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/pricing",
+   "note": "Read 6 Dec 2026. Fine-tuned gpt-4.1-mini: $0.80 input, $3.20 output per 1M; base gpt-4.1-mini: $0.40, $1.60."
+  },
+  {
+   "title": "S-LoRA: serving thousands of concurrent LoRA adapters",
+   "by": "Sheng et al., 2023",
+   "url": "https://arxiv.org/abs/2311.03285",
+   "note": "Thousands of adapters on a single GPU; up to 4x throughput vs PEFT and naive vLLM LoRA."
+  },
+  {
+   "title": "LoRA adapters",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/features/lora/",
+   "note": "Adapters served per request with minimal overhead; requests name the adapter via the model parameter; max_loras per batch."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Format problem or knowledge problem: which lever for each?",
+   "a": "Format, tone and consistent behaviour: prompt first, then fine-tune. Missing or changing knowledge: retrieval, because fine-tuning learns facts slowly and can raise hallucination."
+  },
+  {
+   "q": "What does LoRA train, and what does the rank control?",
+   "a": "It freezes the weights and trains two thin matrices per layer whose product is added to them. The rank is their width: how much the adapter can learn."
+  },
+  {
+   "q": "When does LoRA underperform full fine-tuning?",
+   "a": "When the dataset holds more than the adapter can store, such as billions of tokens of new domain data. On typical post-training datasets, applied to all layers, it usually matches."
+  },
+  {
+   "q": "Merge the adapter or keep it separate when serving?",
+   "a": "Merging adds no latency but makes each fine-tune a full model with its own GPUs. Keeping adapters separate lets one base model serve many fine-tunes per request."
+  },
+  {
+   "q": "Why are your training data and evals worth more than a hosted fine-tune?",
+   "a": "A hosted fine-tune retires with its base model and some providers are winding fine-tuning down. With the data and evals you can retrain on the next base."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "fine-tuning",
+   "term": "Fine-tuning",
+   "def": "Training an existing model further on your own examples so its weights change.",
+   "aka": [
+    "SFT",
+    "supervised fine-tuning"
+   ]
+  },
+  {
+   "slug": "full-fine-tuning",
+   "term": "Full fine-tuning",
+   "def": "Fine-tuning that updates every weight of the model, producing a whole new copy.",
+   "aka": [
+    "full FT",
+    "FullFT"
+   ]
+  },
+  {
+   "slug": "lora-rank",
+   "term": "Rank (LoRA)",
+   "def": "The width of LoRA's two small matrices, which sets how much the adapter can learn.",
+   "aka": [
+    "r"
+   ]
+  }
+ ]
+}

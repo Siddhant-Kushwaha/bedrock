@@ -1,0 +1,348 @@
+{
+ "id": "i09-routing",
+ "part": "serving",
+ "title": "Routing, prefix caching and multi-LoRA",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Send the request where its cache already lives.",
+ "tags": [
+  "serving-scale",
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "You run 8 copies of a model, each with prefix caching on, behind an ordinary round-robin load balancer. Every customer's calls start with the same long context. What happens to the cache?",
+   "opts": [
+    {
+     "html": "It works as well as on one copy: each prefix is cached once and shared",
+     "correct": false
+    },
+    {
+     "html": "Each copy computes and stores each hot prefix on its own, so hits drop and the work repeats",
+     "correct": true
+    },
+    {
+     "html": "Prefix caching turns itself off with more than one copy",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A KV cache lives in one copy's GPU memory. A balancer that ignores it scatters a customer's calls, so each copy prefills the same context and keeps its own duplicate.",
+    "The fix is a router that knows roughly where each prefix lives."
+   ]
+  },
+  {
+   "q": "On SGLang's shared-prefix benchmark, switching to its cache-aware router changed the cache hit rate from 20% to about what?",
+   "opts": [
+    {
+     "html": "25%",
+     "correct": false
+    },
+    {
+     "html": "40%",
+     "correct": false
+    },
+    {
+     "html": "75%",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "On 8 A100s serving Llama 3.1 8B, the hit rate went from 20% to 75% and throughput rose 1.9×.",
+    "That benchmark was built to share prefixes. Your gain depends on how much your traffic shares."
+   ]
+  },
+  {
+   "q": "Fifty customers each want their own fine-tuned version of the same 8B model, mostly with light traffic. What's the cheapest way to serve them?",
+   "opts": [
+    {
+     "html": "Fifty separate deployments, one per fine-tune",
+     "correct": false
+    },
+    {
+     "html": "One base model with fifty small LoRA adapters, picked per request",
+     "correct": true
+    },
+    {
+     "html": "Average the fifty fine-tunes into one model",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "LoRA fine-tunes are small add-ons to a frozen base model. One engine can keep the base weights once and apply a different adapter to each request.",
+    "Fifty deployments would mean fifty copies of the same base weights, most of them idle."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a business assistant with 150 customer accounts. Every call starts with that customer's own 6,000-token context: their documents, their rules. You run eight copies of the model, and prefix caching is on.",
+    "Yet the first token takes ages under load, and the cache hit rate is low. Nothing is broken. The cache works on each copy; the load balancer is sending each customer's calls to whichever copy is next. That setup is close to a public benchmark we'll look at in a minute."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Prefix caching",
+   "from": "a01-prompt-caching",
+   "html": "When two requests start with the same tokens, the engine keeps the KV cache for that shared beginning and skips recomputing it. A hit needs an identical prefix, and the cache lives in one engine's GPU memory."
+  },
+  {
+   "t": "h2",
+   "text": "A cache lives on one replica, and a plain load balancer ignores it"
+  },
+  {
+   "t": "p",
+   "html": "At scale you run several <em>replicas</em>, identical copies of the engine and model, behind a load balancer. The usual balancer picks round-robin or the least busy copy and never asks where a prefix is cached. So one customer's calls scatter across all eight replicas, and each prefills the 6,000 tokens itself and keeps its own copy, crowding out other customers."
+  },
+  {
+   "t": "p",
+   "html": "The llm-d team describes the result: cache-blind schedulers <a class=\"src\" href=\"https://llm-d.ai/blog/kvcache-wins-you-can-see\">constantly duplicate and evict the same prefixes across different pods</a> (a pod is one running replica in Kubernetes). More replicas make it worse, because each customer's traffic spreads thinner."
+  },
+  {
+   "t": "quiz",
+   "q": "Made-up example: eight replicas, round-robin. One customer makes 8 calls in a minute, all starting with the same 6,000 tokens. At worst, how many times is that prefix prefilled?",
+   "opts": [
+    {
+     "html": "Once: the first call caches it for everyone",
+     "correct": false
+    },
+    {
+     "html": "Eight times: once on each replica",
+     "correct": true
+    },
+    {
+     "html": "Sixty-four times",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each replica sees one call, misses, and computes the prefix for itself, so the first token is slow eight times and the cache holds eight copies.",
+    "Send all eight calls to the same replica and it's prefilled once, then hit seven times."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Send each request where its prefix is already cached"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Prefix-aware routing</strong>, also called cache-aware routing, sends each request to the replica most likely to hold the longest piece of its prefix. SGLang's router keeps <a class=\"src\" href=\"https://lmsys.org/blog/2024-12-04-sglang-v0-4/\">an approximate radix tree for each replica</a>, built from the requests it has routed, with no syncing with the workers. llm-d's scheduler does the same by default, hashing prompts into blocks and <a class=\"src\" href=\"https://developers.redhat.com/articles/2026/06/04/intelligent-inference-scheduling-llm-d-red-hat-ai\">tracking its own routing decisions</a>; a precise mode asks each vLLM instance what it actually holds."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Round-robin routing spreads every customer prefix across all replicas; prefix-aware routing keeps each prefix on one replica\" style=\"color:var(--ink)\"><text x=\"20\" y=\"28\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.4\" fill=\"currentColor\">ROUND-ROBIN · EVERY PREFIX EVERYWHERE</text><rect x=\"130\" y=\"44\" width=\"110\" height=\"30\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".5\"/><text x=\"185\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">ROUTER</text><path d=\"M185 74 L56 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"20\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"56\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 1</text><rect x=\"28\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"56\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"28\" y=\"154\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"56\" y=\"168\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B</text><rect x=\"28\" y=\"180\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"56\" y=\"194\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"28\" y=\"206\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"56\" y=\"220\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><path d=\"M185 74 L140 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"104\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"140\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 2</text><rect x=\"112\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"140\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"112\" y=\"154\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"140\" y=\"168\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B</text><rect x=\"112\" y=\"180\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"140\" y=\"194\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"112\" y=\"206\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"140\" y=\"220\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><path d=\"M185 74 L224 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"188\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"224\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 3</text><rect x=\"196\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"224\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"196\" y=\"154\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"224\" y=\"168\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B</text><rect x=\"196\" y=\"180\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"224\" y=\"194\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"196\" y=\"206\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"224\" y=\"220\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><path d=\"M185 74 L308 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"272\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"308\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 4</text><rect x=\"280\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"308\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"280\" y=\"154\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"308\" y=\"168\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B</text><rect x=\"280\" y=\"180\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"308\" y=\"194\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"280\" y=\"206\" width=\"56\" height=\"20\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"308\" y=\"220\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><text x=\"400\" y=\"28\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.4\" fill=\"var(--acc)\">PREFIX-AWARE · EACH PREFIX ONCE</text><rect x=\"510\" y=\"44\" width=\"110\" height=\"30\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".5\"/><text x=\"565\" y=\"64\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">ROUTER</text><path d=\"M565 74 L436 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"400\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"436\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 1</text><rect x=\"408\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"436\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">A</text><path d=\"M565 74 L520 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"484\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"520\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 2</text><rect x=\"492\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"520\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">B</text><path d=\"M565 74 L604 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"568\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"604\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 3</text><rect x=\"576\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"604\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">C</text><path d=\"M565 74 L688 118\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"652\" y=\"118\" width=\"72\" height=\"118\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"688\" y=\"254\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">replica 4</text><rect x=\"660\" y=\"128\" width=\"56\" height=\"20\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"688\" y=\"142\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">D</text><text x=\"20\" y=\"284\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">Four copies of each prefix, each prefilled once per replica.</text><text x=\"400\" y=\"284\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"var(--acc)\">One copy each: hits, and free room for more.</text></svg>",
+   "caption": "Four customers' prefixes (A–D) on four replicas. Round-robin leaves a copy of each on every replica, each prefilled separately; prefix-aware routing keeps each on one, so later calls hit and the freed memory serves more chats."
+  },
+  {
+   "t": "p",
+   "html": "The published numbers are large. On <a class=\"src\" href=\"https://lmsys.org/blog/2024-12-04-sglang-v0-4/\">8 A100s serving Llama 3.1 8B</a>, SGLang's router lifted the cache hit rate from 20% to 75% and throughput 1.9×. llm-d ran <a class=\"src\" href=\"https://llm-d.ai/blog/kvcache-wins-you-can-see\">8 vLLM replicas on 16 H100s</a> with 150 simulated customers, each with a 6,000-token context: the 90th-percentile time to first token was 0.542 s with precise routing, over 31 s with the approximate kind, and over 90 s with cache-blind routing."
+  },
+  {
+   "t": "p",
+   "html": "Read them for what they are: vendor benchmarks on workloads built to share prefixes. Red Hat's own summary says it plainly: <a class=\"src\" href=\"https://developers.redhat.com/articles/2026/06/04/intelligent-inference-scheduling-llm-d-red-hat-ai\">the more prefix sharing your workload has, the bigger the improvement</a>, and mostly unique prompts gain less."
+  },
+  {
+   "t": "h2",
+   "text": "Pure stickiness makes hot spots, so routers weigh load too"
+  },
+  {
+   "t": "p",
+   "html": "If one customer is huge, sending all their calls to one replica overloads it while the others idle. So real routers score both cache match and load. SGLang's router <a class=\"src\" href=\"https://lmsys.org/blog/2024-12-04-sglang-v0-4/\">balances load when workers become imbalanced</a>; llm-d's default <a class=\"src\" href=\"https://developers.redhat.com/articles/2026/06/04/intelligent-inference-scheduling-llm-d-red-hat-ai\">scores prefix-cache match and queue depth</a>, with the cache weighted higher."
+  },
+  {
+   "t": "p",
+   "html": "So you would put a prefix-aware router in front of any self-hosted fleet whose calls share long beginnings (agents, per-customer contexts, long system prompts), keep those beginnings byte-stable, and watch the hit rate per replica from vLLM's <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/usage/metrics/\"><code>vllm:prefix_cache_hits</code> and <code>vllm:prefix_cache_queries</code></a>."
+  },
+  {
+   "t": "h2",
+   "text": "One base model can serve many fine-tunes at once"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>LoRA adapter</strong> (low-rank adaptation) is a fine-tune stored as a small set of extra weights added to a frozen base model. It's tiny: for GPT-3 175B, the <a class=\"src\" href=\"https://arxiv.org/abs/2106.09685\">LoRA paper</a> cut the checkpoint from 350 GB to 35 MB, about 10,000× smaller. How to train one is a later lesson; here it's about serving them."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Multi-LoRA serving</strong> loads the base model once and applies a different adapter to each request. In vLLM a request <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/features/lora/\">picks its adapter by the model name</a>, and requests for different adapters can share a batch. The <a class=\"src\" href=\"https://arxiv.org/abs/2311.03285\">S-LoRA paper</a> (2023) served thousands of adapters on one GPU by keeping them in CPU memory and fetching the ones running requests need, with up to 4× the throughput of the libraries of the time."
+  },
+  {
+   "t": "p",
+   "html": "Routing matters here too, because a replica keeps only so many adapters ready at once (vLLM's <code>max_loras</code> caps the adapters in one batch, and <code>max_cpu_loras</code> the ones kept nearby in CPU memory). The Kubernetes Gateway API Inference Extension's routing component, the endpoint picker, can <a class=\"src\" href=\"https://gateway-api-inference-extension.sigs.k8s.io/\">route using prefix cache status and LoRA adapter availability</a>, so a request can land on a replica that has both its prefix and its adapter warm."
+  },
+  {
+   "t": "quiz",
+   "q": "Made-up example: you serve 200 customer adapters on four replicas, each keeping about 20 adapters ready. A request arrives for adapter #137. What should the router do first?",
+   "opts": [
+    {
+     "html": "Prefer a replica that already has #137 loaded, unless it's overloaded",
+     "correct": true
+    },
+    {
+     "html": "Pick any replica; loading an adapter is free",
+     "correct": false
+    },
+    {
+     "html": "Load #137 on all four replicas",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A replica that has the adapter loaded serves at once; another must fetch it first and may evict an adapter someone else needs.",
+    "It's the same trade as prefixes: prefer where the state already lives, but don't pile onto a hot replica."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Approximate or precise: how the router knows what's cached",
+   "paras": [
+    "The approximate way remembers where the router sent each prefix and assumes it's still there. It's cheap, but it drifts when a replica evicts entries the router doesn't know about.",
+    "The precise way asks each engine what it actually holds. In llm-d's benchmark it gave <a class=\"src\" href=\"https://llm-d.ai/blog/kvcache-wins-you-can-see\">25% more throughput than approximate scheduling</a>, and Red Hat says it's <a class=\"src\" href=\"https://developers.redhat.com/articles/2026/06/04/intelligent-inference-scheduling-llm-d-red-hat-ai\">expected to become the default</a>."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Why not sticky sessions?",
+   "paras": [
+    "Pinning each user to a replica (hashing a user or session ID) keeps one conversation's turns together, which already captures much of a chat's reuse. It misses prefixes shared across users, like one long system prompt or a whole customer's documents, and it can't move load away from a hot replica.",
+    "Prefix-aware routing, as in the SGLang and llm-d routers above, covers both cases."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Runtime adapter loading, and its warning",
+   "paras": [
+    "vLLM can load and unload adapters while running, through <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/features/lora/\"><code>/v1/load_lora_adapter</code></a>, when <code>VLLM_ALLOW_RUNTIME_LORA_UPDATING</code> is set. Its docs warn this carries security risks and shouldn't be used in production outside an isolated, fully trusted environment."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "A prefix cache lives on one replica; a round-robin balancer scatters calls, so every replica recomputes and stores every hot prefix.",
+    "Prefix-aware routing sends each request where its prefix probably lives, and scores load too to avoid hot spots.",
+    "Published gains are big on shared-prefix workloads (20% to 75% hit rate; seconds to sub-second TTFT) and smaller on unique prompts.",
+    "LoRA adapters are tiny fine-tunes; multi-LoRA serving shares one base model across many of them, and the router should prefer replicas with the adapter loaded."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your team doubled replicas from 4 to 8 and time to first token got worse. Explain in three sentences.",
+   "points": [
+    "Each replica keeps its own prefix cache, and our balancer ignores where prefixes live.",
+    "With twice the replicas, each customer's calls spread twice as thin, so more calls miss and each prefix is prefilled and stored on more replicas.",
+    "A prefix-aware router that also weighs load would send repeat prefixes to the replica that has them, raising hits and cutting time to first token."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: when traffic grows, you add replicas, and a new replica has to load 100+ GB of weights before it serves anyone. Autoscaling and cold starts."
+  }
+ ],
+ "line": "\"Our prefix cache is per replica, so the router decides our hit rate. Route on prefix and adapter affinity, weigh load, and track hit rate per replica like latency.\"",
+ "miss": [
+  "Adding replicas behind a cache-blind balancer can lower the cache hit rate, so time to first token can get worse as you scale out.",
+  "Routing on cache alone creates hot spots; good routers score cache match and queue depth together.",
+  "Many fine-tunes don't need many deployments: LoRA adapters share one base model, and routing by adapter keeps them warm."
+ ],
+ "sources": [
+  {
+   "title": "SGLang v0.4: zero-overhead batch scheduler, cache-aware load balancer",
+   "by": "LMSYS, Dec 2024",
+   "url": "https://lmsys.org/blog/2024-12-04-sglang-v0-4/",
+   "note": "Approximate radix tree per worker; load balancing on imbalance; 8× A100, Llama 3.1 8B: hit rate 20% to 75%, throughput 1.9×."
+  },
+  {
+   "title": "KV-cache wins you can see",
+   "by": "llm-d project, Sept 2025",
+   "url": "https://llm-d.ai/blog/kvcache-wins-you-can-see",
+   "note": "8 vLLM pods on 16 H100s; 150 customers with 6,000-token contexts; P90 TTFT 0.542 s precise vs over 31 s approximate vs over 90 s cache-blind; 25% more throughput than approximate."
+  },
+  {
+   "title": "Intelligent inference scheduling with llm-d",
+   "by": "Red Hat Developer, June 2026",
+   "url": "https://developers.redhat.com/articles/2026/06/04/intelligent-inference-scheduling-llm-d-red-hat-ai",
+   "note": "Default profile scores prefix-cache and queue depth, prefix weighted higher; tracks its own routing decisions; precise mode; gains scale with prefix sharing."
+  },
+  {
+   "title": "Gateway API Inference Extension",
+   "by": "Kubernetes SIG Network",
+   "url": "https://gateway-api-inference-extension.sigs.k8s.io/",
+   "note": "Endpoint picker routes on model-server data such as prefix cache status and LoRA adapter availability."
+  },
+  {
+   "title": "LoRA: low-rank adaptation of large language models",
+   "by": "Hu et al.",
+   "url": "https://arxiv.org/abs/2106.09685",
+   "note": "GPT-3 175B checkpoint reduced from 350 GB to 35 MB (r = 4)."
+  },
+  {
+   "title": "S-LoRA: serving thousands of concurrent LoRA adapters",
+   "by": "Sheng et al., 2023",
+   "url": "https://arxiv.org/abs/2311.03285",
+   "note": "Thousands of adapters on one GPU; adapters in main memory, fetched on demand; up to 4× throughput versus HF PEFT and vLLM's naive LoRA support."
+  },
+  {
+   "title": "LoRA adapters",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/features/lora/",
+   "note": "Adapter chosen by model name per request; max_loras (adapters per batch) and max_cpu_loras; runtime loading endpoint and its security warning."
+  },
+  {
+   "title": "Production metrics",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/usage/metrics/",
+   "note": "vllm:prefix_cache_hits and vllm:prefix_cache_queries."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why can a round-robin load balancer ruin prefix caching?",
+   "a": "Each replica has its own cache, so scattering a customer's calls makes every replica prefill and store the same prefix, and most calls miss."
+  },
+  {
+   "q": "What does a prefix-aware router do?",
+   "a": "It sends each request to the replica most likely to hold the longest part of its prefix, while also weighing how busy each replica is."
+  },
+  {
+   "q": "Why do routers weigh load as well as cache match?",
+   "a": "Pure affinity sends all of a big customer's traffic to one replica, overloading it while others idle."
+  },
+  {
+   "q": "What is a LoRA adapter, and why is it cheap to serve many?",
+   "a": "A small set of extra weights that fine-tunes a frozen base model. Many adapters can share one copy of the base model on the same GPU."
+  },
+  {
+   "q": "With multi-LoRA serving, what should routing take into account?",
+   "a": "Which replicas already have the request's adapter loaded, along with its prefix and the replica's load."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "prefix-aware-routing",
+   "term": "Prefix-aware routing",
+   "def": "Sending each request to the replica most likely to have its prefix cached already, while also weighing load.",
+   "aka": [
+    "cache-aware routing",
+    "KV-cache-aware routing"
+   ]
+  },
+  {
+   "slug": "lora-adapter",
+   "term": "LoRA adapter",
+   "def": "A fine-tune stored as a small set of extra weights added to a frozen base model, often thousands of times smaller than the model.",
+   "aka": [
+    "LoRA",
+    "low-rank adaptation"
+   ]
+  },
+  {
+   "slug": "multi-lora-serving",
+   "term": "Multi-LoRA serving",
+   "def": "Loading one base model once and applying a different LoRA adapter to each request, so many fine-tunes share the same GPUs.",
+   "aka": [
+    "multi-adapter serving"
+   ]
+  }
+ ]
+}

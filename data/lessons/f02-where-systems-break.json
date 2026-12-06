@@ -1,0 +1,382 @@
+{
+ "id": "f02-where-systems-break",
+ "part": "foundations",
+ "title": "Where Systems Break",
+ "promise": "Why systems fall off a cliff instead of degrading gracefully — and how to see the cliff coming.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Your API keeps a pool of <strong>100</strong> database connections and handles <strong>2,500 requests a second</strong>, each query taking ~5 ms. The database slows from 5 ms to 50 ms. Same traffic, no deploy. Fine, or dead?",
+   "opts": [
+    {
+     "html": "Fine: 50 ms is still fast, and traffic never changed",
+     "correct": false
+    },
+    {
+     "html": "Dead: you now need ~125 connections at once and only have 100",
+     "correct": true
+    },
+    {
+     "html": "Fine: the pool serves each request a bit slower in turn",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Requests in flight = arrival rate × time each one holds a connection. At 5 ms: 2,500 × 0.005 ≈ 12 busy. At 50 ms: 2,500 × 0.05 = <strong>125</strong>, but the pool caps at 100. Requests past 100 wait for a connection, which makes them slower still. The database got 10× slower; your service fell over."
+   ]
+  },
+  {
+   "q": "It's 2 a.m. CPU is flat at 60%, errors are flat at 0%, and the slowest 1% of requests have been getting slower for 40 minutes. Which graph is the outage warning?",
+   "opts": [
+    {
+     "html": "None: errors are 0% and CPU has headroom",
+     "correct": false
+    },
+    {
+     "html": "The slow-request graph: a queue is building before anything has failed",
+     "correct": true
+    },
+    {
+     "html": "The 60% CPU: that's already dangerously high",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Slow requests getting slower with flat errors is a queue filling up. Errors show up only after the queue overflows, which is too late to act calmly. CPU can sit at 60% while you drown, because the bottleneck is often a pool, a lock or another service, not the processor."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "January 4, 2021, the first workday after the holidays. Slack's users all came back at once, and traffic climbed toward a normal peak. Then it stopped being normal.",
+    "Per <a class=\"src\" href=\"https://slack.engineering/slacks-outage-on-january-4th-2021/\">Slack's own write-up</a>, the AWS network gateways their traffic crossed couldn't scale up fast enough, so packets started dropping, and as load rose, so did the loss. The same problem cut off the dashboards and alerts the engineers relied on, so for a while they were flying blind.",
+    "The gateways weren't down; they just couldn't keep up with the load. Why does falling behind a little turn into failing completely?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Slowness turns into a crowd"
+  },
+  {
+   "t": "p",
+   "html": "Start with a pool of 100 database connections serving 2,500 requests a second. Each query holds a connection for 5 ms, so at any moment about 2,500 × 0.005 ≈ 12 connections are busy. Plenty of room."
+  },
+  {
+   "t": "p",
+   "html": "Now the database slows to 50 ms. Traffic hasn't changed, but each request holds its connection ten times longer: 2,500 × 0.05 = 125 connections needed. You have 100. Requests start queueing for a connection, which makes them slower, which makes the queue longer."
+  },
+  {
+   "t": "p",
+   "html": "That arithmetic is <strong>Little's Law</strong>: the number of requests in flight equals the arrival rate times how long each one stays (<code>L = λ × W</code>). It always holds. Its sting: <strong>you can run out of connections because something downstream got slow, not because traffic grew.</strong>"
+  },
+  {
+   "t": "figure",
+   "img": "ch02-0",
+   "caption": "Downstream slowness feeds your concurrency, not just your latency. The pool overflows with traffic held constant."
+  },
+  {
+   "t": "h2",
+   "text": "The saturation cliff"
+  },
+  {
+   "t": "p",
+   "html": "Why a cliff and not a slope? Look at <strong>utilization</strong>, written ρ: the fraction of time a server is busy. When work arrives at random, the time a request waits in line grows like <code>service time × ρ / (1 − ρ)</code>, a <a class=\"src\" href=\"https://en.wikipedia.org/wiki/M/M/1_queue\">standard result from queueing theory</a>."
+  },
+  {
+   "t": "p",
+   "html": "That denominator is the whole story. As ρ approaches 1, the wait heads toward infinity. The last 10% of capacity costs far more than the first 90%."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Utilization ρ",
+    "Wait in line (× the work itself)",
+    "Feel"
+   ],
+   "rows": [
+    [
+     {
+      "html": "50%",
+      "cls": ""
+     },
+     {
+      "html": "1×",
+      "cls": ""
+     },
+     {
+      "html": "invisible",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "80%",
+      "cls": ""
+     },
+     {
+      "html": "4×",
+      "cls": ""
+     },
+     {
+      "html": "getting spicy",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "90%",
+      "cls": ""
+     },
+     {
+      "html": "9×",
+      "cls": ""
+     },
+     {
+      "html": "on the edge",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "95%",
+      "cls": ""
+     },
+     {
+      "html": "19×",
+      "cls": ""
+     },
+     {
+      "html": "one hiccup from down",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "99%",
+      "cls": ""
+     },
+     {
+      "html": "99×",
+      "cls": ""
+     },
+     {
+      "html": "already gone",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Between 90% and 99% busy, a 9-point move on a dashboard, the wait goes from 9× to 99× the work itself."
+  },
+  {
+   "t": "drawer",
+   "sum": "Where the formula comes from",
+   "paras": [
+    "It is the waiting time of an M/M/1 queue: random arrivals, random service times, one worker. The next lesson unpacks the name. Real traffic is usually clumpier than this model, so real systems tend to sit a little above the curve, not below it."
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Running a fleet at 90% utilization is not \"efficient\". It is standing at the cliff edge. One short pause, a burst of retries or one slow machine pushes demand past capacity, and the queue grows in seconds.",
+    "Headroom is not waste. It is what keeps ordinary ups and downs boring. By the table, at 80% busy requests already wait 4× as long as the work takes, so treat that as a signal to add capacity, not a badge."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud, before revealing: two identical servers run at 50% and 90% busy. A 20% traffic spike hits both. Why does only one fall over?",
+   "points": [
+    "The 50% box goes to 60%: still on the flat part of the curve, the wait barely moves (1× → 1.5×).",
+    "The 90% box goes to ~108%: more work arrives than it can finish, so the queue has no steady state and grows until something times out.",
+    "The pain is set by 1/(1−ρ), which is nearly flat until it isn't. Same spike, opposite outcome, decided by where you were standing.",
+    "Headroom has to be bought in advance; capacity added mid-incident competes with the traffic for the same resources."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "The slowest requests are what users feel"
+  },
+  {
+   "t": "p",
+   "html": "Latency is reported in percentiles. <strong>p50</strong> is the median: half of requests are faster. <strong>p99</strong> is the time 99% of requests beat; the slowest 1% take longer. That slowest slice is called the <em>tail</em>."
+  },
+  {
+   "t": "p",
+   "html": "Averages lie the moment one page calls many services. If each of 100 calls has a 1% chance of being slow, the chance a page dodges <em>all</em> of them is <code>0.99¹⁰⁰ ≈ 37%</code>. So <a class=\"src\" href=\"https://www.barroso.org/publications/TheTailAtScale.pdf\">about 63% of page loads hit at least one slow call</a>, and your p50 looks great while most users wait."
+  },
+  {
+   "t": "figure",
+   "img": "ch02-1",
+   "caption": "A request is only as fast as its slowest dependency. Calling many services turns a rare slow call into the common case."
+  },
+  {
+   "t": "p",
+   "html": "Two habits follow. Watch p99, not p50. And when p99 climbs steadily while errors stay at zero, treat it as the warning: a queue is filling, and errors only appear after it overflows."
+  },
+  {
+   "t": "h2",
+   "text": "The counterplay: refuse work early"
+  },
+  {
+   "t": "p",
+   "html": "If slowness turns into a crowd and the crowd runs away, the defense is to refuse work you can't finish, cheaply and early. A fast \"too busy, try later\" (HTTP 429) beats a request that waits 30 seconds and fails anyway."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Bound every queue and pool.",
+     "A limit gives the system a wall to push back against. That push-back, slowing or refusing callers when you're full, is called <em>backpressure</em>."
+    ],
+    [
+     "Shed load.",
+     "<strong>Load shedding</strong> means rejecting some requests at the front door to keep utilization below the cliff."
+    ],
+    [
+     "Pass deadlines along.",
+     "Send the caller's remaining time budget with each call, and drop work whose caller has already given up. The Talking Between Services lesson returns to this."
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Failing fast <em>raises</em> availability. A system that turns away 20% of requests and serves the rest in 50 ms is healthier than one that accepts everything and serves it all in a 30-second death spiral.",
+    "A clean error tells the caller to back off. A silent slowdown invites the retries that finish you off."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks: \"The network was only struggling to keep up. How did that take everything down?\" Explain in three sentences, then compare.",
+   "points": [
+    "Dropped packets and timeouts make each request stay in flight longer, and by Little's Law that multiplies how many are in flight at the same traffic, so pools and threads run out.",
+    "Failed requests get retried, so load rises exactly when capacity has fallen, pushing utilization past the point where waits run away.",
+    "Past that point there is no steady state, so falling a little behind causes an ever-growing queue, an outage, until you shed load or add real headroom."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Slowness downstream becomes a crowd upstream: in flight = arrival rate × time each request stays.",
+    "Watch p99, not p50. When many calls fan out, the tail is what most users feel.",
+    "Alert on p99 rising, not on errors; errors arrive after the queue has already overflowed.",
+    "Bound every queue and pool, and shed load at the door.",
+    "Keep the busiest resource well below the knee at peak; headroom keeps variance boring."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Something doesn't add up. The 2 a.m. dashboard had CPU at 60% while p99 climbed, yet the cliff says pain lives near 100% busy. Which graph is lying? The next short lesson ties Little's Law, the cliff and that dashboard into one picture."
+  }
+ ],
+ "miss": [
+  "You usually run out of connections because something downstream got slow, not because traffic grew.",
+  "Errors are a lagging signal; a steadily rising p99 is the early warning.",
+  "Utilization isn't linear in pain: 80% to 95% busy multiplies the wait about fivefold."
+ ],
+ "sources": [
+  {
+   "title": "Slack's Outage on January 4th 2021",
+   "by": "Laura Nolan, Slack Engineering",
+   "url": "https://slack.engineering/slacks-outage-on-january-4th-2021/",
+   "note": "Transit Gateways did not scale fast enough; packet loss; dashboards unavailable."
+  },
+  {
+   "title": "M/M/1 queue",
+   "by": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/M/M/1_queue",
+   "note": "Mean waiting time formula."
+  },
+  {
+   "title": "The Tail at Scale",
+   "by": "Jeffrey Dean and Luiz André Barroso, CACM 2013",
+   "url": "https://www.barroso.org/publications/TheTailAtScale.pdf",
+   "note": "100 servers each slow 1% of the time: 63% of requests slow."
+  }
+ ],
+ "tags": [
+  "failure"
+ ],
+ "cards": [
+  {
+   "q": "A database goes from 5 ms to 50 ms per query with unchanged traffic. Why can that exhaust your connection pool?",
+   "a": "By Little's Law, requests in flight = arrival rate × time each stays, so 10× slower means 10× more connections busy at once."
+  },
+  {
+   "q": "Why is a server at 90% busy far more fragile than one at 50%?",
+   "a": "Waiting time grows like ρ/(1−ρ), so near 100% a small spike pushes demand past capacity and the queue grows without limit."
+  },
+  {
+   "q": "Why can p50 look fine while most users have a slow page?",
+   "a": "When a page calls many services, the chance of hitting at least one slow call is high; with 100 calls at 1% slow each, about 63% of pages hit one."
+  },
+  {
+   "q": "Why is a fast error often better than a slow success?",
+   "a": "Refusing work early keeps utilization below the cliff and tells callers to back off. Slow requests keep the crowd growing and invite retries."
+  },
+  {
+   "q": "CPU is flat, errors are zero, p99 is climbing. What is probably happening?",
+   "a": "A queue is building on some limited resource, like a pool or another service. Errors only appear once it overflows."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "littles-law",
+   "term": "Little's Law",
+   "def": "Requests in flight equal the arrival rate times how long each one stays, so slower responses mean more requests held at once.",
+   "aka": [
+    "L = λW"
+   ]
+  },
+  {
+   "slug": "queue-utilization",
+   "term": "utilization (ρ)",
+   "def": "The fraction of time a resource is busy; waiting time explodes as it nears 100%.",
+   "aka": [
+    "rho"
+   ]
+  },
+  {
+   "slug": "p99",
+   "term": "p99",
+   "def": "The latency that 99% of requests beat; the slowest 1% take longer.",
+   "aka": [
+    "tail latency",
+    "99th percentile"
+   ]
+  },
+  {
+   "slug": "load-shedding",
+   "term": "load shedding",
+   "def": "Rejecting some requests on purpose at the front door so the rest are served quickly.",
+   "aka": [
+    "shedding load"
+   ]
+  },
+  {
+   "slug": "backpressure",
+   "term": "backpressure",
+   "def": "Slowing or refusing callers when a bounded queue is full, instead of letting work pile up.",
+   "aka": [
+    "back-pressure"
+   ]
+  }
+ ],
+ "line": "We don't need more servers yet; we need to bound this pool and shed load before utilization reaches the knee."
+}

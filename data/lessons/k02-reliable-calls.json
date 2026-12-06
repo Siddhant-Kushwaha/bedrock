@@ -1,0 +1,352 @@
+{
+ "id": "k02-reliable-calls",
+ "part": "calls",
+ "title": "Calling models reliably",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Timeouts, 429s, 529s, retries with jitter, streaming errors and fallbacks: the call is an RPC to a busy stranger.",
+ "tags": [
+  "rpc-reliability",
+  "gateways-cost",
+  "failure"
+ ],
+ "gut": [
+  {
+   "q": "Your calls start failing with <strong>429</strong> because the organisation hit its monthly <strong>spend cap</strong>. What does the SDK's automatic retry do?",
+   "opts": [
+    {
+     "html": "Waits for the <code>retry-after</code> header, then succeeds",
+     "correct": false
+    },
+    {
+     "html": "Nothing useful: the spend-cap 429 has no <code>retry-after</code>, and every retry fails until access resumes",
+     "correct": true
+    },
+    {
+     "html": "Falls back to a cheaper model automatically",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">Anthropic's rate-limit page</a> says the spend-cap 429 comes with no <code>retry-after</code> header, and that retrying, including the SDK's automatic retries, fails until access resumes.",
+    "Not every 429 is the same 429. A rate-limit 429 clears in seconds; a spend-cap 429 needs a person. Your alerts should tell them apart."
+   ]
+  },
+  {
+   "q": "You hit a per-minute rate limit. A teammate's fix: retry the failed request immediately, in a loop, until it works. What happens?",
+   "opts": [
+    {
+     "html": "It works, a bit noisily",
+     "correct": false
+    },
+    {
+     "html": "It makes things worse: failed requests still count against your per-minute limit, so hammering keeps you limited",
+     "correct": true
+    },
+    {
+     "html": "The provider blocks your key permanently",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://developers.openai.com/cookbook/examples/how_to_handle_rate_limits\">OpenAI's cookbook</a> puts it plainly: unsuccessful requests contribute to your per-minute limit, so continuously resending a request won't work. The fix it recommends is retrying with random exponential backoff."
+   ]
+  },
+  {
+   "q": "A streaming call returns <strong>HTTP 200</strong> and starts sending text. Can it still fail?",
+   "opts": [
+    {
+     "html": "No: a 200 means the request succeeded",
+     "correct": false
+    },
+    {
+     "html": "Yes: an error can arrive mid-stream, after the 200, as an event in the stream",
+     "correct": true
+    },
+    {
+     "html": "Only if the network drops",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://platform.claude.com/docs/en/api/errors\">Anthropic's errors page</a> warns that with streaming, errors can occur after the API returns a 200 response. Your code has to read the stream for error events, not only check the status line."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a product launch. Traffic triples in an hour, the model provider starts answering some calls with 429, and every server in the fleet does the obvious thing: retry at once. Now each failed call becomes three, the limit stays hit, and the queue behind it grows until users see timeouts.",
+    "Nothing in that story is a bug in the model. It's the oldest distributed-systems failure there is, a retry storm, wearing a new badge. A model call is a remote call to a busy, rate-limited stranger, and it needs the same armour as any other."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What the limits actually count"
+  },
+  {
+   "t": "p",
+   "html": "Providers limit you on several meters at once. <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">Anthropic's</a> are requests per minute (RPM), input tokens per minute (ITPM) and output tokens per minute (OTPM). At its Start tier, Sonnet 5.5 is listed at 4,000 RPM, 2,000,000 ITPM and 400,000 OTPM. Whichever meter fills first is the one that bites."
+  },
+  {
+   "t": "p",
+   "html": "Each limit works like a <strong>token bucket</strong>: a bucket that refills at a steady rate, and every request takes from it. In <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">Anthropic's words</a>, capacity is continuously replenished up to your maximum, rather than reset at fixed intervals. So a burst can drain it, and a steady rate under the limit never notices it."
+  },
+  {
+   "t": "p",
+   "html": "There's also a ramp rule: a sharp increase in usage can cause 429s even below your limit."
+  },
+  {
+   "t": "refresh",
+   "term": "Cache hit",
+   "from": "k01-one-call",
+   "html": "Prompt text the provider already processed on an earlier call and kept, so it isn't processed again. On Anthropic it's billed at a tenth to a twentieth of the normal input price."
+  },
+  {
+   "t": "p",
+   "html": "One detail changes capacity planning. On Anthropic's API the default ITPM limit <strong>counts only uncached input tokens</strong>: input read from the prompt cache (the next lesson) doesn't count. <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">Their own example</a>: with a 2,000,000 ITPM limit and 80% of input read from cache, you can push 10,000,000 input tokens a minute."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Total input tokens per minute you can send under a 2 million ITPM limit, at 0, 50 and 80 percent cache hits\" style=\"color:var(--ink)\"><text x=\"174\" y=\"64\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">no caching</text><rect x=\"190\" y=\"40\" width=\"86.0\" height=\"36\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.35\"><title>2M input tokens/min in total</title></rect><rect x=\"190\" y=\"40\" width=\"86.0\" height=\"36\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".55\"><title>2M uncached: the part the limit counts</title></rect><text x=\"286.0\" y=\"64\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">2M / min</text><text x=\"174\" y=\"136\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">half from cache</text><rect x=\"190\" y=\"112\" width=\"172.0\" height=\"36\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.35\"><title>4M input tokens/min in total</title></rect><rect x=\"190\" y=\"112\" width=\"86.0\" height=\"36\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".55\"><title>2M uncached: the part the limit counts</title></rect><text x=\"372.0\" y=\"136\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">4M / min</text><text x=\"174\" y=\"208\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">80% from cache</text><rect x=\"190\" y=\"184\" width=\"430.0\" height=\"36\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>10M input tokens/min in total</title></rect><rect x=\"190\" y=\"184\" width=\"86.0\" height=\"36\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".55\"><title>2M uncached: the part the limit counts</title></rect><text x=\"630.0\" y=\"208\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">10M / min</text><rect x=\"190\" y=\"256\" width=\"14\" height=\"10\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".55\"/><text x=\"212\" y=\"265\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">counts toward the 2M ITPM limit</text><rect x=\"440\" y=\"256\" width=\"14\" height=\"10\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".6\"/><text x=\"462\" y=\"265\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">read from cache, not counted</text></svg>",
+   "caption": "Same 2M ITPM limit, different cache hit rates. Only the grey part counts toward the limit, so total input per minute is the limit ÷ (1 − hit rate): 2M, 4M, 10M. The 80% row is Anthropic's own worked example."
+  },
+  {
+   "t": "h2",
+   "text": "Which errors to retry"
+  },
+  {
+   "t": "p",
+   "html": "The SDKs, the providers' official client libraries, already retry some failures for you. <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/errors\">Anthropic's</a> retry connection errors, timeouts, and statuses 408, 409, 429 and 500 and above, unless the response tells them not to. What matters is knowing which of those can succeed on a second try:"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "You see",
+    "What it means",
+    "Retry?"
+   ],
+   "rows": [
+    [
+     "429, rate limit",
+     "a meter (RPM, ITPM, OTPM) or the ramp rule",
+     "Yes, with backoff and jitter"
+    ],
+    [
+     "429, spend cap",
+     "the org's spending limit is reached; no retry-after",
+     {
+      "html": "No: a person has to act",
+      "cls": "mute"
+     }
+    ],
+    [
+     "529 overloaded",
+     "\"The API is temporarily overloaded.\"",
+     "Yes, with backoff; consider a fallback"
+    ],
+    [
+     "504 timeout",
+     "a long request ran out of time",
+     "Use streaming for long requests"
+    ],
+    [
+     "500 and above",
+     "the provider failed",
+     "Yes, with backoff"
+    ],
+    [
+     "400-class (bad request, auth)",
+     "your request is wrong",
+     {
+      "html": "No: fix the request",
+      "cls": "mute"
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The retry itself needs two things. <strong>Exponential backoff</strong>: wait longer after each failure, so you stop adding load while the provider is struggling. And <strong>jitter</strong>: randomise the wait, so a thousand clients that failed together don't retry together. <a class=\"src\" href=\"https://developers.openai.com/cookbook/examples/how_to_handle_rate_limits\">The OpenAI cookbook's</a> recommendation is exactly \"random exponential backoff\"."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 260\" role=\"img\" aria-label=\"Retries without jitter arrive together; with jitter they spread out\" style=\"color:var(--ink)\"><text x=\"184\" y=\"65\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\".8\">fixed 1 s retry</text><path d=\"M200 90 H720\" stroke=\"currentColor\" stroke-opacity=\".25\"/><circle cx=\"265.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"82\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"75\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"68\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"61\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"265.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"330.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"395.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><circle cx=\"460.0\" cy=\"54\" r=\"3.4\" fill=\"var(--acc)\" fill-opacity=\"0.75\"/><text x=\"184\" y=\"175\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\".8\">backoff + jitter</text><path d=\"M200 200 H720\" stroke=\"currentColor\" stroke-opacity=\".25\"/><circle cx=\"221.0\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"240.7\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"409.9\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"447.6\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"238.1\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"288.9\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"307.2\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"574.3\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"208.9\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"271.8\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"296.5\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"350.1\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"237.3\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"354.6\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"396.5\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"522.4\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"253.8\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"390.0\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"553.0\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"279.7\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"302.0\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"541.5\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"708.3\" cy=\"192\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"228.9\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"263.7\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"363.4\" cy=\"185\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"234.5\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"332.9\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"521.7\" cy=\"178\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"261.6\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"295.8\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"337.3\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"470.4\" cy=\"171\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"273.5\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"358.3\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><circle cx=\"469.2\" cy=\"164\" r=\"3.4\" fill=\"currentColor\" fill-opacity=\"0.5\"/><text x=\"200.0\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">0 s</text><text x=\"330.0\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">2 s</text><text x=\"460.0\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">4 s</text><text x=\"590.0\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">6 s</text><text x=\"720.0\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">8 s</text><text x=\"740\" y=\"20\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">ILLUSTRATION · 10 CLIENTS</text></svg>",
+   "caption": "An illustration, not data. Top: ten clients retry on a fixed 1-second timer and hit the provider in the same instant every time. Bottom: exponential backoff with random jitter spreads them out, so the limit can recover."
+  },
+  {
+   "t": "quiz",
+   "q": "A tool call inside your agent <strong>sends an email</strong>, then the model call that follows times out, and your code retries the whole step. What's the risk?",
+   "opts": [
+    {
+     "html": "None: retries are always safe",
+     "correct": false
+    },
+    {
+     "html": "The email goes out twice: the retry repeats a side effect that already happened",
+     "correct": true
+    },
+    {
+     "html": "The provider charges twice for the same tokens, nothing else",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Retrying is only safe for steps that are <strong>idempotent</strong>: doing them twice has the same effect as once. A plain model call has no side effects of its own, so repeating it costs tokens and nothing more. Tool calls with side effects need an idempotency key or a check before they run again.",
+    "That's the classic rule for any remote call, and the systems refresher's lesson on talking between services covers it in depth."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Streaming changes how calls fail"
+  },
+  {
+   "t": "p",
+   "html": "For long generations, stream. <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/errors\">Anthropic's errors page</a> points long-running requests at the streaming API to avoid timeouts. But streaming moves failure later: an error can arrive <strong>after the 200</strong>, in the middle of the stream."
+  },
+  {
+   "t": "p",
+   "html": "Code that only checks the status line will happily save half an answer as if it were whole. Read the stream to the event that marks it finished, and treat anything else as a failed call."
+  },
+  {
+   "t": "h2",
+   "text": "When retrying isn't the answer"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>fallback</strong> covers overload: when one model or provider is overloaded, send the call to another that's good enough for the task. That's one of the main jobs of an LLM gateway, a lesson in Part 7."
+  },
+  {
+   "t": "p",
+   "html": "The <strong>batch API</strong> covers work nobody is waiting on: you send many requests at once and collect the answers later. <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/batch-processing\">Anthropic says</a> most batches finish in less than an hour, at a 50% discount on both input and output."
+  },
+  {
+   "t": "take",
+   "items": [
+    "Limits are token buckets on several meters (RPM, ITPM, OTPM) plus a ramp rule; on Anthropic, cached input doesn't count toward ITPM.",
+    "Retry 429 (rate), 529, 5xx and timeouts with exponential backoff and jitter. Don't retry a spend-cap 429 or a 400.",
+    "Failed requests still spend your per-minute limit; a tight retry loop keeps you limited.",
+    "A streamed 200 can still fail mid-stream; only the stream's closing event means done.",
+    "Retries repeat side effects: make tool calls idempotent. Use fallbacks for overload and batch for work nobody waits on."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your on-call channel shows a wave of 429s. Before anyone touches retry settings, what two questions do you ask?",
+   "points": [
+    "Which 429 is it? A rate-limit 429 clears with backoff; a spend-cap 429 has no retry-after and needs someone to raise the cap.",
+    "Which meter is full (RPM, ITPM or OTPM), and did traffic ramp sharply? The fix differs: caching helps ITPM, shorter outputs help OTPM, smoothing the ramp helps the ramp rule."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: prompt caching, which you've now seen twice, once on the bill and once in the rate limit. It's the cheapest capacity you'll ever buy."
+  }
+ ],
+ "line": "\"Every model call is a remote call to a rate-limited service. Back off with jitter, never retry a spend cap, read streams to the end, and make the tools idempotent before we add retries around them.\"",
+ "miss": [
+  "Not all 429s are equal: the spend-cap 429 has no retry-after, and retrying it, including the SDK's own retries, fails until access resumes.",
+  "Cached input tokens don't count toward Anthropic's ITPM limit, so caching raises your effective rate limit, not only your margin.",
+  "A sharp ramp can trigger 429s below your stated limit.",
+  "Errors can arrive mid-stream after a 200."
+ ],
+ "sources": [
+  {
+   "title": "Rate limits",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/api/rate-limits",
+   "note": "Read 5 Dec 2026. Token bucket; ITPM counts only uncached input (2M ITPM at 80% hits = 10M input/min); ramp 429s; spend-cap 429 has no retry-after; Start tier Sonnet 5.5: 4,000 RPM, 2,000,000 ITPM, 400,000 OTPM."
+  },
+  {
+   "title": "Errors",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/api/errors",
+   "note": "529 overloaded_error; 504 timeout_error and the advice to stream long requests; SDK retries 408, 409, 429, 500+; errors can arrive mid-stream after a 200."
+  },
+  {
+   "title": "How to handle rate limits",
+   "by": "OpenAI Cookbook",
+   "url": "https://developers.openai.com/cookbook/examples/how_to_handle_rate_limits",
+   "note": "Random exponential backoff; unsuccessful requests count toward the per-minute limit."
+  },
+  {
+   "title": "Batch processing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+   "note": "Most batches finish in less than 1 hour, 50% cheaper."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does a tight retry loop keep you rate-limited?",
+   "a": "Failed requests still count against the per-minute limit, so hammering never lets the bucket refill. Back off exponentially, with jitter."
+  },
+  {
+   "q": "How do you tell a rate-limit 429 from a spend-cap 429, and why does it matter?",
+   "a": "The spend-cap 429 comes with no retry-after header. Backoff clears a rate-limit 429 in seconds, but a spend-cap 429 fails until a person raises the cap."
+  },
+  {
+   "q": "What does jitter add to exponential backoff?",
+   "a": "Clients that failed together would otherwise retry together and hit the limit again in the same instant. Random waits spread them out so the limit can recover."
+  },
+  {
+   "q": "How does prompt caching raise your rate limit on Anthropic?",
+   "a": "The default ITPM limit counts only uncached input. At an 80% cache hit rate, a 2M limit carries 10M input tokens a minute."
+  },
+  {
+   "q": "An agent step sends an email, then the next model call times out and the whole step is retried. What must be true for that to be safe?",
+   "a": "The email step must be idempotent, so running it twice has the same effect as once. Give it an idempotency key or check before sending again."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "itpm",
+   "term": "ITPM",
+   "def": "Input tokens per minute, one of the meters a provider's rate limit counts, next to requests (RPM) and output tokens (OTPM) per minute.",
+   "aka": [
+    "input tokens per minute"
+   ]
+  },
+  {
+   "slug": "token-bucket",
+   "term": "Token bucket",
+   "def": "A limit that refills at a steady rate up to a maximum, so bursts drain it and steady traffic under the rate never notices it.",
+   "aka": []
+  },
+  {
+   "slug": "exponential-backoff",
+   "term": "Exponential backoff",
+   "def": "Waiting longer after each failed attempt, so retries stop adding load while the service recovers.",
+   "aka": [
+    "backoff"
+   ]
+  },
+  {
+   "slug": "jitter",
+   "term": "Jitter",
+   "def": "Randomness added to retry waits, so clients that failed together don't all retry at the same moment.",
+   "aka": [
+    "random backoff"
+   ]
+  },
+  {
+   "slug": "idempotent",
+   "term": "Idempotent",
+   "def": "Safe to repeat: doing it twice has the same effect as doing it once.",
+   "aka": [
+    "idempotency",
+    "idempotency key"
+   ]
+  },
+  {
+   "slug": "fallback",
+   "term": "Fallback",
+   "def": "Sending a call to another model or provider when the first one is overloaded or down.",
+   "aka": [
+    "model fallback",
+    "failover"
+   ]
+  }
+ ]
+}

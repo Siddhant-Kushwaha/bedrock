@@ -1,0 +1,431 @@
+{
+ "id": "f03-caching",
+ "part": "foundations",
+ "title": "Caching",
+ "promise": "A cache is the cheapest capacity you can buy, and it fails in three ways: stampede, hot key and staleness.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Your cache answers 99% of reads; the database behind it sits at ~40% CPU serving the 1% that miss. The hit rate slips to 98%. A rounding error, surely. What happens to database load?",
+   "opts": [
+    {
+     "html": "Up ~1%: a 1-point drop is a 1% change",
+     "correct": false
+    },
+    {
+     "html": "It roughly doubles: ~80% CPU, one bad afternoon from the cliff",
+     "correct": true
+    },
+    {
+     "html": "Up ~2%, matching the 2% miss rate",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Database load follows the <strong>miss</strong> rate, not the hit rate. Misses went from 1% to 2%, so database traffic doubled, from ~40% to ~80% CPU."
+   ]
+  },
+  {
+   "q": "A deploy at 2 p.m. empties the cache. The site dies for ~10 minutes, then recovers on its own. What happened?",
+   "opts": [
+    {
+     "html": "The deploy shipped a bug that later requests happened to avoid",
+     "correct": false
+    },
+    {
+     "html": "Every key missed at once, the crowd hammered the database, and it recovered as the cache refilled",
+     "correct": true
+    },
+    {
+     "html": "The new build leaked memory until a cleanup pass freed it",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "An empty cache means a 0% hit rate for a few minutes: full traffic on a database sized for 1%. It heals as the cache refills. \"Dies, then heals on a timer\" is the fingerprint of a herd, not a code bug."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "Facebook, September 23, 2010: <a class=\"src\" href=\"https://engineering.fb.com/2010/09/23/uncategorized/more-details-on-today-s-outage/\">the worst outage the site had had in over four years</a>, about 2.5 hours down. An automated system looked for invalid configuration values in the cache and replaced them with the value from the database.",
+    "That day the database itself held an invalid value. Every client saw it and tried to fix it, flooding the database with queries. When a query failed, the client treated that as an invalid value too and deleted the cache key, which caused more queries: a feedback loop. Facebook recovered only by stopping all traffic to that database cluster, then letting it back in slowly.",
+    "The cache never failed. What happened on a <em>miss</em> did. Do you know what yours can survive?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "You size the misses, not the hits"
+  },
+  {
+   "t": "p",
+   "html": "A cache keeps copies of answers in fast memory. The <strong>hit rate</strong> is the share of reads it answers; the <strong>miss rate</strong> is the rest, which fall through to the <em>origin</em>, the slower system behind the cache (usually your database)."
+  },
+  {
+   "t": "p",
+   "html": "The rule that runs this lesson: <strong>origin load = incoming traffic × miss rate</strong>. So every capacity plan behind a cache is really a plan for the misses. Halving a 2% miss rate to 1% halves your database traffic."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Going from a 98% to a 99% hit rate is not \"1% better\". It is <strong>half the origin load</strong>, because misses went from 2% to 1%.",
+    "That is why hit-rate dashboards mislead: a line drifting from 99% to 98% looks flat, and it means your database traffic doubled."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Three ways data gets into a cache"
+  },
+  {
+   "t": "p",
+   "html": "How data gets <em>into</em> the cache sets how stale it can be and how it fails. First, one word: a <strong>TTL</strong> (time to live) is how long a cached copy is kept before it expires and the next read fetches a fresh one."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Pattern",
+    "How it works",
+    "Staleness",
+    "Risk",
+    "Reach for it when"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Cache-aside",
+      "cls": ""
+     },
+     {
+      "html": "reads fill the cache on a miss; writes go to the database and delete the cached key",
+      "cls": ""
+     },
+     {
+      "html": "stale until the TTL or the delete",
+      "cls": ""
+     },
+     {
+      "html": "none: the cache is only a copy",
+      "cls": ""
+     },
+     {
+      "html": "the default, for read-heavy data",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Write-through",
+      "cls": ""
+     },
+     {
+      "html": "every write updates the database and the cache together",
+      "cls": ""
+     },
+     {
+      "html": "cache and database in step",
+      "cls": ""
+     },
+     {
+      "html": "every write pays for both",
+      "cls": ""
+     },
+     {
+      "html": "a read right after a write must be fresh",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Write-back",
+      "cls": ""
+     },
+     {
+      "html": "writes land in the cache; the database is updated later",
+      "cls": ""
+     },
+     {
+      "html": "the database lags",
+      "cls": ""
+     },
+     {
+      "html": "data lost if the cache crashes first",
+      "cls": ""
+     },
+     {
+      "html": "counters you can afford to lose",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "<strong>Cache-aside</strong> is what almost everyone runs. Its cost is a short window in which the cache is behind the truth. Write-back buys the fastest writes by confirming before the database has the data, so never put anything behind it you can't afford to lose."
+  },
+  {
+   "t": "h2",
+   "text": "Stampede: when one expiry takes down a database"
+  },
+  {
+   "t": "p",
+   "html": "Back to the deploy that emptied the cache. For a few minutes every read misses, so the database gets full traffic when it was sized for the 1% that miss. It falls over, then recovers as the cache refills."
+  },
+  {
+   "t": "p",
+   "html": "The same thing happens to a single popular key. It expires, ten thousand readers miss in the same millisecond, and all ten thousand run the expensive query at once. That is a <strong>cache stampede</strong> (also called a thundering herd)."
+  },
+  {
+   "t": "figure",
+   "img": "ch03-0",
+   "caption": "All three fixes attack the same thing, the miss everyone makes at once, from different angles. Production caches use all three."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Coalesce.",
+     "<strong>Request coalescing</strong> lets one caller run the query while everyone else waits for its result. In Go it's the <a class=\"src\" href=\"https://pkg.go.dev/golang.org/x/sync/singleflight\"><em>singleflight</em> package</a>."
+    ],
+    [
+     "Serve stale while you refresh.",
+     "Hand back the expired value instantly and fetch the new one in the background, so no reader waits."
+    ],
+    [
+     "Add jitter.",
+     "Add a little randomness to every TTL so keys don't all expire at the same moment."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Facebook's industrial version of these fixes, memcache <em>leases</em>, gets its own section in the Case Files lesson."
+  },
+  {
+   "t": "refresh",
+   "term": "Little's Law",
+   "from": "f02-where-systems-break",
+   "html": "Requests in flight = arrival rate × time each one stays, so a slower database holds more requests at once and pools run out."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud, before revealing: why does one popular key expiring take down a database that was at 30% load a millisecond earlier, and why does coalescing fix it without adding a machine?",
+   "points": [
+    "While the key was cached, the database saw almost no traffic for it; expiry sends <em>every</em> reader there at once.",
+    "The query is expensive (that's why it was cached), so 10,000 of them at once is 10,000 × the cost in one instant.",
+    "Little's Law finishes the job: a slow database holds more requests at once, pools run out, and unrelated requests slow down too.",
+    "Coalescing turns 10,000 identical misses into one query; the rest wait milliseconds for a result already on its way."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Hot keys: one celebrity pins one machine"
+  },
+  {
+   "t": "p",
+   "html": "Big caches are split across several machines, each holding part of the keys (the Sharding lesson covers how). Popularity is lopsided: a small share of keys gets a huge share of reads."
+  },
+  {
+   "t": "p",
+   "html": "Spreading <em>keys</em> evenly doesn't spread <em>load</em> evenly. One key still lives on one machine, so a single celebrity post can pin that machine at 100% while the rest idle. That key is a <strong>hot key</strong>."
+  },
+  {
+   "t": "figure",
+   "img": "ch03-1",
+   "caption": "Averages hide hot keys: a cluster that looks 4% busy can have one machine melting."
+  },
+  {
+   "t": "drawer",
+   "sum": "How to cool a hot key",
+   "paras": [
+    "Keep the top few keys in a small cache inside each app server's own memory, so the celebrity never reaches the shared cache at all.",
+    "Or copy the value under several names (<code>key#1</code> … <code>key#N</code>) and read a random copy, which spreads reads across machines. This only helps reads: a hot key that is <em>written</em> constantly still funnels to one owner.",
+    "And coalesce, since a hot key is also the one most likely to stampede."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Invalidation: decide how stale each thing may be"
+  },
+  {
+   "t": "p",
+   "html": "<strong>The TTL is the one invalidation that always works</strong>: it needs no coordination and fails safe. Deleting the key when the database changes is tighter, but it has a race."
+  },
+  {
+   "t": "p",
+   "html": "The race: a reader can fetch the <em>old</em> value just before your write, then put it back in the cache just after your delete. Now the stale value sits there with a fresh TTL."
+  },
+  {
+   "t": "quiz",
+   "tag": "Checkpoint",
+   "q": "Which of these can safely sit behind a 60-second TTL: a product description, a shopping cart, or a live stock count on a checkout page?",
+   "opts": [
+    {
+     "html": "The product description: a minute of staleness harms no one",
+     "correct": true
+    },
+    {
+     "html": "The stock count: it's just a number, cache it hard",
+     "correct": false
+    },
+    {
+     "html": "The cart: it's read constantly, so it needs caching most",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The right question is never \"how popular is it?\" but \"how stale can it be?\" A product blurb tolerates minutes. A stock count tolerates almost none: a 60-second-old \"3 left\" can sell the same shoe five times. The cart belongs to one user who just changed it, so it must reflect their last click. Give every cached type an explicit staleness budget."
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Adding a cache can make p99 <em>worse</em>. A miss now makes two trips (check the cache, then the origin), so every miss is slower than having no cache at all.",
+    "And right after a restart, an empty cache turns every request into a stampede. A cache is a bet that hits vastly outnumber misses."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior says \"our cache hits 99.5% of the time, we're basically done.\" In three sentences, explain why that's the wrong number to celebrate.",
+   "points": [
+    "Database load is set by the 0.5% that miss, and a slip to 99% <em>doubles</em> that, so we plan for misses, not hits.",
+    "A great average says nothing about a hot key melting one machine, or many keys expiring together and stampeding the database.",
+    "\"Done\" means every cached type has a staleness budget and the miss path (coalescing, serve-stale, jittered TTLs) survives an empty cache."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Size the miss path: origin load = incoming traffic × miss rate.",
+    "Jitter every TTL so keys never expire together.",
+    "Coalesce concurrent misses; serve stale while you refresh.",
+    "Plan for the hot key before it arrives.",
+    "Give every cached type an explicit staleness budget.",
+    "Never write-back cache anything you can't afford to lose in a crash."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "A cache copies data to survive reads. The next lesson copies the whole database, and meets the lag between the copies, plus the scariest 30 seconds in operations: failover."
+  }
+ ],
+ "miss": [
+  "The miss rate, not the hit rate, sets database load, so a one-point slip in hit rate can double it.",
+  "A cache makes every miss slower than no cache at all; it only wins if hits vastly outnumber misses.",
+  "Delete-on-write invalidation has a race that can put the old value back with a fresh TTL."
+ ],
+ "sources": [
+  {
+   "title": "More Details on Today's Outage",
+   "by": "Robert Johnson, Facebook, 2010",
+   "url": "https://engineering.fb.com/2010/09/23/uncategorized/more-details-on-today-s-outage/",
+   "note": "Worst outage in over four years; about 2.5 hours; feedback loop of cache-key deletes."
+  },
+  {
+   "title": "singleflight package",
+   "by": "Go project",
+   "url": "https://pkg.go.dev/golang.org/x/sync/singleflight",
+   "note": ""
+  }
+ ],
+ "tags": [
+  "caching"
+ ],
+ "cards": [
+  {
+   "q": "Hit rate drops from 99% to 98%. What happens to database load, and why?",
+   "a": "It roughly doubles, because database load follows the miss rate, which went from 1% to 2%."
+  },
+  {
+   "q": "Why does a popular key expiring overload a database that was nearly idle for it?",
+   "a": "Every concurrent reader misses at the same instant and runs the expensive query at once. Coalescing collapses those into one query."
+  },
+  {
+   "q": "Why doesn't spreading keys evenly across cache machines prevent a hot key?",
+   "a": "One key still lives on one machine, so all its traffic lands there. You cool it with a local in-memory copy or several copies of the key."
+  },
+  {
+   "q": "What race makes \"delete the key on write\" leave stale data behind?",
+   "a": "A reader fetches the old value before the write and puts it back after the delete, so the stale value gets a fresh TTL."
+  },
+  {
+   "q": "How do you decide a TTL for a type of data?",
+   "a": "Ask how stale it may be, not how popular it is. A product blurb can be minutes old; a stock count at checkout almost can't."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "cache-miss-rate",
+   "term": "hit rate",
+   "def": "The share of reads a cache answers; the rest (the miss rate) fall through to the origin and set its load.",
+   "aka": [
+    "miss rate"
+   ]
+  },
+  {
+   "slug": "origin",
+   "term": "origin",
+   "def": "The slower system behind a cache, usually the database, that answers on a miss.",
+   "aka": [
+    "origin server"
+   ]
+  },
+  {
+   "slug": "ttl",
+   "term": "TTL",
+   "def": "Time to live: how long a cached copy is kept before it expires.",
+   "aka": [
+    "time to live",
+    "expiry"
+   ]
+  },
+  {
+   "slug": "cache-aside",
+   "term": "cache-aside",
+   "def": "Reads fill the cache on a miss and writes go to the database, which then deletes or updates the cached key.",
+   "aka": [
+    "lazy loading",
+    "look-aside cache"
+   ]
+  },
+  {
+   "slug": "cache-stampede",
+   "term": "cache stampede",
+   "def": "Many readers missing the same key at once and all hitting the origin together.",
+   "aka": [
+    "thundering herd",
+    "dogpile"
+   ]
+  },
+  {
+   "slug": "request-coalescing",
+   "term": "request coalescing",
+   "def": "Letting one caller fetch a missed key while everyone else waits for that one result.",
+   "aka": [
+    "singleflight"
+   ]
+  },
+  {
+   "slug": "hot-key",
+   "term": "hot key",
+   "def": "One key so popular that the single machine holding it saturates while the rest stay idle.",
+   "aka": [
+    "celebrity key"
+   ]
+  }
+ ],
+ "line": "Before we celebrate the hit rate, show me what happens to the database when the cache is empty."
+}

@@ -1,0 +1,366 @@
+{
+ "id": "i04-quantization",
+ "part": "serving",
+ "title": "Quantization",
+ "depth": "deep",
+ "verified": true,
+ "promise": "FP8, INT4 and what you lose: trading bits for speed and memory.",
+ "tags": [
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "A 70-billion-parameter model is 140 GB in 16-bit. Roughly how big are its weights in 4-bit?",
+   "opts": [
+    {
+     "html": "About 100 GB: the savings are modest",
+     "correct": false
+    },
+    {
+     "html": "About 35 GB, plus a little for scale factors",
+     "correct": true
+    },
+    {
+     "html": "About 9 GB",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Size is parameters times bytes per number: 2 bytes in 16-bit, half a byte in 4-bit. So 70B × 0.5 is 35 GB.",
+    "Real 4-bit formats store a small scale factor per group of numbers; NVIDIA's NVFP4, for example, works out to 4.5 bits per value."
+   ]
+  },
+  {
+   "q": "One user streams an answer on a quiet GPU. Which change speeds up their tokens the most?",
+   "opts": [
+    {
+     "html": "Storing the weights in 4-bit, even if the math still runs in 16-bit",
+     "correct": true
+    },
+    {
+     "html": "Faster 8-bit math on the tensor cores, with weights unchanged",
+     "correct": false
+    },
+    {
+     "html": "Neither: quantization only saves memory, never time",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "With one user, decode is memory-bound: each step's time is mostly the read of every weight. A quarter of the bytes means roughly a quarter of the read.",
+    "Faster math helps when the GPU is compute-bound: long prompts and big batches."
+   ]
+  },
+  {
+   "q": "A study ran over 500,000 evaluations on quantized Llama 3.1 models. How much accuracy did 8-bit floating point (FP8) on weights and activations lose?",
+   "opts": [
+    {
+     "html": "Effectively none, at every model size",
+     "correct": true
+    },
+    {
+     "html": "About 5%",
+     "correct": false
+    },
+    {
+     "html": "About 15%: fine for chat, bad for code",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The authors call FP8 effectively lossless across all model sizes. 8-bit integers lost 1–3% with careful tuning, and 4-bit weight-only rivalled 8-bit.",
+    "Averages hide spread, though: smaller models varied more. Check your own tasks before you switch."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "A team wants to serve a 70-billion-parameter open model. In 16-bit its weights are 140 GB, which doesn't fit on one 80 GB GPU, so the plan says two GPUs for every copy of the model.",
+    "Then someone links the 8-bit version: 70 GB, one GPU. Someone else links a 4-bit one: about 35 GB, with room left for lots of conversations. Same model name, a quarter of the memory. The question this lesson answers is what you pay for it, and when it's worth paying."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Decode is memory-bound",
+   "from": "k01-one-call",
+   "html": "Each decode step reads every weight from GPU memory, so with few users the time per token is set by bytes moved, not by math. A 7B model in 16-bit is 14 GB, about 4.2 ms of reading per step on an H100."
+  },
+  {
+   "t": "h2",
+   "text": "Fewer bits per number: the same model, smaller"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Quantization</strong> stores a model's numbers in fewer bits, usually 8 or 4 instead of 16. Each number is rounded to the nearest value the small format can hold, and a scale factor per group of numbers keeps their range intact. The model's shape doesn't change; its file, its memory and its reads shrink."
+  },
+  {
+   "t": "p",
+   "html": "The napkin is bytes per parameter: 2 in 16-bit, 1 in 8-bit, half a byte in 4-bit. For a 70B model that's 140, 70 and about 35 GB. The 4-bit formats pay a little for their scales; NVIDIA's NVFP4, for one, <a class=\"src\" href=\"https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/\">comes to 4.5 bits per value</a>."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 280\" role=\"img\" aria-label=\"A 70B model is 140 GB in BF16, 70 GB in FP8 and about 35 GB in 4-bit, against one 80 GB GPU\" style=\"color:var(--ink)\"><text x=\"176\" y=\"72\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\">BF16 · 2 bytes</text><rect x=\"190\" y=\"50\" width=\"490.0\" height=\"32\" rx=\"6\" fill=\"currentColor\" fill-opacity=\".4\"><title>70B parameters × 2 bytes = 140 GB</title></rect><text x=\"198\" y=\"71\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">140 GB · needs two GPUs</text><text x=\"176\" y=\"134\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\">FP8 · 1 byte</text><rect x=\"190\" y=\"112\" width=\"245.0\" height=\"32\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\".6\"><title>70B parameters × 1 byte = 70 GB</title></rect><text x=\"484.0\" y=\"133\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">70 GB · fits, little cache room</text><text x=\"176\" y=\"196\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\">4-bit · ½ byte</text><rect x=\"190\" y=\"174\" width=\"122.5\" height=\"32\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\".9\"><title>70B parameters × ½ byte = 35 GB</title></rect><text x=\"484.0\" y=\"195\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">~35 GB · ~45 GB for cache</text><path d=\"M470.0 36 V238\" stroke=\"currentColor\" stroke-opacity=\".7\" stroke-dasharray=\"5 4\"/><text x=\"470.0\" y=\"28\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">80 GB · one H100</text><text x=\"190\" y=\"262\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">Weights only, for a 70-billion-parameter model. 4-bit formats add a little for scale factors.</text></svg>",
+   "caption": "Derived from bytes per parameter, weights only. The dashed line is one <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">80 GB H100</a>. Whatever the weights don't use is room for KV caches, which is where the extra users come from."
+  },
+  {
+   "t": "h2",
+   "text": "Shrinking the weights speeds up decode; shrinking the math speeds up prefill"
+  },
+  {
+   "t": "p",
+   "html": "There are two ways to do it, and they help different work. <strong>Weight-only quantization</strong> stores the weights in 4 or 8 bits and widens them back to 16-bit inside the chip, right before the math. It's written W4A16: 4-bit weights, 16-bit <strong>activations</strong>, the intermediate numbers that flow between layers."
+  },
+  {
+   "t": "p",
+   "html": "Weight-only helps decode, because decode is a memory read. On the first lesson's napkin, a 7B model in 4-bit is 3.5 GB, so an H100's <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">3.35 TB/s</a> reads it in about 1 ms instead of 4.2: a ceiling, not a benchmark. Measured, <a class=\"src\" href=\"https://arxiv.org/abs/2210.17323\">GPTQ</a> ran a 3-bit OPT-175B on a single A100 about 3.25× faster per token than the 16-bit model spread over five GPUs."
+  },
+  {
+   "t": "p",
+   "html": "Quantizing weights and activations together (W8A8) also makes the math cheaper, because the GPU's matrix-math units, its tensor cores, run 8-bit faster. The H100 spec sheet lists <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">FP8 at 3,958 teraFLOPS against 1,979 for BF16</a> (both with sparsity): twice the rate. <strong>FP8</strong> is an 8-bit floating-point format, <a class=\"src\" href=\"https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/\">supported in hardware by Hopper and Blackwell</a> GPUs, and it helps the compute-bound work: prefill and big batches."
+  },
+  {
+   "t": "quiz",
+   "q": "Service A answers one user at a time and wants each answer faster. Service B runs big, busy batches and wants the most tokens per GPU-hour. Which format fits which?",
+   "opts": [
+    {
+     "html": "A: 4-bit weight-only (W4A16). B: 8-bit weights and activations (W8A8).",
+     "correct": true
+    },
+    {
+     "html": "A: W8A8. B: W4A16.",
+     "correct": false
+    },
+    {
+     "html": "The same format wins for both",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "One user at a time is mostly decode, a memory read, so the smallest weights win. Busy batches spend more time in compute, where 8-bit math pays off.",
+    "That's the finding of <a class=\"src\" href=\"https://arxiv.org/abs/2411.02355\">Kurtic et al.</a> on A6000, A100 and H100 with vLLM: W4A16 was the most cost-efficient for one-at-a-time serving, and W8A8 dominated under continuous batching."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What you lose: little at 8 bits, so measure at 4"
+  },
+  {
+   "t": "p",
+   "html": "The largest public check is <a class=\"src\" href=\"https://arxiv.org/abs/2411.02355\">\"Give Me BF16 or Give Me Death\"</a>: over 500,000 evaluations across the Llama 3.1 family. FP8 on weights and activations was effectively lossless at every size. 8-bit integers lost 1–3% with careful tuning, and 4-bit weight-only rivalled 8-bit."
+  },
+  {
+   "t": "p",
+   "html": "The averages hide spread. In the authors' <a class=\"src\" href=\"https://developers.redhat.com/articles/2024/10/17/we-ran-over-half-million-evaluations-quantized-llms\">write-up</a>, 8-bit models kept 99.9% of coding accuracy and 4-bit kept 98.9%, and every model kept at least 96% on the harder leaderboard. The 8B models varied more than the 70B and 405B ones, so small models are where you look hardest."
+  },
+  {
+   "t": "p",
+   "html": "Why rounding can hurt at all: a few numbers matter far more than the rest. The <a class=\"src\" href=\"https://arxiv.org/abs/2208.07339\">LLM.int8() paper</a> found large outlier features that dominate the model's predictions, and kept them in 16-bit. <a class=\"src\" href=\"https://arxiv.org/abs/2306.00978\">AWQ</a> found that protecting only 1% of salient weights greatly reduces the error. Good 4-bit models come from methods like these and a small calibration set (sample text used to pick the scales), not from rounding everything the same way."
+  },
+  {
+   "t": "callout",
+   "tag": "So you would",
+   "kind": "note",
+   "paras": [
+    "Treat a quantized model as a new model. Run your own evals on it, on your real tasks, next to the 16-bit original before any traffic moves. The public averages tell you where to start, not whether your use case survived."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The KV cache can shrink too"
+  },
+  {
+   "t": "p",
+   "html": "The cache is numbers as well, 2 bytes each in 16-bit. vLLM's <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/\"><code>--kv-cache-dtype fp8</code></a> stores them in 8 bits, which halves the bytes per token: about 0.25 MB instead of <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">0.5 MB</a> for Llama 2 7B. The docs say it lets you store more tokens, which raises throughput and allows longer contexts, and they recommend calibrated scales for accuracy."
+  },
+  {
+   "t": "h2",
+   "text": "A default order for choosing"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Start with FP8",
+     "on an H100 or newer: half the memory, twice the math rate, and the study above found it effectively lossless."
+    ],
+    [
+     "Try 4-bit weight-only",
+     "when you need the model on fewer GPUs, or most traffic is a few users at a time and decode speed rules."
+    ],
+    [
+     "Quantize the KV cache",
+     "when the cache, not the weights, is what caps your batch."
+    ],
+    [
+     "Eval before shipping",
+     "every time: on your tasks, against the 16-bit model, with the smallest models checked hardest."
+    ]
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "The alphabet soup: GPTQ, AWQ, INT4, NVFP4",
+   "paras": [
+    "Names mix three things. The number format: INT8 and INT4 are integers; FP8 and FP4 are tiny floating-point numbers. The scope: W4A16 means 4-bit weights with 16-bit activations; W8A8 means both in 8 bits. And the method that picks the rounding: GPTQ and AWQ are two popular ways to make 4-bit weights while keeping accuracy.",
+    "Engines read most of them; vLLM's README lists <a class=\"src\" href=\"https://github.com/vllm-project/vllm\">FP8, MXFP8/MXFP4, NVFP4, INT8, INT4, GPTQ/AWQ, GGUF and more</a>. On Hugging Face, the method and format are usually in the model's name."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "NVFP4: 4-bit on Blackwell",
+   "paras": [
+    "NVIDIA's NVFP4 is a 4-bit floating-point format introduced with Blackwell. It keeps <a class=\"src\" href=\"https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/\">one FP8 scale for every 16 values plus one per tensor</a>, so a single outlier only distorts its own small block.",
+    "NVIDIA reports it <a class=\"src\" href=\"https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/\">cuts memory about 3.5× against FP16</a> and about 1.8× against FP8, with 1% or less accuracy loss on key tasks for DeepSeek-R1-0528 quantized from FP8. Those are the vendor's own numbers; check them on your workload."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Quantization stores numbers in fewer bits: 2 bytes per parameter becomes 1 (8-bit) or about half a byte (4-bit).",
+    "Weight-only (W4A16) speeds up memory-bound decode; weights and activations together (W8A8, FP8) also speed up compute-bound prefill and big batches.",
+    "FP8 was effectively lossless in a 500,000-evaluation study; 4-bit weight-only came close, with more spread on small models.",
+    "The KV cache can be quantized too, which fits more tokens on the same GPU.",
+    "A quantized model is a new model: eval it on your own tasks before it takes traffic."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your manager asks whether moving the 70B model to FP8 is \"free money\". Answer in three sentences.",
+   "points": [
+    "It halves the weights from 140 GB to 70 GB, so one GPU holds a copy instead of two, and FP8 math runs at twice the BF16 rate on an H100.",
+    "In a large public study FP8 lost effectively no accuracy, so it's the safest quantization step there is.",
+    "It's not free until our own evals agree: we run them on our tasks against the 16-bit model before moving traffic."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: the engines. vLLM, SGLang and TensorRT-LLM all do continuous batching and quantization; what differs, and how do you pick one?"
+  }
+ ],
+ "line": "\"FP8 first: half the memory, near-zero loss in the public evals. Four-bit only where decode speed or GPU count demands it, and nothing ships until our own evals match the 16-bit model.\"",
+ "miss": [
+  "Weight-only and weight-plus-activation quantization speed up different phases: the first helps memory-bound decode, the second compute-bound prefill and big batches.",
+  "The memory saved is mostly a capacity win: it becomes room for KV caches, so more users per GPU, not only a smaller bill for weights.",
+  "Average accuracy recovery hides spread across tasks and model sizes; small models and your particular task are where losses show."
+ ],
+ "sources": [
+  {
+   "title": "\"Give Me BF16 or Give Me Death\"? Accuracy-performance trade-offs in LLM quantization",
+   "by": "Kurtic, Marques, Pandit, Kurtz, Alistarh",
+   "url": "https://arxiv.org/abs/2411.02355",
+   "note": "Over 500,000 evaluations on Llama 3.1; FP8 effectively lossless, INT8 1–3% loss, W4A16 rivals 8-bit; W4A16 best for synchronous serving, W8A8 for continuous batching (A6000, A100, H100, vLLM)."
+  },
+  {
+   "title": "We ran over half a million evaluations on quantized LLMs",
+   "by": "Red Hat Developer (Neural Magic authors), Oct 2024",
+   "url": "https://developers.redhat.com/articles/2024/10/17/we-ran-over-half-million-evaluations-quantized-llms",
+   "note": "HumanEval: 8-bit 99.9%, 4-bit 98.9% recovery; at least 96% on Open LLM Leaderboard v2; 8B models vary more."
+  },
+  {
+   "title": "GPTQ: accurate post-training quantization for generative pre-trained transformers",
+   "by": "Frantar et al.",
+   "url": "https://arxiv.org/abs/2210.17323",
+   "note": "3–4 bits with negligible degradation; 3-bit OPT-175B on one A100 about 3.25× faster per token than FP16 on five GPUs."
+  },
+  {
+   "title": "AWQ: activation-aware weight quantization",
+   "by": "Lin et al.",
+   "url": "https://arxiv.org/abs/2306.00978",
+   "note": "Protecting only 1% of salient weights greatly reduces quantization error."
+  },
+  {
+   "title": "LLM.int8(): 8-bit matrix multiplication for transformers at scale",
+   "by": "Dettmers et al.",
+   "url": "https://arxiv.org/abs/2208.07339",
+   "note": "Emergent outlier features dominate predictions; kept in 16-bit while over 99.9% of values use 8-bit."
+  },
+  {
+   "title": "NVIDIA H100 Tensor Core GPU",
+   "by": "NVIDIA",
+   "url": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "80 GB; 3.35 TB/s; BF16 1,979 and FP8 3,958 teraFLOPS, both with sparsity."
+  },
+  {
+   "title": "Introducing NVFP4 for efficient and accurate low-precision inference",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/",
+   "note": "16-value blocks with an FP8 scale, 4.5 bits per value; about 3.5× smaller than FP16; 1% or less loss on DeepSeek-R1-0528; FP8 supported by Hopper and Blackwell."
+  },
+  {
+   "title": "Quantized KV cache",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/features/quantization/quantized_kvcache/",
+   "note": "--kv-cache-dtype fp8 stores more tokens, improving throughput and context length; calibrated scales recommended."
+  },
+  {
+   "title": "Mastering LLM techniques: inference optimization",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+   "note": "Llama 2 7B KV cache about 0.5 MB per token in 16-bit."
+  },
+  {
+   "title": "vLLM README",
+   "by": "vLLM project",
+   "url": "https://github.com/vllm-project/vllm",
+   "note": "Supported quantization formats."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does 4-bit weight-only quantization speed up a single user's tokens?",
+   "a": "Decode is a memory read of every weight per step, and 4-bit weights are a quarter of the 16-bit bytes, so each step reads far less."
+  },
+  {
+   "q": "When would you pick W8A8 (FP8) over W4A16?",
+   "a": "When the GPU is busy with big batches or long prompts, the compute-bound work, because 8-bit math runs about twice as fast as 16-bit on an H100."
+  },
+  {
+   "q": "How much quality does FP8 usually cost, and what do you still do before shipping it?",
+   "a": "In a 500,000-evaluation study it was effectively lossless. You still run your own evals against the 16-bit model."
+  },
+  {
+   "q": "Why can naive rounding hurt a model badly?",
+   "a": "A few outlier numbers dominate its predictions; good methods protect them, and rounding everything the same way doesn't."
+  },
+  {
+   "q": "Where does the memory saved by quantization usually go?",
+   "a": "Into KV caches, so more conversations fit per GPU; quantizing the cache itself to FP8 halves its size again."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "quantization",
+   "term": "Quantization",
+   "def": "Storing a model's numbers in fewer bits (8 or 4 instead of 16) to save memory and speed up reads, at some risk to accuracy.",
+   "aka": [
+    "quantisation"
+   ]
+  },
+  {
+   "slug": "activations",
+   "term": "Activations",
+   "def": "The intermediate numbers that flow from layer to layer while the model processes tokens.",
+   "aka": []
+  },
+  {
+   "slug": "weight-only-quantization",
+   "term": "Weight-only quantization",
+   "def": "Shrinking only the stored weights (for example to 4-bit) and widening them back before the math, which speeds up memory-bound decode.",
+   "aka": [
+    "W4A16",
+    "W8A16"
+   ]
+  },
+  {
+   "slug": "fp8",
+   "term": "FP8",
+   "def": "An 8-bit floating-point number format that H100 and newer GPUs compute with natively, at about twice the 16-bit rate.",
+   "aka": [
+    "W8A8-FP",
+    "8-bit floating point"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,379 @@
+{
+ "id": "f04-replication",
+ "part": "foundations",
+ "title": "Replication",
+ "promise": "Replicas buy read capacity and survival — priced in lag, anomalies, and the scariest 30 seconds in ops.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "A user edits their profile, it saves, the next page load shows the old bio, and a minute later it's fine. What went wrong, and what's the smallest fix?",
+   "opts": [
+    {
+     "html": "A lost update: wrap the edit in a stricter transaction",
+     "correct": false
+    },
+    {
+     "html": "Replica lag: send the user's own reads to the main database for a few seconds after they write",
+     "correct": true
+    },
+    {
+     "html": "Two main databases: the edit went to one and was later thrown away",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The write succeeded and later showed up everywhere, so nothing was lost. It was on the main database before a lagging copy caught up. The cheap fix is to read the user's own data from the main database briefly after they change it."
+   ]
+  },
+  {
+   "q": "Your copy of the database runs ~2 seconds behind the main one. The main one's disk dies, and you promote the copy. What happened to the last 2 seconds of writes?",
+   "opts": [
+    {
+     "html": "Nothing: the copy catches up from the dead machine's log",
+     "correct": false
+    },
+    {
+     "html": "They're gone: confirmed to users, never copied, and the only machine that had them is dead",
+     "correct": true
+    },
+    {
+     "html": "They wait on the load balancer and replay once the new main is up",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The main database confirmed those writes before shipping them. The copy never got them, and the machine that had them is gone. This is why clients need to be able to safely resend what the database swallowed."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "GitHub, October 21, 2018, 22:52 UTC. Routine network maintenance cut the link between GitHub's US East Coast hub and its main East Coast data center for <a class=\"src\" href=\"https://github.blog/news-insights/company-news/oct21-post-incident-analysis/\">43 seconds</a>. That was long enough for the automation to decide the main database was gone.",
+    "GitHub's failover tool, Orchestrator, promoted database copies on the West Coast to be the new main ones. The link healed, and now East and West had each accepted writes the other never saw. Two histories, one database that could no longer merge itself. The site ran degraded for <a class=\"src\" href=\"https://github.blog/news-insights/company-news/oct21-post-incident-analysis/\">just over 24 hours</a> while engineers put it back together.",
+    "The failover system did precisely what it was built to do. So was the design wrong?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What a copy of your database buys you"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>replica</strong> is a second machine holding a copy of your data. In the usual setup one machine, the <em>leader</em>, takes every write. The others, <em>followers</em>, replay the leader's stream of writes to stay current."
+  },
+  {
+   "t": "p",
+   "html": "You can buy four different things with replicas. <strong>Read capacity</strong>: spread reads across the followers. <strong>Survival</strong>: promote a follower if the leader dies."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Nearby reads</strong>: a follower close to users answers without a cross-region trip. <strong>Warm backups</strong>: a follower is a backup that is already running."
+  },
+  {
+   "t": "figure",
+   "img": "ch04-0",
+   "caption": "Reads scale with the number of followers. Writes don't: they all still land on one machine."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Replicas do <em>not</em> scale writes. Every follower must replay every write the leader took, so a tenth replica gives you more read capacity and exactly the same write capacity. The ceiling is still one machine.",
+    "If writes are your bottleneck, you need to split the data across machines, which is the next lesson. Read replicas quietly convince teams they have \"scaled the database\" when they haven't."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Sync or async: the one dial"
+  },
+  {
+   "t": "p",
+   "html": "When the leader tells a client \"your write is saved\", has any follower seen it yet? That one question is the whole tradeoff."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Synchronous</strong>: the leader waits for a follower to confirm before answering. The write is safe on two machines, but every write pays that wait, and a slow follower slows every write."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Asynchronous</strong>: the leader answers at once and ships the write in the background. Fast, but there is now a window, the <strong>replication lag</strong>, in which a confirmed write lives on one machine only."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Semi-synchronous</strong> is the common middle: wait for <em>one</em> follower, not all of them."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Mode",
+    "Write speed",
+    "Where a confirmed write lives",
+    "Lost if the leader dies"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Synchronous (all)",
+      "cls": ""
+     },
+     {
+      "html": "slowest: waits on followers",
+      "cls": ""
+     },
+     {
+      "html": "on 2+ machines",
+      "cls": ""
+     },
+     {
+      "html": "nothing",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Semi-sync (one)",
+      "cls": ""
+     },
+     {
+      "html": "middle",
+      "cls": ""
+     },
+     {
+      "html": "on 2+ machines",
+      "cls": ""
+     },
+     {
+      "html": "almost nothing",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Asynchronous",
+      "cls": ""
+     },
+     {
+      "html": "fastest",
+      "cls": ""
+     },
+     {
+      "html": "on 1 machine",
+      "cls": ""
+     },
+     {
+      "html": "up to the lag window",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "Waiting on every follower is rare in practice: one slow disk anywhere freezes all writes, so you are only as available as your worst replica. Waiting for any one follower gets you two-machine safety without that hostage problem, which makes it a common choice for data you cannot lose."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Lag makes the database lie to users"
+  },
+  {
+   "t": "p",
+   "html": "Async lag is usually milliseconds, but under load it can stretch to seconds. That window causes two bugs users notice, and both look like <em>you lost their data</em>."
+  },
+  {
+   "t": "figure",
+   "img": "ch04-1",
+   "caption": "The user's write is on the leader, but their next read hit a follower that hadn't caught up yet."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Read-your-writes</strong>: a user posts a comment, refreshes, and the read hits a follower that is behind, so the comment is gone. The guarantee you want is that people always see their own changes."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Monotonic reads</strong>: two refreshes hit two followers with different lag, so the comment <em>appears, then disappears</em>, as if time ran backwards."
+  },
+  {
+   "t": "p",
+   "html": "The fixes, cheapest first. Send a user's reads to the leader for a few seconds after they write. Or pin each user's session to one follower so they never move backwards. Or have the client remember the last write position it saw and only read from a follower that has reached it."
+  },
+  {
+   "t": "refresh",
+   "term": "staleness budget",
+   "from": "f03-caching",
+   "html": "Decide per type of data how stale it may be: a product blurb can be minutes old, a stock count at checkout almost can't. Lag is the same question for replicas."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: sending a user's reads to the leader fixes <em>their</em> read-your-writes problem. Why doesn't it fix lag for everyone else, and what does overusing it cost?",
+   "points": [
+    "Read-your-writes only promises that <em>you</em> see <em>your own</em> writes; other users have no such expectation, so their reads can stay on cheap followers.",
+    "The fix is scoped to the writer's own recent data; everyone else's reads still spread across replicas, which is the point of having them.",
+    "Send every read to the leader and you've thrown away read scaling, so keep it a narrow, time-boxed exception.",
+    "Lag is a product decision: a follower count can lag 30 seconds; a comment you just posted can't."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Failover, honestly"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Failover</strong> means promoting a follower to leader when the leader seems dead. It is guessing under time pressure, and each step can go wrong."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Deciding it's dead is a guess.</strong> A slow leader and a dead one look the same from outside. A long pause or a 43-second network cut is not death."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Promotion loses data.</strong> With async replication, whatever was in the lag window vanishes. And if the old leader comes back still believing it's in charge, you have <strong>split brain</strong>: two leaders taking conflicting writes."
+  },
+  {
+   "t": "figure",
+   "img": "ch04-2",
+   "caption": "Automatic failover during a network cut can cause the very data loss it exists to prevent. This is the GitHub incident, drawn."
+  },
+  {
+   "t": "p",
+   "html": "The guard is <strong>fencing</strong>: before a new leader may write, the old one must be provably stopped. Either you power it off, or you give each leader a <strong>fencing token</strong>, a number that goes up with every new leader, and storage rejects writes carrying an old number."
+  },
+  {
+   "t": "p",
+   "html": "GitHub's automation promoted across regions without such a guard, so two sides diverged. The failover worked as designed; the design trusted 43 seconds of silence to mean death."
+  },
+  {
+   "t": "drawer",
+   "sum": "Many leaders at once, in brief",
+   "paras": [
+    "Let more than one machine accept writes and the lag problem goes away, but you inherit <strong>write conflicts</strong>: two leaders change the same row, and something must decide who wins.",
+    "The usual default, last-write-wins, keeps whichever write has the later timestamp and silently throws the other away. That is data loss dressed as a policy.",
+    "Multiple leaders earn their keep when writers in different regions touch different data, or for offline-first apps like calendars and notes that sync later. As a general default they trade a lag bug you can manage for a conflict bug you often can't."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks: \"We added five read replicas. Are we safe to fail over automatically if the leader dies?\" Answer in three sentences, then compare.",
+   "points": [
+    "Replicas give us read capacity and a warm standby, but automatic failover with async replication can lose every write in the lag window.",
+    "\"Dead\" is a guess: a slow leader or a short network cut looks just like death, so promotion can fire while the old leader is still writing.",
+    "Before automating it we need fencing and semi-sync for data we can't lose, and we rehearse failover in daylight before trusting it at 3 a.m."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Async by default; semi-sync for anything touching money, so \"saved\" means two machines.",
+    "Replicas scale reads, not writes.",
+    "Send a user's own reads to the leader for a few seconds after they write; leave everyone else on followers.",
+    "Treat lag as a product decision with a staleness budget per type of data.",
+    "Fence the old leader before promoting a new one; never let automation read silence as death without a guard.",
+    "Rehearse failover in daylight. The first run must not be the outage."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Replication copies the whole dataset onto every machine. The next lesson asks what you do when the dataset itself no longer fits on one."
+  }
+ ],
+ "miss": [
+  "Read replicas don't add write capacity at all; the leader is still the ceiling.",
+  "Async failover silently drops the lag window's confirmed writes, so clients must be able to resend safely.",
+  "A slow leader and a dead leader look identical; automation without fencing turns that guess into split brain."
+ ],
+ "sources": [
+  {
+   "title": "October 21 post-incident analysis",
+   "by": "Jason Warner, GitHub, 2018",
+   "url": "https://github.blog/news-insights/company-news/oct21-post-incident-analysis/",
+   "note": "43 seconds of lost connectivity; 24 hours and 11 minutes of degradation."
+  }
+ ],
+ "tags": [
+  "replication"
+ ],
+ "cards": [
+  {
+   "q": "Why don't more read replicas raise your write capacity?",
+   "a": "Every follower replays every write, so all writes still land on the one leader. Splitting the data is the tool for writes."
+  },
+  {
+   "q": "With async replication, what do you lose when you promote a follower after the leader dies?",
+   "a": "Every write in the lag window: confirmed to users, never copied, and gone with the dead leader."
+  },
+  {
+   "q": "A user's comment appears, then disappears on refresh. What's happening?",
+   "a": "The two reads hit followers with different lag, which breaks monotonic reads. Pin the user to one follower or read from the leader."
+  },
+  {
+   "q": "How does a fencing token prevent split brain?",
+   "a": "Each new leader gets a higher number, and storage rejects writes with an older one, so a returning old leader can't write."
+  },
+  {
+   "q": "Why did GitHub's 2018 failover create two divergent databases?",
+   "a": "Automation read 43 seconds of silence as death and promoted the West Coast without fencing, so both sides took writes the other never saw."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "database-replica",
+   "term": "replica",
+   "def": "A machine holding a copy of the database; one leader takes writes and followers replay them.",
+   "aka": [
+    "read replica",
+    "follower"
+   ]
+  },
+  {
+   "slug": "replication-lag",
+   "term": "replication lag",
+   "def": "How far a follower is behind the leader; with async replication, confirmed writes live on one machine during this window.",
+   "aka": [
+    "replica lag"
+   ]
+  },
+  {
+   "slug": "read-your-writes",
+   "term": "read-your-writes",
+   "def": "The guarantee that a user always sees their own changes, even when reads go to a lagging copy.",
+   "aka": [
+    "read-after-write consistency"
+   ]
+  },
+  {
+   "slug": "failover",
+   "term": "failover",
+   "def": "Promoting a follower to leader when the leader seems dead.",
+   "aka": []
+  },
+  {
+   "slug": "split-brain",
+   "term": "split brain",
+   "def": "Two machines both acting as leader and taking conflicting writes.",
+   "aka": [
+    "split-brain"
+   ]
+  },
+  {
+   "slug": "fencing-token",
+   "term": "fencing token",
+   "def": "A number that rises with each new leader or lock holder, so storage can reject writes from an old one.",
+   "aka": []
+  }
+ ],
+ "line": "Before we turn on automatic failover, show me how we fence the old leader and what we lose in the lag window."
+}

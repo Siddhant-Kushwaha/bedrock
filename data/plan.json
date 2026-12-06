@@ -1,0 +1,159 @@
+{
+ "days": [
+  {
+   "n": 1,
+   "lessons": [
+    "s00-the-map",
+    "k01-one-call",
+    "k02-reliable-calls"
+   ],
+   "minutes": 21,
+   "ready": true
+  },
+  {
+   "n": 2,
+   "lessons": [
+    "f01-speed-limits-napkin-math",
+    "a01-prompt-caching",
+    "a06-context"
+   ],
+   "minutes": 19,
+   "ready": true
+  },
+  {
+   "n": 3,
+   "lessons": [
+    "a05-agent-harness",
+    "f02-where-systems-break",
+    "a07-sandboxes-mcp"
+   ],
+   "minutes": 20,
+   "ready": true
+  },
+  {
+   "n": 4,
+   "lessons": [
+    "k06-long-running",
+    "k07-multi-agent",
+    "f02h-one-queue-three-graphs"
+   ],
+   "minutes": 20,
+   "ready": true
+  },
+  {
+   "n": 5,
+   "lessons": [
+    "a08-security",
+    "a02-rag-infra",
+    "f03-caching"
+   ],
+   "minutes": 22,
+   "ready": true
+  },
+  {
+   "n": 6,
+   "lessons": [
+    "k04-vector-search",
+    "a03-observability"
+   ],
+   "minutes": 14,
+   "ready": true
+  },
+  {
+   "n": 7,
+   "lessons": [
+    "e01-why",
+    "f04-replication",
+    "e02-words",
+    "e03-graders",
+    "e04-loop",
+    "f05-sharding"
+   ],
+   "minutes": 24,
+   "ready": true
+  },
+  {
+   "n": 8,
+   "lessons": [
+    "e05-judges",
+    "e06-agents",
+    "f06-transactions-isolation",
+    "e07-statistics"
+   ],
+   "minutes": 18,
+   "ready": true
+  },
+  {
+   "n": 9,
+   "lessons": [
+    "e08-online",
+    "e09-worked-example",
+    "f07-consistency-cap-consensus",
+    "e10-cheat-sheet",
+    "a04-evals-infra"
+   ],
+   "minutes": 21,
+   "ready": true
+  },
+  {
+   "n": 10,
+   "lessons": [
+    "i02-batching",
+    "f08-logs-queues-streams"
+   ],
+   "minutes": 16,
+   "ready": true
+  },
+  {
+   "n": 11,
+   "lessons": [
+    "i04-quantization",
+    "i07-engines",
+    "f09-the-datastore-zoo"
+   ],
+   "minutes": 20,
+   "ready": true
+  },
+  {
+   "n": 12,
+   "lessons": [
+    "i09-routing",
+    "i08-serving-at-scale",
+    "p02-gateways"
+   ],
+   "minutes": 21,
+   "ready": true
+  },
+  {
+   "n": 13,
+   "lessons": [
+    "f10-talking-between-services",
+    "p03-cost",
+    "p01-k8s-gpus"
+   ],
+   "minutes": 21,
+   "ready": true
+  },
+  {
+   "n": 14,
+   "lessons": [
+    "t06-fine-tuning",
+    "f11-case-files",
+    "c01-serving-case"
+   ],
+   "minutes": 21,
+   "ready": true
+  },
+  {
+   "n": 15,
+   "lessons": [
+    "c02-architect-questions",
+    "f12-the-architect-s-playbook"
+   ],
+   "minutes": 14,
+   "ready": true
+  }
+ ],
+ "review_minutes": 5,
+ "total_minutes": 292
+}

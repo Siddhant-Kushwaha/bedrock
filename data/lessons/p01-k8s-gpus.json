@@ -1,0 +1,396 @@
+{
+ "id": "p01-k8s-gpus",
+ "part": "platform",
+ "title": "Kubernetes for GPU workloads",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Device plugins, scheduling, and why GPU pods are different pets.",
+ "tags": [
+  "kubernetes"
+ ],
+ "gut": [
+  {
+   "q": "A node has one GPU. Two pods each ask for <code>nvidia.com/gpu: 1</code>. What happens to the second pod?",
+   "opts": [
+    {
+     "html": "It shares the GPU with the first pod",
+     "correct": false
+    },
+    {
+     "html": "It stays Pending until a GPU frees up somewhere",
+     "correct": true
+    },
+    {
+     "html": "It starts on the CPU instead",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "GPUs are an extended resource, and Kubernetes' docs say extended resources cannot be overcommitted. A pod is scheduled only if every request can be met; otherwise it stays Pending. Sharing a GPU needs MIG or time-slicing, set up on purpose."
+   ]
+  },
+  {
+   "q": "Your dashboard shows a GPU at <strong>100% utilization</strong>. Is it doing as much work as it can?",
+   "opts": [
+    {
+     "html": "Yes: 100% means fully used",
+     "correct": false
+    },
+    {
+     "html": "Not necessarily: the metric means a kernel was running, not that the chip was full",
+     "correct": true
+    },
+    {
+     "html": "Yes, unless it's overheating",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "NVIDIA defines GPU utilization as the percent of time one or more kernels was executing. A small kernel using a fraction of the chip still counts as busy. NVIDIA's profiling metrics, such as SM activity, show how much of the chip had work."
+   ]
+  },
+  {
+   "q": "A training job needs 16 GPUs at once. The cluster has 12 free. Without special scheduling, what can go wrong?",
+   "opts": [
+    {
+     "html": "Nothing: it waits politely until 16 are free",
+     "correct": false
+    },
+    {
+     "html": "Some of its pods start and sit on 12 GPUs, waiting forever for the rest, and can deadlock with another job doing the same",
+     "correct": true
+    },
+    {
+     "html": "Kubernetes splits the job into two smaller jobs",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The default scheduler places pods one at a time. Kueue's docs describe exactly this: jobs that need all pods running together may deadlock. The fix is all-or-nothing scheduling, often called gang scheduling."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a team moving its model server onto the company's Kubernetes cluster. The manifest looks like any web service's, plus one line asking for a GPU. The first rollout doesn't go like a web service's.",
+    "The new pod sits Pending, because the old one holds the only free GPU. When it does start, it pulls a container image of several gigabytes and loads gigabytes of weights before it can answer anything. Meanwhile the dashboard says the GPU is at 100%, and nobody is sure what that means. This lesson is about those three surprises."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "A GPU is a whole thing you ask for by name"
+  },
+  {
+   "t": "p",
+   "html": "Kubernetes doesn't know what a GPU is. A <strong>device plugin</strong>, a small program from the GPU vendor running on each node, tells the kubelet (the agent on each node that starts and runs its pods) what hardware the node has. In the <a class=\"src\" href=\"https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/\">Kubernetes docs</a>' words, an NVIDIA GPU is advertised as <code>nvidia.com/gpu</code>, and pods ask for it by that name."
+  },
+  {
+   "t": "p",
+   "html": "It is counted differently from CPU. <a class=\"src\" href=\"https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#extended-resources\">The API server restricts</a> extended resources like this to whole numbers, and they can't be overcommitted. GPUs go in the limits section, and <a class=\"src\" href=\"https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/\">if you set a request too, the two must be equal</a>. A pod is scheduled only if every request can be met; otherwise it stays Pending."
+  },
+  {
+   "t": "p",
+   "html": "That's the first surprise explained. A rolling update that starts the new pod before stopping the old one needs a spare GPU. On a full cluster, set the rollout to stop the old pod first, or keep one GPU of headroom and pay for it."
+  },
+  {
+   "t": "h2",
+   "text": "The node needs a stack before the pod can run"
+  },
+  {
+   "t": "p",
+   "html": "A GPU node needs a driver, a container runtime hook so containers can see the GPU, the device plugin, and something to export metrics. NVIDIA's GPU Operator installs the set: <a class=\"src\" href=\"https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/getting-started.html\">a default installation deploys</a> the driver, the container toolkit, the device plugin, the DCGM metrics exporter and the MIG manager as pods on every GPU node."
+  },
+  {
+   "t": "p",
+   "html": "GPU nodes are also kept for GPU work. GKE, for example, <a class=\"src\" href=\"https://docs.cloud.google.com/kubernetes-engine/docs/how-to/gpus\">adds the taint</a> <code>nvidia.com/gpu=present:NoSchedule</code> (a mark that keeps away pods not built to tolerate it) to GPU nodes when the cluster also has non-GPU nodes, so ordinary pods don't land on a machine that costs dollars an hour."
+  },
+  {
+   "t": "h2",
+   "text": "Sharing a GPU: slices or turns"
+  },
+  {
+   "t": "p",
+   "html": "A small model on a whole H100 wastes most of it. There are two ways to share. <strong>MIG</strong> (Multi-Instance GPU) cuts one GPU into <a class=\"src\" href=\"https://docs.nvidia.com/datacenter/tesla/mig-user-guide/introduction.html\">up to seven separate instances</a>, each with its own isolated path to memory, starting with NVIDIA's Ampere generation. Each slice looks like a small GPU, and one pod's crash or memory use can't touch another's."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Time-slicing</strong> lets several pods take turns on the same GPU. NVIDIA is plain about the price: <a class=\"src\" href=\"https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html\">there is no memory or fault-isolation between replicas</a>. One pod that grabs too much memory can crash its neighbours."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Three ways a pod gets GPU: a whole GPU per pod, MIG slices with their own memory, or time-slicing where pods take turns on one GPU with shared memory\" style=\"color:var(--ink)\"><text x=\"135.0\" y=\"34\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">whole GPU</text><text x=\"135.0\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\"0.7\">nvidia.com/gpu: 1</text><rect x=\"30\" y=\"70\" width=\"210\" height=\"170\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><rect x=\"45\" y=\"85\" width=\"180\" height=\"140\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.3\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"135.0\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\" fill-opacity=\"1\">pod A</text><text x=\"380.0\" y=\"34\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">MIG slices</text><text x=\"380.0\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\"0.7\">up to 7, own memory</text><rect x=\"275\" y=\"70\" width=\"210\" height=\"170\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><rect x=\"287\" y=\"85\" width=\"64\" height=\"140\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.18\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"319.0\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\"1\">pod A</text><rect x=\"357\" y=\"85\" width=\"34\" height=\"140\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.3\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"374.0\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\"1\">B</text><rect x=\"397\" y=\"85\" width=\"34\" height=\"140\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.42\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"414.0\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\"1\">C</text><rect x=\"437\" y=\"85\" width=\"36\" height=\"140\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.03\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"455.0\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.5\">free</text><text x=\"625.0\" y=\"34\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">time-slicing</text><text x=\"625.0\" y=\"54\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\"0.7\">turns, shared memory</text><rect x=\"520\" y=\"70\" width=\"210\" height=\"170\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><rect x=\"535\" y=\"85\" width=\"180\" height=\"140\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><rect x=\"545\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.25\"/><text x=\"556\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">A</text><rect x=\"573\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.45\"/><text x=\"584\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">B</text><rect x=\"601\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.65\"/><text x=\"612\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">C</text><rect x=\"629\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.25\"/><text x=\"640\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">A</text><rect x=\"657\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.45\"/><text x=\"668\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">B</text><rect x=\"685\" y=\"110\" width=\"22\" height=\"60\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.65\"/><text x=\"696\" y=\"145\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"1\">C</text><text x=\"625.0\" y=\"200\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.7\">one memory, no walls</text><path d=\"M545 185 L705 185\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M697.8 188.5 L705 185 L697.8 181.5\" stroke=\"currentColor\" stroke-opacity=\"0.4\" stroke-width=\"1.6\" fill=\"none\"/><text x=\"380\" y=\"280\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.75\">Isolation falls from left to right; the number of pods per GPU rises.</text></svg>",
+   "caption": "Three ways to hand out a GPU. A whole GPU is simplest; MIG gives each pod a walled slice; time-slicing packs more pods in with no walls between them."
+  },
+  {
+   "t": "quiz",
+   "q": "You want to run two small models, each needing about 20 GB, on one 80 GB H100 in production. Which sharing mode?",
+   "opts": [
+    {
+     "html": "Time-slicing: it's the simplest",
+     "correct": false
+    },
+    {
+     "html": "MIG: each model gets its own memory and faults stay contained",
+     "correct": true
+    },
+    {
+     "html": "Neither: Kubernetes can't share a GPU",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "For production, isolation matters: with MIG each model has its own memory, so one can't push the other out or crash it. Time-slicing is fine for dev clusters and notebooks, where a crash costs little."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Some jobs need all their GPUs at once"
+  },
+  {
+   "t": "p",
+   "html": "A distributed training job or a model split across nodes is useless until every piece is running. The default scheduler places pods one at a time, so two such jobs can each grab half the GPUs and wait forever. <a class=\"src\" href=\"https://kueue.sigs.k8s.io/docs/tasks/manage/setup_wait_for_pods_ready/\">Kueue's docs</a> describe exactly this deadlock."
+  },
+  {
+   "t": "p",
+   "html": "The fix is <strong>gang scheduling</strong>: start all of a job's pods together, or none of them. Kueue, a job queue for Kubernetes, does it by waiting for all of a job's pods to be ready and requeuing the job if they aren't in time."
+  },
+  {
+   "t": "drawer",
+   "sum": "More tools you'll hear named",
+   "paras": [
+    "<strong>Volcano</strong> is another batch scheduler with <a class=\"src\" href=\"https://volcano.sh/en/docs/gang_scheduling/\">gang scheduling</a> built in. <strong>LeaderWorkerSet</strong> is for serving: it <a class=\"src\" href=\"https://lws.sigs.k8s.io/docs/overview/\">deploys a group of pods as a unit of replication</a>, so a model split across several nodes scales as one piece.",
+    "<strong>Dynamic Resource Allocation</strong> (DRA) is a richer way to ask for devices. <a class=\"src\" href=\"https://kubernetes.io/blog/2025/09/01/kubernetes-v1-34-dra-updates/\">Its core went GA in Kubernetes 1.34</a>: a workload describes the properties of the devices it needs and the scheduler picks them. <a class=\"src\" href=\"https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/\">It can also share one device</a> between several pods through a shared claim."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Why GPU pods are pets"
+  },
+  {
+   "t": "p",
+   "html": "Web pods are cattle: cheap, fast to start, many of them. GPU pods are closer to pets, and the first reason is that they start slowly."
+  },
+  {
+   "t": "p",
+   "html": "Starting one means pulling a large image and loading weights. Google measured an NVIDIA Triton server with a 5.4 GB image taking <a class=\"src\" href=\"https://cloud.google.com/blog/products/containers-kubernetes/tips-and-tricks-to-reduce-cold-start-latency-on-gke\">191 seconds from creation to serving</a>, cut to 30 with image streaming. NVIDIA measured a 15 GB model loading in 47 seconds with a standard loader, and <a class=\"src\" href=\"https://developer.nvidia.com/blog/reducing-cold-start-latency-for-llm-inference-with-nvidia-runai-model-streamer/\">7.5 seconds</a> with its Model Streamer reading in parallel."
+  },
+  {
+   "t": "refresh",
+   "term": "Cold starts",
+   "from": "i08-serving-at-scale",
+   "html": "A new replica can't serve until its image is pulled, its weights are loaded and its engine has warmed up. So autoscaling GPU serving reacts in minutes, not seconds, and you scale on queue depth rather than CPU."
+  },
+  {
+   "t": "p",
+   "html": "They're also expensive to keep idle, so you watch them closely, and the obvious metric misleads. NVIDIA defines GPU utilization as the <a class=\"src\" href=\"https://docs.nvidia.com/deploy/nvml-api/api/structnvmlUtilization__t.html\">percent of time one or more kernels was executing</a>, where a kernel is a program running on the GPU, not the operating system's kernel. One small kernel counts as busy."
+  },
+  {
+   "t": "p",
+   "html": "A better gauge is SM activity: how much of the time the chip's many processor blocks (SMs) had work, averaged over all of them. NVIDIA says <a class=\"src\" href=\"https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html\">0.8 or greater is necessary, but not sufficient</a>, and below 0.5 likely means the GPU is used poorly."
+  },
+  {
+   "t": "h2",
+   "text": "The control plane is on your serving path"
+  },
+  {
+   "t": "p",
+   "html": "On 11 December 2024, OpenAI deployed a telemetry service that made every node in its large clusters call the Kubernetes API. <a class=\"src\" href=\"https://status.openai.com/incidents/ctrsv3lwd797\">The API servers were overwhelmed</a>, taking down the control plane, the part of Kubernetes that holds the cluster's state and answers its API, and DNS-based service discovery failed as cached records expired over about 20 minutes. All services were degraded or down for over four hours, partly because engineers needed the overloaded control plane to remove the cause."
+  },
+  {
+   "t": "p",
+   "html": "The GPUs were fine. What failed was the part of Kubernetes everyone forgets is there. For a GPU fleet, that means load-testing anything that runs on every node, and knowing which of your services break when the control plane is slow."
+  },
+  {
+   "t": "take",
+   "items": [
+    "A device plugin advertises GPUs as nvidia.com/gpu. They're whole numbers, not overcommitted, and a pod that can't get one stays Pending.",
+    "The GPU Operator installs the node stack; taints keep ordinary pods off GPU nodes.",
+    "Share GPUs with MIG (walled slices) for production, time-slicing (no walls) for dev.",
+    "Jobs that need all their GPUs at once need gang scheduling, for example with Kueue.",
+    "GPU pods start slowly and cost money idle. Watch SM activity, not only GPU utilization."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your platform team asks why the model server can't use the same deployment template as every web service. Answer in three sentences.",
+   "points": [
+    "GPUs are whole, non-overcommitted resources, so a rolling update needs a spare GPU or a stop-first rollout, and a pod that can't get one sits Pending.",
+    "Starting a GPU pod means pulling a multi-gigabyte image and loading the weights, which takes minutes unless we stream them, so autoscaling and health checks need different timings.",
+    "And the default GPU metric only says a kernel was running, so we need SM activity to know if the expensive card is doing any work."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: fine-tuning, from LoRA to full, and what changes when you have to serve the model you trained."
+  }
+ ],
+ "line": "\"GPU pods are pets: whole-number resources, slow to start and expensive when idle, so we plan rollouts around spare GPUs, stream weights, gang-schedule multi-GPU jobs and watch SM activity.\"",
+ "miss": [
+  "GPUs can't be overcommitted, so a start-before-stop rolling update needs a spare GPU.",
+  "The GPU utilization metric means a kernel was running, not that the chip was busy; SM activity tells you more.",
+  "Time-slicing shares a GPU with no memory or fault isolation between pods."
+ ],
+ "sources": [
+  {
+   "title": "Device plugins",
+   "by": "Kubernetes docs",
+   "url": "https://kubernetes.io/docs/concepts/extend-kubernetes/compute-storage-net/device-plugins/",
+   "note": "Device plugins advertise hardware to the kubelet; an NVIDIA GPU is advertised as nvidia.com/gpu."
+  },
+  {
+   "title": "Resource management for pods and containers: extended resources",
+   "by": "Kubernetes docs",
+   "url": "https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#extended-resources",
+   "note": "Read 6 Dec 2026 (source on GitHub). The API server restricts extended resources to whole numbers; they cannot be overcommitted; a pod stays Pending while a request can't be satisfied."
+  },
+  {
+   "title": "Schedule GPUs",
+   "by": "Kubernetes docs",
+   "url": "https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/",
+   "note": "GPUs specified in limits; if requests are also set they must be equal; vendor drivers and device plugin required."
+  },
+  {
+   "title": "Kubernetes v1.34: DRA has graduated to GA",
+   "by": "Kubernetes blog, 1 Sep 2025",
+   "url": "https://kubernetes.io/blog/2025/09/01/kubernetes-v1-34-dra-updates/",
+   "note": "Core of DRA GA in v1.34; workloads specify device properties, the scheduler allocates."
+  },
+  {
+   "title": "GPU Operator: getting started",
+   "by": "NVIDIA docs",
+   "url": "https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/getting-started.html",
+   "note": "Default install deploys GPU driver, Container Toolkit, Device Plugin, DCGM Exporter and MIG Manager on every GPU node."
+  },
+  {
+   "title": "Run GPUs in GKE Standard node pools",
+   "by": "Google Cloud docs",
+   "url": "https://docs.cloud.google.com/kubernetes-engine/docs/how-to/gpus",
+   "note": "GKE adds nvidia.com/gpu=present:NoSchedule to GPU nodes when the cluster has at least one non-GPU node pool."
+  },
+  {
+   "title": "MIG user guide: introduction",
+   "by": "NVIDIA docs",
+   "url": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/introduction.html",
+   "note": "Up to seven GPU instances, starting with Ampere; isolated memory paths; fault isolation."
+  },
+  {
+   "title": "Time-slicing GPUs in Kubernetes",
+   "by": "NVIDIA GPU Operator docs",
+   "url": "https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html",
+   "note": "No memory or fault isolation between time-sliced replicas."
+  },
+  {
+   "title": "nvmlUtilization_t",
+   "by": "NVIDIA NVML API docs",
+   "url": "https://docs.nvidia.com/deploy/nvml-api/api/structnvmlUtilization__t.html",
+   "note": "GPU utilization: percent of time over the past sample period during which one or more kernels was executing."
+  },
+  {
+   "title": "DCGM feature overview: profiling metrics",
+   "by": "NVIDIA docs",
+   "url": "https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html",
+   "note": "SM activity: 0.8 or greater necessary but not sufficient; below 0.5 likely ineffective use."
+  },
+  {
+   "title": "Dynamic Resource Allocation",
+   "by": "Kubernetes docs",
+   "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/",
+   "note": "Device sharing: share the same resource with multiple containers or Pods by referencing the same resource claim. Docs banner says stable since v1.35."
+  },
+  {
+   "title": "Gang scheduling",
+   "by": "Volcano docs",
+   "url": "https://volcano.sh/en/docs/gang_scheduling/",
+   "note": "Ensure all tasks of a job start simultaneously."
+  },
+  {
+   "title": "Setup all-or-nothing with waitForPodsReady",
+   "by": "Kueue docs",
+   "url": "https://kueue.sigs.k8s.io/docs/tasks/manage/setup_wait_for_pods_ready/",
+   "note": "Jobs needing all pods at once may deadlock; waitForPodsReady evicts and requeues if not all pods are ready in time."
+  },
+  {
+   "title": "LeaderWorkerSet overview",
+   "by": "Kubernetes SIGs",
+   "url": "https://lws.sigs.k8s.io/docs/overview/",
+   "note": "Deploys a group of pods as a unit of replication, for multi-host inference."
+  },
+  {
+   "title": "Tips and tricks to reduce cold start latency on GKE",
+   "by": "Google Cloud blog",
+   "url": "https://cloud.google.com/blog/products/containers-kubernetes/tips-and-tricks-to-reduce-cold-start-latency-on-gke",
+   "note": "Triton server, 5.4 GB image: end-to-end startup 191 s reduced to 30 s with image streaming."
+  },
+  {
+   "title": "Reducing cold start latency for LLM inference with NVIDIA Run:ai Model Streamer",
+   "by": "NVIDIA technical blog",
+   "url": "https://developer.nvidia.com/blog/reducing-cold-start-latency-for-llm-inference-with-nvidia-runai-model-streamer/",
+   "note": "Llama 3 8B (15 GB): 47 s with HF Safetensors loader vs 7.53 s with Model Streamer at concurrency 8, GP3 SSD."
+  },
+  {
+   "title": "API, ChatGPT & Sora facing issues (11 Dec 2024)",
+   "by": "OpenAI status page postmortem",
+   "url": "https://status.openai.com/incidents/ctrsv3lwd797",
+   "note": "New telemetry service overwhelmed Kubernetes API servers; DNS-based discovery failed as caches expired over ~20 minutes; degradation 3:16 to 7:38 PM PST."
+  }
+ ],
+ "cards": [
+  {
+   "q": "What does a device plugin do?",
+   "a": "It runs on each node and tells the kubelet what special hardware the node has, so Kubernetes can schedule it. NVIDIA's advertises GPUs as nvidia.com/gpu."
+  },
+  {
+   "q": "Why can a rolling update of a GPU model server get stuck?",
+   "a": "GPUs are whole numbers and can't be overcommitted, so the new pod needs a free GPU while the old one still holds its own. Without a spare GPU or a stop-first rollout, the new pod stays Pending."
+  },
+  {
+   "q": "MIG or time-slicing for two production models on one GPU, and why?",
+   "a": "MIG, because each slice has its own memory and faults stay contained. Time-slicing has no memory or fault isolation, so one pod can crash its neighbours."
+  },
+  {
+   "q": "What is gang scheduling and when do you need it?",
+   "a": "Starting all of a job's pods together or none of them. You need it for distributed training or multi-node serving, where a partial start holds GPUs and can deadlock."
+  },
+  {
+   "q": "Why can GPU utilization read 100% on a GPU doing little work?",
+   "a": "It only measures the share of time at least one kernel (a GPU program) was running, however small. SM activity, averaged over all the chip's processor blocks, shows how much of it had work."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "device-plugin",
+   "term": "Device plugin",
+   "def": "A vendor program on each Kubernetes node that advertises special hardware, such as GPUs, to the kubelet so pods can request it.",
+   "aka": [
+    "nvidia.com/gpu",
+    "GPU device plugin"
+   ]
+  },
+  {
+   "slug": "mig",
+   "term": "MIG",
+   "def": "Multi-Instance GPU: cutting one NVIDIA GPU into up to seven isolated slices, each with its own memory.",
+   "aka": [
+    "Multi-Instance GPU"
+   ]
+  },
+  {
+   "slug": "time-slicing",
+   "term": "Time-slicing",
+   "def": "Letting several pods take turns on one GPU, with no memory or fault isolation between them.",
+   "aka": [
+    "GPU time-sharing"
+   ]
+  },
+  {
+   "slug": "gang-scheduling",
+   "term": "Gang scheduling",
+   "def": "Starting all of a job's pods together or none of them, so multi-GPU jobs don't hold half their GPUs and wait.",
+   "aka": [
+    "all-or-nothing scheduling"
+   ]
+  }
+ ]
+}

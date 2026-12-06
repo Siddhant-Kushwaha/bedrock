@@ -1,0 +1,382 @@
+{
+ "id": "a01-prompt-caching",
+ "part": "context",
+ "title": "Prompt caching",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Pay once for the long prefix. How it works and how to design for it.",
+ "tags": [
+  "caching",
+  "gateways-cost",
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "To help the model, someone adds <strong>the current date and time</strong> as the first line of a long, otherwise fixed system prompt. What happens to prompt caching?",
+   "opts": [
+    {
+     "html": "Nothing: only the changed line misses the cache",
+     "correct": false
+    },
+    {
+     "html": "Every request misses: a change at one level invalidates that level and everything after it",
+     "correct": true
+    },
+    {
+     "html": "It still works, because providers ignore whitespace and timestamps",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Caching works on an exact <strong>prefix</strong>: the start of the prompt, up to some point. <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic's docs</a>: the cache follows the hierarchy tools → system → messages, and changes at each level invalidate that level and all subsequent levels.",
+    "A line that changes every request at the top of the system prompt means the system prompt and every message after it are new each time. Put anything that changes at the end."
+   ]
+  },
+  {
+   "q": "Anthropic's default cache lives <strong>5 minutes</strong>. Your agent reuses the same prefix every 2 minutes, all day. How often do you pay to write it?",
+   "opts": [
+    {
+     "html": "Every 5 minutes, when it expires",
+     "correct": false
+    },
+    {
+     "html": "About once: each use refreshes the lifetime at no extra cost",
+     "correct": true
+    },
+    {
+     "html": "On every request, because writes are per request",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "\"The cache is refreshed for no additional cost each time the cached content is used\" (<a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic</a>). A prefix that keeps getting used keeps living. One that goes quiet for more than the lifetime has to be written again."
+   ]
+  },
+  {
+   "q": "A tiny classifier sends a <strong>300-token</strong> system prompt on every call. Will it get cached?",
+   "opts": [
+    {
+     "html": "Yes: every repeated prefix is cached",
+     "correct": false
+    },
+    {
+     "html": "No: there's a minimum length (512 to 4,096 tokens on Anthropic, depending on the model; 1,024 on newer OpenAI models)",
+     "correct": true
+    },
+    {
+     "html": "Only if you pay for the 1-hour cache",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Both <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic</a> and <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/prompt-caching\">OpenAI</a> set a minimum cacheable length. Below it, the request is processed normally. Caching is for long prefixes: big system prompts, tool definitions, documents, long conversations."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture an agent with a 10,000-token system prompt and twenty tool definitions. Every one of its thousands of calls a day starts by sending the same text, and the model recomputes the same work for it, every time, before it reads a single new word.",
+    "Prompt caching is the fix, and it's the cheapest capacity you'll ever buy: lower bills, a faster first token and, on Anthropic, a higher effective rate limit. It's also easy to break without noticing."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What is actually cached"
+  },
+  {
+   "t": "refresh",
+   "term": "KV cache",
+   "from": "k01-one-call",
+   "html": "During prefill the model computes keys and values for every prompt token and keeps them, so it never redoes that work. That store is the KV cache."
+  },
+  {
+   "t": "p",
+   "html": "If two requests start with the same tokens, the prefill work for that shared start, the <strong>prefix</strong>, is identical. <strong>Prompt caching</strong> keeps that work after the first request, so the next one skips it and only processes what's new."
+  },
+  {
+   "t": "p",
+   "html": "That's the one rule to remember: <strong>a cache hit needs an identical prefix</strong>. Same tokens, same order, from the very first one. A single changed token early on makes everything after it new."
+  },
+  {
+   "t": "drawer",
+   "sum": "How an engine checks for a match",
+   "paras": [
+    "vLLM, a popular open-source serving engine, shows the idea plainly. It stores the cache in blocks of tokens, and <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/design/prefix_caching/\">it hashes each block</a> by the tokens in the block <em>and</em> all the tokens before it. So a block can only be reused when the whole prefix up to it matches."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The prices that make it worth it"
+  },
+  {
+   "t": "p",
+   "html": "The provider keeps a cached prefix for a set <strong>lifetime</strong>: 5 minutes by default on Anthropic, or an hour if you pay more. On <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic's price list</a>, read today, putting a prefix into the cache (a <strong>cache write</strong>) costs 1.25× the normal input price for 5 minutes and 2× for an hour. A cache hit costs 0.1× on most models and <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">0.05× on Opus 5.5 and Sonnet 5.5</a>."
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/prompt-caching\">OpenAI</a> caches automatically on newer models and discounts reused tokens by up to 95%."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Cost of a 10,000-token prefix over 100 requests, with and without prompt caching\" style=\"color:var(--ink)\"><path d=\"M80 240.0 H700\" stroke=\"currentColor\" stroke-opacity=\".1\"/><text x=\"70\" y=\"244.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">$0.00</text><path d=\"M80 187.5 H700\" stroke=\"currentColor\" stroke-opacity=\".1\"/><text x=\"70\" y=\"191.5\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">$0.50</text><path d=\"M80 135.0 H700\" stroke=\"currentColor\" stroke-opacity=\".1\"/><text x=\"70\" y=\"139.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">$1.00</text><path d=\"M80 82.5 H700\" stroke=\"currentColor\" stroke-opacity=\".1\"/><text x=\"70\" y=\"86.5\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">$1.50</text><path d=\"M80 30.0 H700\" stroke=\"currentColor\" stroke-opacity=\".1\"/><text x=\"70\" y=\"34.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">$2.00</text><text x=\"80.0\" y=\"260\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">0</text><text x=\"235.0\" y=\"260\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">25</text><text x=\"390.0\" y=\"260\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">50</text><text x=\"545.0\" y=\"260\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">75</text><text x=\"700.0\" y=\"260\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">100</text><text x=\"390.0\" y=\"292\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">requests reusing the same prefix (inside the cache lifetime)</text><path d=\"M80.0 240.0 L111.0 229.5 L142.0 219.0 L173.0 208.5 L204.0 198.0 L235.0 187.5 L266.0 177.0 L297.0 166.5 L328.0 156.0 L359.0 145.5 L390.0 135.0 L421.0 124.5 L452.0 114.0 L483.0 103.5 L514.0 93.0 L545.0 82.5 L576.0 72.0 L607.0 61.5 L638.0 51.0 L669.0 40.5 L700.0 30.0\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"2.5\"/><path d=\"M80.0 240.0 L111.0 237.0 L142.0 236.4 L173.0 235.9 L204.0 235.4 L235.0 234.9 L266.0 234.3 L297.0 233.8 L328.0 233.3 L359.0 232.8 L390.0 232.2 L421.0 231.7 L452.0 231.2 L483.0 230.7 L514.0 230.1 L545.0 229.6 L576.0 229.1 L607.0 228.6 L638.0 228.0 L669.0 227.5 L700.0 227.0\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"3\"/><circle cx=\"700.0\" cy=\"30.0\" r=\"4\" fill=\"currentColor\"><title>Uncached: $2.00</title></circle><circle cx=\"700.0\" cy=\"227.0\" r=\"4\" fill=\"var(--acc)\"><title>Cached: $0.124</title></circle><text x=\"692.0\" y=\"20.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">no cache · $2.00</text><text x=\"692.0\" y=\"215.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"var(--acc)\">cached · $0.12</text></svg>",
+   "caption": "A 10,000-token prefix on Sonnet 5.5 ($2 per million input tokens): pay 1.25× once to write it, then 0.05× per reuse. Over 100 requests inside the cache lifetime that's $0.12 instead of $2.00. Derived from the price list; only the prefix is counted."
+  },
+  {
+   "t": "p",
+   "html": "The write premium pays for itself on the first reuse. Two requests without caching pay for the prefix twice: 2×. With caching they pay 1.25× for the write plus 0.05× for the hit, about 1.3×."
+  },
+  {
+   "t": "refresh",
+   "term": "ITPM",
+   "from": "k02-reliable-calls",
+   "html": "Input tokens per minute, one of the meters in a provider's rate limit. Hit it and calls fail with 429 until the bucket refills."
+  },
+  {
+   "t": "p",
+   "html": "There's a second saving you won't see on the bill. <a class=\"src\" href=\"https://platform.claude.com/docs/en/api/rate-limits\">Anthropic's input-token rate limit</a> counts only uncached input, so a high hit rate lets the same limit carry several times the traffic."
+  },
+  {
+   "t": "h2",
+   "text": "Designing for hits"
+  },
+  {
+   "t": "p",
+   "html": "The cache follows an order: <strong>tools, then system, then messages</strong>, meaning the tool definitions, then the system prompt, then the conversation. Change something at one level and that level and everything after it miss. So the design rule is: stable things first, changing things last."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 220\" role=\"img\" aria-label=\"Cache order: tools, then system, then messages; editing one level invalidates everything after it\" style=\"color:var(--ink)\"><text x=\"40\" y=\"30\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">Stable prefix: everything before the new turn is read from cache</text><rect x=\"40\" y=\"40\" width=\"164\" height=\"46\" rx=\"8\" fill=\"var(--acc)\" fill-opacity=\".8\"/><text x=\"122.0\" y=\"68.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--bg)\">tools</text><rect x=\"210\" y=\"40\" width=\"224\" height=\"46\" rx=\"8\" fill=\"var(--acc)\" fill-opacity=\".8\"/><text x=\"322.0\" y=\"68.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--bg)\">system prompt</text><rect x=\"440\" y=\"40\" width=\"184\" height=\"46\" rx=\"8\" fill=\"var(--acc)\" fill-opacity=\".8\"/><text x=\"532.0\" y=\"68.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--bg)\">earlier messages</text><rect x=\"630\" y=\"40\" width=\"84\" height=\"46\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".18\"/><text x=\"672.0\" y=\"68.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">new turn</text><text x=\"40\" y=\"130\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">Someone put today's date in the system prompt: system and everything after it is recomputed</text><rect x=\"40\" y=\"140\" width=\"164\" height=\"46\" rx=\"8\" fill=\"var(--acc)\" fill-opacity=\".8\"/><text x=\"122.0\" y=\"168.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--bg)\">tools</text><rect x=\"210\" y=\"140\" width=\"224\" height=\"46\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".18\"/><text x=\"322.0\" y=\"168.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">system prompt</text><rect x=\"440\" y=\"140\" width=\"184\" height=\"46\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".18\"/><text x=\"532.0\" y=\"168.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">earlier messages</text><rect x=\"630\" y=\"140\" width=\"84\" height=\"46\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".18\"/><text x=\"672.0\" y=\"168.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">new turn</text></svg>",
+   "caption": "Top: a stable prefix, so only the new turn is computed. Bottom: a timestamp in the system prompt changes it every request, and the system prompt and every message after it are recomputed."
+  },
+  {
+   "t": "take",
+   "title": "The checklist",
+   "items": [
+    "Put tool definitions and the system prompt first, and keep them byte-for-byte stable: no timestamps, request IDs or per-user data in them.",
+    "Per-user and per-request content goes at the end, after the cached part.",
+    "Changing the tool list changes the first level, so everything misses. Don't add or remove tools per request without knowing that.",
+    "Keep prefixes alive: the lifetime refreshes on every use, so steady traffic keeps them warm. Use the 1-hour cache for prefixes used less often than every 5 minutes.",
+    "Check the minimum length for your model (512 to 4,096 tokens on Anthropic, 1,024 on newer OpenAI models). Below it, nothing is cached."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Pick the lifetime by the gap between uses"
+  },
+  {
+   "t": "p",
+   "html": "The lifetime choice has a trap. A 5-minute write costs 1.25× and a 1-hour write 2×. If a prefix comes back every 10 minutes, the 5-minute entry has always expired, so <em>every</em> request pays the 1.25× write and never gets a hit: worse than not caching. Per request, after the first write, on Sonnet 5.5's multipliers:"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Same prefix comes back every…",
+    "No caching",
+    "5-minute cache",
+    "1-hour cache"
+   ],
+   "rows": [
+    [
+     "2 minutes",
+     "1×",
+     {
+      "html": "0.05× (a hit every time)",
+      "cls": ""
+     },
+     "0.05×"
+    ],
+    [
+     "10 minutes",
+     "1×",
+     {
+      "html": "1.25× (always expired, always a write)",
+      "cls": "mute"
+     },
+     "0.05×"
+    ],
+    [
+     "2 hours",
+     {
+      "html": "1×",
+      "cls": ""
+     },
+     {
+      "html": "1.25×",
+      "cls": "mute"
+     },
+     {
+      "html": "2× (always expired)",
+      "cls": "mute"
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Derived from the multipliers above, ignoring the very first write. The rule of thumb: busy routes use the 5-minute cache, routes with gaps between 5 minutes and an hour use the 1-hour cache, and rare one-offs shouldn't be cached at all."
+  },
+  {
+   "t": "quiz",
+   "q": "Your dashboard shows cache hit rate dropping from 85% to 10% overnight, with no traffic change. What do you check first?",
+   "opts": [
+    {
+     "html": "Whether the provider is down",
+     "correct": false
+    },
+    {
+     "html": "What changed in the prefix: a deploy that edited the system prompt or tools, or added something dynamic near the top",
+     "correct": true
+    },
+    {
+     "html": "Whether users are writing longer messages",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Hit rate collapsing overnight almost always means the prefix stopped being identical. Diff the system prompt and tool definitions between the two deploys; look for anything that varies per request.",
+    "Users' messages sit at the end, so longer ones don't hurt the hit rate on the prefix."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "How to know it's working"
+  },
+  {
+   "t": "p",
+   "html": "Every response reports it: <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic's usage block</a> counts the input tokens read from cache as <code>cache_read_input_tokens</code>. Track the <strong>cache hit rate</strong>, the share of input read from cache, per route as a first-class metric, next to latency and cost."
+  },
+  {
+   "t": "drawer",
+   "sum": "If you serve your own models",
+   "paras": [
+    "The same idea lives inside the engine. vLLM keeps prefix blocks in GPU memory and evicts the least recently used ones when it needs space. With several copies of the model running, a request only hits if it lands on the copy that holds its prefix, which is why serving stacks route by prefix. That's a lesson in Part 6.",
+    "To watch it, vLLM exports <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/usage/metrics/\"><code>vllm:prefix_cache_hits</code> and <code>vllm:prefix_cache_queries</code></a> (names vary by version)."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A PM wants to personalise the assistant by putting the user's name and plan in the first line of the system prompt. What do you tell them?",
+   "points": [
+    "It would make every user's prefix different from the first line, so the whole system prompt and the tools after it stop being shared and cached across users.",
+    "Put the personal details in a short block at the end, after the shared system prompt and tools, and the expensive part stays cached."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: context engineering. Caching makes a long prefix cheap; the next lesson is about what deserves to be in the window at all."
+  }
+ ],
+ "line": "\"Caching is an exact-prefix match. Stable things first, changing things last, and we watch the hit rate like we watch latency.\"",
+ "miss": [
+  "A cache hit needs an identical prefix from the first token; one dynamic value near the top kills it for everything after.",
+  "The order is tools → system → messages, so changing tools per request invalidates everything.",
+  "The lifetime refreshes for free on every use; steady traffic keeps a prefix warm indefinitely.",
+  "Cache hits don't count toward Anthropic's input rate limit, so caching buys capacity, not only money.",
+  "There's a minimum cacheable length; short prompts are never cached.",
+  "A prefix that returns every 5 to 60 minutes costs more on the 5-minute cache than with no cache: every request is a 1.25× write."
+ ],
+ "sources": [
+  {
+   "title": "Prompt caching",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+   "note": "Read 5 Dec 2026. Write 1.25x (5 min) or 2x (1 h); read 0.1x with per-model exceptions; 5-minute default lifetime refreshed at no cost on use; hierarchy tools → system → messages; minimum length per model (512 to 4,096)."
+  },
+  {
+   "title": "Pricing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+   "note": "Footnote: cache hits on Opus 5.5 and Sonnet 5.5 are 0.05x base input; all other models 0.1x (Fable/Mythos 5.1–5.2: 0.025x). Sonnet 5.5 base input $2/MTok."
+  },
+  {
+   "title": "Prompt caching",
+   "by": "OpenAI (API docs)",
+   "url": "https://developers.openai.com/api/docs/guides/prompt-caching",
+   "note": "Minimum 1,024 tokens for GPT-5.6 and later; reused tokens discounted up to 95%; extended retention around 30 minutes, up to 24 hours; automatic cache routing on GPT-5.6+."
+  },
+  {
+   "title": "Rate limits",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/api/rate-limits",
+   "note": "Default ITPM limits count only uncached input; cache_read_input_tokens do not count."
+  },
+  {
+   "title": "Production metrics",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/usage/metrics/",
+   "note": "vllm:prefix_cache_hits, vllm:prefix_cache_queries; names change between versions."
+  },
+  {
+   "title": "Automatic prefix caching (design)",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/design/prefix_caching/",
+   "note": "\"we hash each kv-cache block by the tokens in the block and the tokens in the prefix before the block\"."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does a timestamp at the top of the system prompt kill caching?",
+   "a": "A cache hit needs an identical prefix from the first token. A value that changes every request makes everything after it new each time."
+  },
+  {
+   "q": "Why does a 1.25× cache write pay for itself on the first reuse?",
+   "a": "Two uncached requests pay for the prefix twice; cached, they pay 1.25× plus 0.05× on Sonnet 5.5. Every further reuse widens the gap."
+  },
+  {
+   "q": "A prefix comes back every 10 minutes. Which cache lifetime, and why?",
+   "a": "The 1-hour cache. On the 5-minute cache it has always expired, so every request pays a 1.25× write and never hits."
+  },
+  {
+   "q": "Cache hit rate falls from 85% to 10% overnight with steady traffic. What's the first suspect?",
+   "a": "A deploy that changed the prefix: the system prompt, the tool list, or something dynamic near the top. Diff them."
+  },
+  {
+   "q": "Besides a smaller bill, what does caching buy you on Anthropic?",
+   "a": "Capacity: cached input doesn't count toward the input-token rate limit. It also gives a faster first token, because the cached work is skipped."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "prompt-caching",
+   "term": "Prompt caching",
+   "def": "Keeping the model's work for a prompt's shared start so later requests that start the same way skip it.",
+   "aka": [
+    "prefix caching",
+    "context caching"
+   ]
+  },
+  {
+   "slug": "prefix",
+   "term": "Prefix",
+   "def": "The start of a prompt up to some point; a cache hit needs it to match token for token.",
+   "aka": [
+    "shared prefix"
+   ]
+  },
+  {
+   "slug": "cache-write",
+   "term": "Cache write",
+   "def": "Putting a prefix into the cache, billed above normal input (1.25× for 5 minutes, 2× for an hour on Anthropic).",
+   "aka": [
+    "cache creation"
+   ]
+  },
+  {
+   "slug": "cache-lifetime",
+   "term": "Cache lifetime",
+   "def": "How long a cached prefix stays available without being used; each use resets it.",
+   "aka": [
+    "TTL",
+    "time to live"
+   ]
+  },
+  {
+   "slug": "cache-hit-rate",
+   "term": "Cache hit rate",
+   "def": "The share of input tokens read from cache, tracked per route like latency and cost.",
+   "aka": []
+  }
+ ]
+}

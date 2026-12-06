@@ -1,0 +1,376 @@
+{
+ "id": "c01-serving-case",
+ "part": "capstone",
+ "title": "Case file: a chat product at scale",
+ "depth": "deep",
+ "verified": true,
+ "promise": "From one GPU to a fleet, decision by decision.",
+ "tags": [
+  "case-studies",
+  "serving-scale"
+ ],
+ "gut": [
+  {
+   "q": "In a long chat, each new message re-sends the whole conversation so far. On your own GPUs, what keeps that from being ruinous?",
+   "opts": [
+    {
+     "html": "Bigger GPUs",
+     "correct": false
+    },
+    {
+     "html": "Keeping each conversation's KV cache and routing its next message to the server that holds it",
+     "correct": true
+    },
+    {
+     "html": "Truncating every chat to the last message",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Character.AI caches each conversation's keys and values in host memory, the server's ordinary RAM, and uses sticky sessions to send a dialogue's next message to the same server. They report a 95% cache rate. Most of each prompt is then read, not recomputed."
+   ]
+  },
+  {
+   "q": "Chat traffic peaks in the day and drops at night. If you size a fixed fleet for the peak, roughly how much do you overpay compared with a fleet that follows the load perfectly?",
+   "opts": [
+    {
+     "html": "Nothing: idle GPUs are cheap",
+     "correct": false
+    },
+    {
+     "html": "About the ratio of peak to average load, which for one real chat service was 1.7 times",
+     "correct": true
+    },
+    {
+     "html": "About 10 times",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "You pay for the peak all day while the work averages lower. In one week of Azure's conversation traffic, the peak was 1.7 times the average and 3.3 times the overnight valley. Following the curve saves up to that factor, if cold starts let you."
+   ]
+  },
+  {
+   "q": "Sticky routing sends a conversation back to the same server. What's its hidden risk?",
+   "opts": [
+    {
+     "html": "None: it only improves cache hits",
+     "correct": false
+    },
+    {
+     "html": "A bad server keeps getting the same users: one fault hits the same conversations again and again",
+     "correct": true
+    },
+    {
+     "html": "It makes the KV cache larger",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic's 2025 postmortem: because routing was sticky, once a request was served by a misconfigured server, follow-ups were likely to go to the same one. Stickiness concentrates a fault on the same users, so you need quality checks per server, not only fleet averages."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a chat app six months after launch. A million people use it every day, and its core is a model the team fine-tuned to give each character a voice. The serving bill is now the largest line in the budget, and the board wants to know if it holds at ten million users.",
+    "This case file follows one message from a phone to a GPU to the bill. Every step is a decision you've met on this path; the refreshers point back to where. The product is made up. The real systems beside it are not."
+   ]
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "1,000,000 daily users × 20 messages = 20 million messages a day. Each message sends about 2,000 tokens (system prompt plus history) and gets about 150 back. That's 40 billion input tokens and 3 billion output tokens a day.",
+    "For scale, a real trace of Azure's conversation service had a <a class=\"src\" href=\"https://arxiv.org/abs/2311.18677\">median prompt of 1,020 tokens and median output of 129</a>. Our longer prompts assume long-running chats."
+   ]
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 560\" role=\"img\" aria-label=\"One chat message from phone to bill: gateway, sticky router, a replica of two H100s running an 8-bit 70B model with continuous batching and prefix caching, a fleet that follows the day, and the bill\" style=\"color:var(--ink)\"><rect x=\"30\" y=\"20\" width=\"700\" height=\"64\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"47\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">phone</text><text x=\"50\" y=\"69\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">message + conversation id</text><text x=\"710\" y=\"58\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">—</text><path d=\"M380 86 L380 108\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M376.5 100.8 L380 108 L383.5 100.8\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"30\" y=\"110\" width=\"700\" height=\"64\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"137\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">gateway</text><text x=\"50\" y=\"159\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">quota per user tier; free tier yields first</text><text x=\"710\" y=\"148\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">p02</text><path d=\"M380 176 L380 198\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M376.5 190.8 L380 198 L383.5 190.8\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"30\" y=\"200\" width=\"700\" height=\"64\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"227\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">router</text><text x=\"50\" y=\"249\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">same conversation → same replica, where its cache lives</text><text x=\"710\" y=\"238\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">i09</text><path d=\"M380 266 L380 288\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M376.5 280.8 L380 288 L383.5 280.8\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"30\" y=\"290\" width=\"700\" height=\"64\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.16\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"50\" y=\"317\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">replica · 2 × H100</text><text x=\"50\" y=\"339\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">70B in 8-bit, ~100 chats batched, adapter per persona</text><text x=\"710\" y=\"328\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">i02 · i04 · t06</text><path d=\"M380 356 L380 378\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M376.5 370.8 L380 378 L383.5 370.8\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"30\" y=\"380\" width=\"700\" height=\"64\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"407\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">fleet</text><text x=\"50\" y=\"429\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">21 replicas at peak; fewer at night</text><text x=\"710\" y=\"418\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">i08 · p01</text><path d=\"M380 446 L380 468\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><path d=\"M376.5 460.8 L380 468 L383.5 460.8\" stroke=\"var(--acc)\" stroke-opacity=\"0.7\" stroke-width=\"1.6\" fill=\"none\"/><rect x=\"30\" y=\"470\" width=\"700\" height=\"64\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.05\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"497\" text-anchor=\"start\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\"1\" font-weight=\"600\">the bill</text><text x=\"50\" y=\"519\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.8\">GPU-hours ÷ tokens served</text><text x=\"710\" y=\"508\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.55\">p03</text></svg>",
+   "caption": "The path of one message through the made-up app, with the lesson behind each decision on the right. The replica count is from the worked example below."
+  },
+  {
+   "t": "h2",
+   "text": "Decision 1: whose model, on whose GPUs"
+  },
+  {
+   "t": "refresh",
+   "term": "Break-even",
+   "from": "p03-cost",
+   "html": "An API costs per token and a rented GPU costs per hour, busy or idle. Self-hosting wins only above a break-even utilization."
+  },
+  {
+   "t": "p",
+   "html": "The product's core is a fine-tuned open model with a LoRA adapter per character style, and the big hosted APIs have been closing fine-tuning to new customers (the fine-tuning lesson). So the team serves it. It's worth knowing what that choice costs."
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "On <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">Anthropic's price list</a>, Haiku 5.5 is $0.10 per million input tokens and $0.50 output. This traffic would cost about $5,500 a day with no caching. If 90% of each prompt were read from cache at $0.01, and the new 10% written at $0.125, it would be about $2,360.",
+    "That 90% assumes a user's next message arrives while the cache entry is still alive; slower chats would need the 1-hour cache, whose writes cost more. Either way, if a small hosted model were good enough, the API would win."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Decision 2: make the model fit"
+  },
+  {
+   "t": "refresh",
+   "term": "Quantization",
+   "from": "i04-quantization",
+   "html": "Storing weights in fewer bits, 8 or 4 instead of 16, shrinks memory and speeds up decode, at a small and measurable cost in quality. It frees memory for more users' KV caches."
+  },
+  {
+   "t": "p",
+   "html": "In the made-up app, the model is a 70B. In 16-bit its weights alone are 140 GB; in 8-bit, 70 GB, which fits on two 80 GB H100s with about 90 GB left over for working memory and conversations' KV caches. The team picks 8-bit on pairs of GPUs, with each pair a replica."
+  },
+  {
+   "t": "h2",
+   "text": "Decision 3: batch, and keep every conversation's cache"
+  },
+  {
+   "t": "refresh",
+   "term": "Continuous batching",
+   "from": "i02-batching",
+   "html": "The engine runs many conversations through each decode step and swaps finished ones for new ones every step. A full batch makes the GPU's hour buy many more tokens."
+  },
+  {
+   "t": "p",
+   "html": "The team plans for each replica to serve about 100 chats at once with continuous batching. For a throughput number, it uses <a class=\"src\" href=\"https://docs.nvidia.com/nim/benchmarking/llm/1.0.0/performance.html\">NVIDIA's benchmark</a> for a 70B in 8-bit on two H100s at 100 users: about 2,900 output tokens a second. Its request shape differs from theirs, so it's a starting number to measure, not a promise."
+  },
+  {
+   "t": "refresh",
+   "term": "Prefix-aware routing",
+   "from": "i09-routing",
+   "html": "A cache hit only happens on the replica that holds the prefix. So the router sends requests that share a prefix, such as the same conversation, to the same replica."
+  },
+  {
+   "t": "p",
+   "html": "The big win is in the history. Each message re-sends the conversation, but most of it was already processed last turn. Keep that prefix's KV cache, and route the conversation's next message to the server that holds it, and you prefill only the new part."
+  },
+  {
+   "t": "callout",
+   "tag": "Real system · Character.AI, June 2024",
+   "paras": [
+    "Character.AI served <a class=\"src\" href=\"https://web.archive.org/web/20241221102835/https://research.character.ai/optimizing-inference/\">more than 20,000 inference queries per second</a>. Their chats are long: the average message has a dialogue history of 180 messages. They cut the KV cache per token by more than 20 times through changes to the model's attention, cache each conversation in host memory (the server's ordinary RAM), and route with sticky sessions, for a 95% cache rate.",
+    "With int8 (8-bit integer) weights and caches as well, they reported serving costs 33 times lower than in late 2022, and <a class=\"src\" href=\"https://blog.character.ai/optimizing-ai-inference-at-character-ai/\">less than one cent per hour of conversation</a>. These are the company's own figures."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Decision 4: the front door"
+  },
+  {
+   "t": "refresh",
+   "term": "LLM gateway",
+   "from": "p02-gateways",
+   "html": "A proxy every model call passes through, holding quotas, priorities, routing and logs. It's the one place that sees all traffic."
+  },
+  {
+   "t": "p",
+   "html": "Every message passes the gateway, which checks the user's quota and tags the request with a priority. Paying users go first. When the fleet runs hot, the free tier waits or gets shorter answers instead of everyone getting errors."
+  },
+  {
+   "t": "h2",
+   "text": "Decision 5: follow the day"
+  },
+  {
+   "t": "p",
+   "html": "Chat traffic has a shape. In one week of Azure's conversation traffic, <a class=\"src\" href=\"https://arxiv.org/abs/2408.00741\">the peak was 1.7 times the average and 3.3 times the valley</a>. DeepSeek handles its own nights by <a class=\"src\" href=\"https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md\">reducing inference nodes and lending them to research and training</a>."
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "Average output is 3 billion tokens a day, about 34,722 a second; the peak, at 1.7 times, is about 59,028. At about 2,900 per replica, that's 21 replicas, or 42 H100s, at the peak.",
+    "At Lambda's <a class=\"src\" href=\"https://lambda.ai/pricing\">$4.89 per GPU-hour</a>, a fleet fixed at the peak costs about $4,929 a day, or 15 cents per user per month. A fleet that followed the load perfectly would average 12 replicas, about $2,817. Real autoscaling lands in between."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Cold starts",
+   "from": "i08-serving-at-scale",
+   "html": "A new GPU replica needs minutes to pull its image and load weights. So you scale ahead of the morning ramp, on queue depth, not after users notice."
+  },
+  {
+   "t": "p",
+   "html": "Two decisions follow. Scale on a schedule plus queue depth, adding replicas before the morning ramp. And keep at least one spare replica, because a pair of GPUs fails as a unit."
+  },
+  {
+   "t": "h2",
+   "text": "Decision 6: know it still works"
+  },
+  {
+   "t": "p",
+   "html": "Sticky routing has a cost. In Anthropic's 2025 postmortem, a routing bug sent some requests to wrongly configured servers; at the worst hour <a class=\"src\" href=\"https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues\">16% of Sonnet 4 requests were affected</a>. Because routing was sticky, users who hit a bad server kept hitting it. Their fix included evals run continuously on production systems."
+  },
+  {
+   "t": "quiz",
+   "q": "Your fleet-wide quality score is steady, but complaints rise from a few users. Given sticky routing, where do you look first?",
+   "opts": [
+    {
+     "html": "At the model's weights",
+     "correct": false
+    },
+    {
+     "html": "At quality and errors per replica: one bad server can keep failing the same conversations",
+     "correct": true
+    },
+    {
+     "html": "At the gateway's rate limits",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "An average across the fleet hides one bad replica serving a small share of users over and over. Break your eval and error metrics down by replica and by deploy, and trace complaints to the server that answered."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Read the bill like an architect"
+  },
+  {
+   "t": "p",
+   "html": "DeepSeek published a full day: <a class=\"src\" href=\"https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md\">$87,072 of GPU rental</a> on 226.75 nodes of eight H800s, with 56.3% of input tokens read from cache. Billed at their R1 prices, the day would have earned $562,027, though they say real revenue was lower. The pattern matches the made-up app: a busy, cached, batched fleet makes tokens cheap. An idle or uncached one doesn't."
+  },
+  {
+   "t": "take",
+   "items": [
+    "Follow one message: gateway (quota, priority), sticky router (cache), replica (quantized model, batching, adapters), fleet (follows the day), bill (GPU-hours ÷ tokens).",
+    "In chat, the history is most of every prompt. Cache it per conversation and route back to it: Character.AI reached a 95% cache rate.",
+    "Size for the peak and follow the day: peak-to-average was 1.7× in one real trace, so a fixed fleet overpays by up to that.",
+    "Self-hosting is a choice you justify: with caching, a small hosted model can be cheaper.",
+    "Sticky routing concentrates faults: watch quality per replica, not only fleet-wide."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "The board asks what happens to the serving bill at ten times the users. Answer in three sentences.",
+   "points": [
+    "The GPU bill grows roughly with tokens served, so ten times the users is about ten times the replicas, unless we raise tokens per GPU-hour.",
+    "The levers are the cache hit rate on chat history, batch size per replica, a smaller or more quantized model, and a fleet that shrinks at night.",
+    "We'd also re-run the API comparison at that scale, and keep a spare replica and per-replica quality checks, so growth doesn't buy us a bigger outage."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Last on the path: the questions an AI architect asks, ten questions that expose any AI system design in a meeting."
+  }
+ ],
+ "line": "\"Our cost per user is GPU-hours over tokens, and the tokens are mostly chat history: so cache hit rate, batch size and following the daily curve are the three numbers I want on the dashboard.\"",
+ "miss": [
+  "In multi-turn chat, re-sent history is most of every prompt, so a per-conversation cache plus sticky routing is the biggest cost lever.",
+  "A fleet sized for the peak overpays by roughly the peak-to-average ratio; cold starts limit how much of that you can claw back.",
+  "Sticky routing concentrates a bad server's damage on the same users."
+ ],
+ "sources": [
+  {
+   "title": "Optimizing AI inference at Character.AI (archived copy)",
+   "by": "Character.AI research blog, 20 Jun 2024",
+   "url": "https://web.archive.org/web/20241221102835/https://research.character.ai/optimizing-inference/",
+   "note": "More than 20,000 inference QPS; serving cost down 33x since late 2022; KV cache cut more than 20x (MQA, hybrid local/global attention, cross-layer KV sharing); average message has 180 messages of history; host-memory KV cache with sticky sessions, 95% cache rate; int8 weights, activations and KV cache. Original URL now redirects; read via the Wayback Machine."
+  },
+  {
+   "title": "Optimizing AI inference at Character.AI (announcement)",
+   "by": "Character.AI blog",
+   "url": "https://blog.character.ai/optimizing-ai-inference-at-character-ai/",
+   "note": "Cost of less than one cent per hour of conversation (self-reported)."
+  },
+  {
+   "title": "Splitwise: efficient generative LLM inference using phase splitting",
+   "by": "Patel et al., 2023",
+   "url": "https://arxiv.org/abs/2311.18677",
+   "note": "Azure conversation trace: median prompt 1,020 tokens, median output 129 tokens."
+  },
+  {
+   "title": "DynamoLLM: designing LLM inference clusters for performance and energy efficiency",
+   "by": "Stojkovic et al., 2024",
+   "url": "https://arxiv.org/abs/2408.00741",
+   "note": "Conversation: peak load 1.7x average and 3.3x valley over one week; diurnal pattern."
+  },
+  {
+   "title": "LLM inference benchmarking: performance",
+   "by": "NVIDIA NIM docs",
+   "url": "https://docs.nvidia.com/nim/benchmarking/llm/1.0.0/performance.html",
+   "note": "Llama-3.3-70b-instruct, 2 x H100 80G, fp8 TP2, 1000 in / 1000 out, concurrency 100: 2,895.49 output tok/s total."
+  },
+  {
+   "title": "Pricing",
+   "by": "Lambda",
+   "url": "https://lambda.ai/pricing",
+   "note": "Read 6 Dec 2026. H100 SXM 80 GB: $4.89 per GPU-hour."
+  },
+  {
+   "title": "Pricing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+   "note": "Read 6 Dec 2026. Haiku 5.5 (prompts up to 100k): $0.10 input, $0.125 5-minute cache write, $0.01 cache hit, $0.50 output per million."
+  },
+  {
+   "title": "Day 6: DeepSeek-V3/R1 inference system overview",
+   "by": "DeepSeek, Feb 2025",
+   "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+   "note": "226.75 average nodes of 8 H800; $2/GPU-hour assumed; $87,072/day; 56.3% input cache hits; theoretical revenue $562,027; nodes reallocated at night; actual revenue lower."
+  },
+  {
+   "title": "A postmortem of three recent issues",
+   "by": "Anthropic engineering, 17 Sep 2025",
+   "url": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues",
+   "note": "Context-window routing bug, 16% of Sonnet 4 requests at worst hour; sticky routing meant follow-ups hit the same wrong server; continuous evals on production systems."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Name the five stops one chat message makes after leaving the phone, and the decision at each.",
+   "a": "Gateway (quota and priority), router (sticky, for the cache), replica (quantized model, batching, adapters), fleet (follows the day), bill (GPU-hours over tokens)."
+  },
+  {
+   "q": "Why does sticky routing matter so much in a chat product?",
+   "a": "Each message re-sends the whole history, and only the replica holding that conversation's KV cache can skip recomputing it. Character.AI reports a 95% cache rate this way."
+  },
+  {
+   "q": "How much can a fleet sized for the peak overpay, and what limits the saving?",
+   "a": "Up to the peak-to-average ratio, 1.7× in one real chat trace. Cold starts limit how closely the fleet can follow the curve."
+  },
+  {
+   "q": "What's the hidden risk of sticky routing?",
+   "a": "A faulty server keeps getting the same conversations, so a small fault hurts the same users repeatedly. Watch quality and errors per replica."
+  },
+  {
+   "q": "Why would a team self-host even when a hosted small model looks cheaper?",
+   "a": "Because the product needs something the API doesn't offer, such as their own fine-tuned open model. Without that reason, at moderate scale with caching, the API often wins."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "sticky-session",
+   "term": "Sticky session",
+   "def": "Routing every request from the same conversation or user to the same server, so its cached state can be reused.",
+   "aka": [
+    "session affinity",
+    "sticky routing"
+   ]
+  },
+  {
+   "slug": "peak-to-average",
+   "term": "Peak-to-average ratio",
+   "def": "How much higher the busiest hour's load is than the average; a fleet sized for the peak overpays by up to this factor.",
+   "aka": [
+    "peak factor"
+   ]
+  },
+  {
+   "slug": "replica",
+   "term": "Replica",
+   "def": "One complete copy of a served model, on however many GPUs it needs, that can answer requests on its own.",
+   "aka": [
+    "model replica",
+    "serving replica"
+   ]
+  }
+ ]
+}

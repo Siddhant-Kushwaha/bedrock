@@ -1,0 +1,79 @@
+{
+ "id": "e10-cheat-sheet",
+ "part": "evals",
+ "title": "The whole book on one screen",
+ "depth": "book",
+ "verified": true,
+ "promise": "Keep this page; everything above is the why behind each line.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "take",
+   "title": "Build",
+   "items": [
+    "Write down what good means, and the shipping bar, before you look.",
+    "Start with 20 to 50 tasks from real failures. Freeze them.",
+    "Code checks first, model judges where only reading works, people to check the judge.",
+    "Grade the outcome first; use the transcript to explain it.",
+    "Clean sandbox per trial; several trials per task; keep every transcript and raw grader answer."
+   ]
+  },
+  {
+   "t": "take",
+   "title": "Judges",
+   "items": [
+    "Evidence, then shortfall, then score. Pass/fail or a few named levels.",
+    "Rotate positions. Plant flaws. Log the real request.",
+    "Report judge-against-people next to people-against-people."
+   ]
+  },
+  {
+   "t": "take",
+   "title": "Read any eval number with these questions",
+   "items": [
+    "How many tasks, and how many tries each?",
+    "What does a rerun with nothing changed give?",
+    "What's the range, not just the number?",
+    "What else changed at the same time?",
+    "Was it compared task by task?",
+    "Who graded it, and was the grader checked?",
+    "What did it cost, and how long did it take?",
+    "Did anyone read the transcripts?"
+   ]
+  },
+  {
+   "t": "take",
+   "title": "Online",
+   "items": [
+    "Cheap checks on every trace, narrow judges second, user signals third.",
+    "An alert is for a person to act on within hours, with a minimum volume.",
+    "When a number moves, look at what shipped that day."
+   ]
+  }
+ ],
+ "sources": [],
+ "minutes": 1,
+ "chapter": 10,
+ "kick": "cheat sheet",
+ "cards": [
+  {
+   "q": "Someone says \"the new prompt wins 70% of the time\". What do you ask?",
+   "a": "How many tasks and tries, and was it compared task by task? On 10 tasks, 7 wins is what coin flips often give."
+  },
+  {
+   "q": "In what order do you reach for graders?",
+   "a": "Code checks first, model judges where only reading works, and people to check the judge."
+  },
+  {
+   "q": "What three habits keep a judge honest?",
+   "a": "Evidence, then shortfall, then score; rotate positions and plant flaws; report judge-against-people next to people-against-people."
+  },
+  {
+   "q": "What should you keep from every run, and why?",
+   "a": "Every transcript and every raw grader answer, so you can read failures and rescore in code without running the eval again."
+  }
+ ],
+ "terms": []
+}

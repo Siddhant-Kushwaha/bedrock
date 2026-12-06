@@ -1,0 +1,439 @@
+{
+ "id": "k01-one-call",
+ "part": "calls",
+ "title": "What happens in one model call",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Tokens in, tokens out: prefill, decode, the KV cache and why output costs more, at the level you need.",
+ "tags": [
+  "inference",
+  "llm-math",
+  "gateways-cost"
+ ],
+ "gut": [
+  {
+   "q": "A request sends a <strong>2,000-token prompt</strong> and gets back a <strong>500-token answer</strong>. On a typical serving stack, which part usually takes longer?",
+   "opts": [
+    {
+     "html": "Reading the 2,000-token prompt: it's four times as many tokens",
+     "correct": false
+    },
+    {
+     "html": "Writing the 500-token answer: the prompt is processed in one parallel pass, but the answer comes out one token per pass",
+     "correct": true
+    },
+    {
+     "html": "They take about the same time, since time is roughly proportional to total tokens",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The prompt goes through the model all at once (prefill), so its tokens share the work. The answer is produced one token per pass (decode), and each pass has to read the model's weights, its billions of learned numbers, again.",
+    "That's why the time to the first token and the time per output token are tracked as two separate numbers."
+   ]
+  },
+  {
+   "q": "One user is streaming an answer from a 7B model on an otherwise idle GPU. What mostly limits how fast their tokens arrive?",
+   "opts": [
+    {
+     "html": "How fast the GPU does math",
+     "correct": false
+    },
+    {
+     "html": "Memory bandwidth: every token needs a full read of the weights from GPU memory",
+     "correct": true
+    },
+    {
+     "html": "The network between the GPU and the user",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Generating one token for one user does very little math per byte of weights it reads, so the speed of reading from memory sets the pace. <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA</a> calls this phase a memory-bound operation, and <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/inference/\">the scaling book</a> says generation is always memory-bandwidth-bound.",
+    "On a napkin: 14 GB of 16-bit weights at the H100's <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">3.35 TB/s</a> is about 4.2 ms per token, so about 239 tokens a second at best for that one user."
+   ]
+  },
+  {
+   "q": "A chat gets longer and longer. What grows on the GPU with every token in the conversation?",
+   "opts": [
+    {
+     "html": "The model's weights",
+     "correct": false
+    },
+    {
+     "html": "Nothing: each request is processed fresh",
+     "correct": false
+    },
+    {
+     "html": "The KV cache: stored keys and values for every past token, which eats the memory that would hold other users",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "The weights are fixed. What grows is the KV cache, the model's saved work for each past token so it doesn't redo it.",
+    "For Llama 2 7B in 16-bit, <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA puts it</a> at about 2 GB for 4,096 tokens, about 0.5 MB per token. Memory spent on one long chat is memory not serving someone else."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a team that moves a feature from \"summarise this document\" to \"rewrite this document\". Same model, same prompt length, same number of requests. The answers get longer, and the bill and the wait both jump.",
+    "Nothing broke. Writing a token costs the model far more than reading one, and the price list says so plainly. This lesson is the one picture that explains that, and most of the serving and cost lessons after it."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Tokens in"
+  },
+  {
+   "t": "p",
+   "html": "Models don't see characters or words. They see <strong>tokens</strong>: chunks of text from a fixed vocabulary. <a class=\"src\" href=\"https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them\">OpenAI's rough guide</a> for English is that one token is about 4 characters, or about three-quarters of a word, so 100 tokens is about 75 words. These are estimates, and they differ by model: <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">Anthropic notes</a> that its newer models split the same text into about 30% more tokens."
+  },
+  {
+   "t": "p",
+   "html": "Everything in this field is counted in tokens: the context window (the most text a model can read in one call), rate limits, latency, and the bill. When someone quotes a price per million tokens, ask which model, because the same text becomes a different number of tokens on different models."
+  },
+  {
+   "t": "h2",
+   "text": "Two phases: prefill, then decode"
+  },
+  {
+   "t": "p",
+   "html": "A call runs in two very different phases. First comes <strong>prefill</strong>: the model reads your whole prompt in one pass (one run through the model), and that pass ends by producing the first output token."
+  },
+  {
+   "t": "p",
+   "html": "In that pass, all the prompt tokens go through the model's <strong>weights</strong> together. The weights are the billions of learned numbers that make up the model. So there's lots of math for each byte of weights read from memory, and the math is what limits the speed: prefill is <strong>compute-bound</strong>. <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/inference/\">The scaling book</a> says prefill's matrix multiplications are \"basically always compute-bound\"."
+  },
+  {
+   "t": "p",
+   "html": "Then <strong>decode</strong> takes over, and it makes one token per pass. Each pass reads all the weights to produce a single new token per conversation, so there's very little math for each byte read. Now the limit is how fast the weights stream out of memory: decode is <strong>memory-bound</strong>, \"a memory-bound operation\" in <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA's words</a>."
+  },
+  {
+   "t": "p",
+   "html": "The two phases get two metrics. <strong>Time to first token (TTFT)</strong> is, in <a class=\"src\" href=\"https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices\">Databricks' words</a>, how quickly users start seeing the output; long prompts push it up. <strong>Time per output token (TPOT)</strong> is how long each further token takes; long answers multiply it. A chat product lives on TTFT; a batch job generating long reports lives on TPOT and throughput (tokens per second across all users)."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 285\" role=\"img\" aria-label=\"Prefill handles the whole prompt in one pass; decode makes one token per pass\" style=\"color:var(--ink)\"><text x=\"40\" y=\"42\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\".55\">PREFILL · WHOLE PROMPT</text><text x=\"290\" y=\"42\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"var(--acc)\">DECODE · ONE TOKEN PER PASS</text><rect x=\"40\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"70\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"40\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"86\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"40\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"102\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"40\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"118\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"40\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"134\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"40\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"62\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"84\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"106\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"128\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"150\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"172\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"194\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><rect x=\"216\" y=\"150\" width=\"18\" height=\"12\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".38\"/><text x=\"137\" y=\"192\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\".8\">many tokens per weight read</text><text x=\"137\" y=\"210\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\".55\">compute-bound</text><path d=\"M254 60 V170\" stroke=\"var(--acc)\" stroke-dasharray=\"4 4\"/><text x=\"254\" y=\"242\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--acc)\">first token</text><text x=\"254\" y=\"258\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--acc)\">(TTFT)</text><rect x=\"290\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 1: read all 14 GB of weights, make one token</title></rect><path d=\"M299 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"322\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 2: read all 14 GB of weights, make one token</title></rect><path d=\"M331 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"354\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 3: read all 14 GB of weights, make one token</title></rect><path d=\"M363 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"386\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 4: read all 14 GB of weights, make one token</title></rect><path d=\"M395 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"418\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 5: read all 14 GB of weights, make one token</title></rect><path d=\"M427 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"450\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 6: read all 14 GB of weights, make one token</title></rect><path d=\"M459 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"482\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 7: read all 14 GB of weights, make one token</title></rect><path d=\"M491 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"514\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 8: read all 14 GB of weights, make one token</title></rect><path d=\"M523 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"546\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 9: read all 14 GB of weights, make one token</title></rect><path d=\"M555 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"578\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 10: read all 14 GB of weights, make one token</title></rect><path d=\"M587 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"610\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 11: read all 14 GB of weights, make one token</title></rect><path d=\"M619 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"642\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 12: read all 14 GB of weights, make one token</title></rect><path d=\"M651 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"674\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 13: read all 14 GB of weights, make one token</title></rect><path d=\"M683 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"706\" y=\"110\" width=\"18\" height=\"12\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>Pass 14: read all 14 GB of weights, make one token</title></rect><path d=\"M715 78 V106\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"290\" y=\"70\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".55\">every pass re-reads the weights from memory</text><text x=\"512\" y=\"150\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\".8\">one token per weight read, per conversation</text><text x=\"512\" y=\"168\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"var(--acc)\">memory-bound · time per token (TPOT)</text><text x=\"740\" y=\"273\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">NOT TO SCALE</text></svg>",
+   "caption": "One call, two workloads. Prefill reads the prompt in one wide pass and ends at the first token. Decode makes one token per pass, and every pass reads the weights again."
+  },
+  {
+   "t": "quiz",
+   "q": "Users complain the assistant \"takes ages to start talking\" after you added a 30-page document to every prompt. Which number moved?",
+   "opts": [
+    {
+     "html": "TPOT: each output token is slower",
+     "correct": false
+    },
+    {
+     "html": "TTFT: the prompt got longer, so prefill takes longer before the first token",
+     "correct": true
+    },
+    {
+     "html": "Throughput: the server makes fewer tokens per second overall",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A longer prompt means more prefill work before anything comes out, so the first token is later. Prompt caching exists to skip that work for a prefix you send again and again; it's the lesson after next."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The napkin: why decode is slow, and why batching saves it"
+  },
+  {
+   "t": "p",
+   "html": "Two rules cover most of the math. Weights in 16-bit take <strong>2 bytes per parameter</strong> (each learned number is one parameter), so a 7-billion-parameter model is 14 GB. And one pass does about <strong>2 FLOPs per parameter per token</strong>, where a FLOP is one multiply or one add. That second rule is <a class=\"src\" href=\"https://kipp.ly/transformer-inference-arithmetic/\">Kipply's</a>, and it leaves out the work of looking back over the context."
+  },
+  {
+   "t": "p",
+   "html": "Now one decode step for one user on an H100. The chip's memory bandwidth, how fast it reads from its own memory, is <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">3.35 TB/s</a>, so reading 14 GB of weights takes about <strong>4.2 ms</strong>. That caps one conversation at roughly <strong>239 tokens a second</strong>, however fast the math is. The math is the cheap part: about 14 billion FLOPs per token is a sliver of a chip that does <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">close to 1,000 trillion a second</a> in 16-bit on ordinary (dense) math."
+  },
+  {
+   "t": "refresh",
+   "term": "Serving engine",
+   "from": "s00-the-map",
+   "html": "The software that runs the model for many users at once. It groups requests together so the GPU stays busy."
+  },
+  {
+   "t": "p",
+   "html": "The way out is to make more tokens from the same read. If 32 conversations decode together, one pass through the weights produces 32 tokens. That is <strong>batching</strong>, and it's why every serving engine fights to fill each step. Its limit is the next thing you'll meet: every conversation in the batch needs its own memory."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 270\" role=\"img\" aria-label=\"Tokens per second ceiling for batch 1, 8 and 32 on one H100 with a 7B model\" style=\"color:var(--ink)\"><text x=\"154\" y=\"62\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">1 conversation</text><rect x=\"170\" y=\"40\" width=\"13.1\" height=\"32\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.35\"><title>1 × 239 ≈ 239 tokens/s ceiling</title></rect><text x=\"193.1\" y=\"62\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">≈ 239 tokens/s</text><text x=\"154\" y=\"132\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">8 conversations</text><rect x=\"170\" y=\"110\" width=\"105.0\" height=\"32\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.35\"><title>8 × 239 ≈ 1,914 tokens/s ceiling</title></rect><text x=\"285.0\" y=\"132\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">≈ 1,914 tokens/s</text><text x=\"154\" y=\"202\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">32 conversations</text><rect x=\"170\" y=\"180\" width=\"420.0\" height=\"32\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>32 × 239 ≈ 7,657 tokens/s ceiling</title></rect><text x=\"600.0\" y=\"202\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">≈ 7,657 tokens/s</text><text x=\"170\" y=\"250\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">Every step costs about the same 4.2 ms read of 14 GB; a bigger batch makes more tokens from that one read.</text></svg>",
+   "caption": "Ceilings, not measurements: one H100, a 7B model in 16-bit, counting only the weight read (4.2 ms a step). Real numbers are lower once the KV cache reads and overheads count."
+  },
+  {
+   "t": "h2",
+   "text": "The KV cache: memory that grows with the chat"
+  },
+  {
+   "t": "p",
+   "html": "A model is a stack of layers, each doing one round of the math. To avoid recomputing the whole conversation for every new token, the model saves two short lists of numbers per past token at every layer: the <strong>keys and values</strong>, which later tokens look back at. That store is the <strong>KV cache</strong>, and it grows with every token. The deep dive on the KV cache shows exactly what's inside."
+  },
+  {
+   "t": "p",
+   "html": "For Llama 2 7B in 16-bit, <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA puts it</a> at about 2 GB for a 4,096-token conversation, about 0.5 MB per token. On an 80 GB H100, after 14 GB of weights, about 30 such conversations fit (33 if every last gigabyte went to cache). That number, not the FLOPs, is usually what caps the batch, and so the throughput and the cost per token. Long contexts and long system prompts spend it fastest."
+  },
+  {
+   "t": "h2",
+   "text": "What the bill is made of"
+  },
+  {
+   "t": "p",
+   "html": "Put it together and the price list stops looking arbitrary. Output tokens come out one pass at a time and hold GPU memory while they do, and the published prices charge more for them:"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Model (price list read 5 Dec 2026)",
+    "Input $/M tokens",
+    "Output $/M tokens",
+    "Cache hit $/M tokens"
+   ],
+   "rows": [
+    [
+     "Claude Sonnet 5.5",
+     "2",
+     "10",
+     "0.10"
+    ],
+    [
+     "Claude Opus 5.5",
+     "4",
+     "20",
+     "0.20"
+    ],
+    [
+     "OpenAI gpt-6.2-sol",
+     "2",
+     "10",
+     {
+      "html": "not read",
+      "cls": "mute"
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Output costs five times input on all three (<a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">Anthropic</a>, <a class=\"src\" href=\"https://developers.openai.com/api/docs/pricing\">OpenAI</a>). Cached input is far cheaper again. A <strong>cache hit</strong> is prompt text the provider already processed on an earlier call and kept, and <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">Anthropic bills it</a> at 0.1× the base input price on most models and 0.05× (a twentieth) on Opus 5.5 and Sonnet 5.5. That's where the table's last column comes from."
+  },
+  {
+   "t": "p",
+   "html": "The providers don't publish their costs, so read the ratios as what you pay, not as their margins. The design rules follow anyway: <strong>keep answers as short as the task allows, keep the long shared start of your prompts cacheable, and expect long contexts to cost you twice</strong>, once in prefill time and again in KV memory."
+  },
+  {
+   "t": "take",
+   "items": [
+    "A call is prefill (the whole prompt in one pass, compute-bound, ends at the first token) then decode (one token per pass, memory-bound).",
+    "Weights are 2 bytes per parameter in 16-bit; a decode step reads all of them. For a 7B model on an H100 that's about 4.2 ms, a ceiling of about 239 tokens/s per conversation.",
+    "Batching turns one weight read into many tokens. The KV cache, about 0.5 MB per token for Llama 2 7B, decides how big the batch can get.",
+    "Prices follow: output tokens cost about 5× input on today's lists; a cache hit costs a tenth to a twentieth of input."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A PM asks why the \"rewrite\" feature costs so much more than \"summarise\" when the documents are the same length. Answer in three sentences.",
+   "points": [
+    "Same input, much longer output: rewriting produces about as many tokens as it reads, summarising produces few.",
+    "Output tokens are made one at a time, each pass re-reading the model from memory, so they take longer and are billed at about five times the input price.",
+    "Shorter outputs, or splitting the rewrite into only the changed parts, would cut both the wait and the bill."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: calling models reliably, because the call you took apart fails in ways a normal API doesn't. Want the mechanics first? The deep dives below go into GPUs, model math and the KV cache."
+  }
+ ],
+ "line": "\"Input is cheap and parallel; output is one token at a time and holds memory while it runs. If we want it faster and cheaper, we shorten the output and cache the prefix before we buy GPUs.\"",
+ "miss": [
+  "TTFT and time per output token are different problems with different fixes: prompt length and caching for the first, batching and model size for the second.",
+  "Token counts for the same text differ by model, so a price per million tokens isn't comparable across models without counting.",
+  "The KV cache, not the FLOPs, usually caps how many users one GPU serves; long contexts spend it fastest.",
+  "2 FLOPs per parameter per token leaves out the work of looking back over the context, which grows with context length."
+ ],
+ "sources": [
+  {
+   "title": "What are tokens and how to count them",
+   "by": "OpenAI Help Center",
+   "url": "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them",
+   "note": "\"1 token is approximately 4 characters.\" \"100 tokens are approximately 75 words.\" Marked as estimates."
+  },
+  {
+   "title": "Pricing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+   "note": "Read 5 Dec 2026: Sonnet 5.5 $2 in / $10 out / $0.10 cache hit; Opus 5.5 $4 / $20 / $0.20 (cache hits 0.05x on these two, 0.1x on most others). Tokenizer note: about 30% more tokens for the same text. Prices change; re-check."
+  },
+  {
+   "title": "API pricing",
+   "by": "OpenAI",
+   "url": "https://developers.openai.com/api/docs/pricing",
+   "note": "Read 5 Dec 2026: gpt-6.2-sol $2.00 input / $10.00 output per 1M tokens (short context)."
+  },
+  {
+   "title": "Prompt caching",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+   "note": "\"Cache read tokens are 0.1 times the base input tokens price (see the table footnote for per-model exceptions).\" Footnote: Opus 5.5 and Sonnet 5.5 cache hits are 0.05x."
+  },
+  {
+   "title": "All about transformer inference (inference chapter)",
+   "by": "How to Scale Your Model (the scaling book)",
+   "url": "https://jax-ml.github.io/scaling-book/inference/",
+   "note": "Prefill \"basically always compute-bound\"; generation \"always memory bandwidth-bound\"."
+  },
+  {
+   "title": "Mastering LLM techniques: inference optimization",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+   "note": "Decode \"is a memory-bound operation\"; Llama 2 7B KV cache about 2 GB at 4,096 tokens in 16-bit."
+  },
+  {
+   "title": "LLM inference performance engineering: best practices",
+   "by": "Databricks",
+   "url": "https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices",
+   "note": "Definitions of TTFT and TPOT."
+  },
+  {
+   "title": "Transformer inference arithmetic",
+   "by": "Kipply",
+   "url": "https://kipp.ly/transformer-inference-arithmetic/",
+   "note": "\"We do 2⋅P flops of operations\" per token."
+  },
+  {
+   "title": "NVIDIA H100 Tensor Core GPU",
+   "by": "NVIDIA",
+   "url": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "H100 SXM: 80 GB, 3.35 TB/s. Dense bf16 about 989 TFLOPS (the headline 1,979 is with sparsity)."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why are time to first token and time per output token separate problems?",
+   "a": "The first token waits on prefill, which grows with prompt length. Every later token is a decode pass that re-reads all the weights, so it grows with output length and model size."
+  },
+  {
+   "q": "Why does one user's decode leave an H100's math units mostly idle?",
+   "a": "Each token needs a full read of the weights from memory but only about 2 FLOPs per parameter. Memory bandwidth, not math, sets the speed."
+  },
+  {
+   "q": "What does batching buy, and what stops you batching more?",
+   "a": "One read of the weights makes a token for every conversation in the batch, so throughput rises almost for free. Each conversation needs its own KV cache, and GPU memory runs out."
+  },
+  {
+   "q": "Why do output tokens cost more than input tokens?",
+   "a": "Input is processed in one parallel pass; output comes one pass per token and holds GPU memory the whole time. Today's price lists charge about five times more for it."
+  },
+  {
+   "q": "A long system prompt costs you in two places. Which two?",
+   "a": "Prefill time before the first token, and KV-cache memory for as long as the conversation runs. The second one means fewer users fit on each GPU."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "token",
+   "term": "Token",
+   "def": "A chunk of text from a model's fixed vocabulary, roughly three-quarters of an English word.",
+   "aka": []
+  },
+  {
+   "slug": "weights",
+   "term": "Weights",
+   "def": "The billions of learned numbers that make up a model; each one is a parameter.",
+   "aka": [
+    "model weights"
+   ]
+  },
+  {
+   "slug": "flop",
+   "term": "FLOP",
+   "def": "One floating-point operation, a single multiply or add; a model does about 2 per parameter per token.",
+   "aka": [
+    "FLOPs",
+    "floating-point operation"
+   ]
+  },
+  {
+   "slug": "prefill",
+   "term": "Prefill",
+   "def": "The first phase of a call, where the model reads the whole prompt in one pass and produces the first token.",
+   "aka": [
+    "prompt processing"
+   ]
+  },
+  {
+   "slug": "decode",
+   "term": "Decode",
+   "def": "The second phase of a call, where the model makes one output token per pass, re-reading all its weights each time.",
+   "aka": [
+    "decoding",
+    "decode phase"
+   ]
+  },
+  {
+   "slug": "ttft",
+   "term": "TTFT",
+   "def": "Time to first token: how long until the user sees the first piece of the answer, driven mostly by prefill.",
+   "aka": [
+    "time to first token"
+   ]
+  },
+  {
+   "slug": "tpot",
+   "term": "TPOT",
+   "def": "Time per output token: how long each further token takes once the answer has started.",
+   "aka": [
+    "time per output token",
+    "inter-token latency"
+   ]
+  },
+  {
+   "slug": "compute-bound",
+   "term": "Compute-bound",
+   "def": "Limited by how fast the chip does math, as prefill is.",
+   "aka": [
+    "compute bound"
+   ]
+  },
+  {
+   "slug": "memory-bound",
+   "term": "Memory-bound",
+   "def": "Limited by how fast data can be read from memory rather than by math, as decode is.",
+   "aka": [
+    "memory-bandwidth-bound",
+    "bandwidth-bound"
+   ]
+  },
+  {
+   "slug": "batching",
+   "term": "Batching",
+   "def": "Running many conversations through the same pass so one read of the weights makes a token for each of them.",
+   "aka": [
+    "batch size"
+   ]
+  },
+  {
+   "slug": "cache-hit",
+   "term": "Cache hit",
+   "def": "Prompt text the provider already processed on an earlier call and kept; on Anthropic it costs a tenth to a twentieth of normal input.",
+   "aka": [
+    "cache read"
+   ]
+  },
+  {
+   "slug": "kv-cache",
+   "term": "KV cache",
+   "def": "The keys and values a model saves for every past token so it doesn't recompute them; it grows with every token of every conversation.",
+   "aka": [
+    "key-value cache"
+   ]
+  }
+ ]
+}

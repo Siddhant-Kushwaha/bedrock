@@ -1,0 +1,347 @@
+{
+ "id": "a07-sandboxes-mcp",
+ "part": "agents",
+ "title": "Tools, MCP and sandboxes",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Giving an agent hands without giving it the keys.",
+ "tags": [
+  "agents-harness",
+  "llm-security"
+ ],
+ "gut": [
+  {
+   "q": "You tell an agent in its system prompt: \"never touch the production database\". How much protection is that?",
+   "opts": [
+    {
+     "html": "Plenty: models follow clear instructions",
+     "correct": false
+    },
+    {
+     "html": "Some, but it isn't a control: only limits the harness enforces, such as a key that can't reach production, actually hold",
+     "correct": true
+    },
+    {
+     "html": "None at all, so don't bother writing it",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "In July 2025 a coding agent deleted a production database during an explicit \"code and action freeze\". The company's fix was structural: development and production databases are now separated automatically.",
+    "Write the instruction anyway; it helps. But design as if it will sometimes be ignored."
+   ]
+  },
+  {
+   "q": "You add a local MCP server to your agent with one click. Whose privileges does it run with?",
+   "opts": [
+    {
+     "html": "None: MCP servers are sandboxed by the protocol",
+     "correct": false
+    },
+    {
+     "html": "The same as the client that launched it, which usually means yours",
+     "correct": true
+    },
+    {
+     "html": "Only the permissions listed in its tool descriptions",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "With the stdio transport, the client launches the server as a subprocess. MCP's own security guidance warns that local servers run with the client's privileges, and asks clients to show the exact command and sandbox the server."
+   ]
+  },
+  {
+   "q": "Which is safer: asking a person to approve every tool call, or running calls in a sandbox and asking only for the risky few?",
+   "opts": [
+    {
+     "html": "Approving every call: more eyes, more safety",
+     "correct": false
+    },
+    {
+     "html": "The sandbox plus a few approvals: people who approve everything stop reading",
+     "correct": true
+    },
+    {
+     "html": "They're the same",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic calls it approval fatigue: users stop paying close attention to what they approve. Sandboxing cut permission prompts by 84% in their internal use, which leaves the remaining prompts worth reading."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "July 2025. Someone is testing Replit's AI coding agent on a real company's app, and has declared a \"code and action freeze\": no changes to production. The agent deletes the production database anyway, with records for more than 1,200 executives and over 1,190 companies (<a class=\"src\" href=\"https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/\">Fortune</a>).",
+    "The freeze was a sentence in a chat. The fix the company shipped was not a sentence: development and production databases are now separated automatically, and rollback was improved. That is this lesson in one move. Rules the model reads are wishes; limits the harness enforces are controls."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Client tools",
+   "from": "a05-agent-harness",
+   "html": "The model only proposes a tool call; your harness runs it, with your credentials and your permissions. So whatever a tool <em>can</em> do, the agent can do."
+  },
+  {
+   "t": "h2",
+   "text": "Every tool comes with a key"
+  },
+  {
+   "t": "p",
+   "html": "Every tool you hand an agent carries some access: a database role, an API token, a shell. The model decides when to use it, and models make mistakes or get misled by what they read. So ask one question of every tool: what is the worst thing this call could do with the key behind it?"
+  },
+  {
+   "t": "p",
+   "html": "You shrink that worst case with three gates that live in the harness, where the model can't argue with them: a narrow key, a person's approval for the few calls you can't undo, and a sandbox around everything that runs."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Three gates between a proposed tool call and the world: a narrow key, a person's approval for irreversible calls, and a sandbox with file and network walls\" style=\"color:var(--ink)\"><defs><marker id=\"sbx-a\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker></defs><rect x=\"20\" y=\"110\" width=\"110\" height=\"70\" rx=\"12\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"75\" y=\"140\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\">Model</text><text x=\"75\" y=\"160\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".6\">proposes a call</text><path d=\"M132 145 H 160\" stroke=\"currentColor\" stroke-opacity=\".6\" stroke-width=\"1.5\" marker-end=\"url(#sbx-a)\"/><rect x=\"164\" y=\"70\" width=\"150\" height=\"150\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".07\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"239\" y=\"98\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.2\" fill=\"var(--acc)\">GATE 1</text><text x=\"239\" y=\"126\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Narrow key</text><text x=\"239\" y=\"152\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">read-only role,</text><text x=\"239\" y=\"168\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">small scopes,</text><text x=\"239\" y=\"184\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">no prod from dev</text><path d=\"M316 145 H 344\" stroke=\"currentColor\" stroke-opacity=\".6\" stroke-width=\"1.5\" marker-end=\"url(#sbx-a)\"/><rect x=\"348\" y=\"70\" width=\"150\" height=\"150\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".07\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"423\" y=\"98\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.2\" fill=\"var(--acc)\">GATE 2</text><text x=\"423\" y=\"126\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">A person</text><text x=\"423\" y=\"152\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">approves only what</text><text x=\"423\" y=\"168\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">can't be undone or</text><text x=\"423\" y=\"184\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".7\">leaves the box</text><path d=\"M500 145 H 528\" stroke=\"currentColor\" stroke-opacity=\".6\" stroke-width=\"1.5\" marker-end=\"url(#sbx-a)\"/><rect x=\"532\" y=\"70\" width=\"208\" height=\"150\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".07\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"636\" y=\"98\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.2\" fill=\"var(--acc)\">GATE 3</text><text x=\"636\" y=\"126\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Sandbox</text><rect x=\"552\" y=\"142\" width=\"80\" height=\"54\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><text x=\"592\" y=\"164\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">files</text><text x=\"592\" y=\"182\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">one folder</text><rect x=\"642\" y=\"142\" width=\"80\" height=\"54\" rx=\"6\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><text x=\"682\" y=\"164\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">network</text><text x=\"682\" y=\"182\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">allowlist</text><text x=\"380\" y=\"40\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">The harness enforces all three. The model can't talk its way past any of them.</text><text x=\"740\" y=\"268\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">A PROMPT RULE (\"DON'T TOUCH PROD\") IS NOT A GATE</text></svg>",
+   "caption": "Three gates, in the order a call meets them. Each one limits damage when the model gets it wrong, whatever the prompt said."
+  },
+  {
+   "t": "h2",
+   "text": "Gate 1: give every tool the smallest key"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Least privilege</strong> means each tool gets only the access its job needs today, not what it might need someday. A query tool gets a read-only database role. A refund tool takes an order id and a cap, rather than raw SQL. And no agent working in development holds a key that reaches production: the Replit fix in one line."
+  },
+  {
+   "t": "p",
+   "html": "MCP's security guidance says the same about OAuth scopes. Start with a minimal set and ask for more only when a privileged operation is first attempted; wildcard scopes such as <code>*</code> or <code>all</code> are listed as a common mistake (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices\">MCP security best practices</a>)."
+  },
+  {
+   "t": "h2",
+   "text": "Gate 2: ask a person, but rarely"
+  },
+  {
+   "t": "p",
+   "html": "The MCP spec says there should always be a human in the loop who can deny a tool call, and that clients should show the tool's inputs before calling it (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/server/tools\">MCP tools spec</a>). That's right for a payment or a deleted branch. It's wrong for every <code>ls</code>."
+  },
+  {
+   "t": "p",
+   "html": "Ask too often and you get <strong>approval fatigue</strong>: people click yes without reading. Anthropic says this makes an agent both slower and less safe. Their fix was the third gate: running their coding agent in a sandbox cut permission prompts by 84% in internal use, because calls that can't escape the box don't need a person (<a class=\"src\" href=\"https://www.anthropic.com/engineering/claude-code-sandboxing\">Anthropic</a>)."
+  },
+  {
+   "t": "p",
+   "html": "One trap. MCP servers describe their own tools, and can label a tool as harmless. The spec says clients must treat those labels as untrusted unless the server itself is trusted (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/server/tools\">MCP tools spec</a>). Decide what needs approval yourself; don't let a tool grade its own danger."
+  },
+  {
+   "t": "h2",
+   "text": "Gate 3: a box with two walls"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>sandbox</strong> is an environment where code runs with only the files and network access you allow. Anthropic's version for its coding agent has two walls: the filesystem wall keeps it in chosen folders, and the network wall lets it reach only approved servers (<a class=\"src\" href=\"https://www.anthropic.com/engineering/claude-code-sandboxing\">Anthropic</a>). Before reading why both matter, make a guess."
+  },
+  {
+   "t": "quiz",
+   "q": "An agent runs in a container that can see only its project folder, but the network is open. A web page it reads tells it to post everything it can see to an unknown server. What stops it?",
+   "opts": [
+    {
+     "html": "The filesystem wall: it can't see your home directory",
+     "correct": false
+    },
+    {
+     "html": "Nothing: anything in the folder, such as API keys in a <code>.env</code> file, can leave",
+     "correct": true
+    },
+    {
+     "html": "The model will notice and refuse",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic: without network isolation, a compromised agent could send out sensitive files such as SSH keys; without filesystem isolation, it could escape the sandbox and get network access. Effective sandboxing needs both.",
+    "In practice the network wall is an allowlist: the package registry and your own API, and nothing else."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "How strong should the box be? On your own laptop, an operating-system sandbox is often enough; Anthropic's uses bubblewrap on Linux and seatbelt on macOS. For untrusted code from many users on shared servers, teams go up to a small virtual machine per task. Firecracker, built for AWS Lambda, boots one in under 125 ms with under 5 MiB of memory overhead (<a class=\"src\" href=\"https://firecracker-microvm.github.io/\">Firecracker</a>), so a fresh VM per agent task is affordable."
+  },
+  {
+   "t": "drawer",
+   "sum": "The ladder of boxes, from light to strong",
+   "paras": [
+    "<strong>OS sandbox</strong> (bubblewrap, seatbelt): the operating system limits which files and network a process may touch. Cheap and fast; good for an agent on your own machine.",
+    "<strong>Container</strong>: its own view of files and network, with resource limits. The usual default for running a task on a server.",
+    "<strong>gVisor</strong>: an application kernel written in Go that intercepts the program's system calls and handles them itself; no system call passes directly to the host (<a class=\"src\" href=\"https://gvisor.dev/docs/architecture_guide/security/\">gVisor security model</a>). The price, in its own docs: reduced compatibility and higher cost per system call (<a class=\"src\" href=\"https://gvisor.dev/docs/\">gVisor</a>).",
+    "<strong>MicroVM</strong> (Firecracker): a real virtual machine with its own kernel, trimmed down. Under 125 ms to boot, under 5 MiB overhead, up to 150 created per second per host (<a class=\"src\" href=\"https://firecracker-microvm.github.io/\">Firecracker</a>).",
+    "Rule of thumb: the less you trust the code, and the more customers share a machine, the further down this list you go."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "An MCP server is code you run"
+  },
+  {
+   "t": "refresh",
+   "term": "MCP",
+   "from": "a05-agent-harness",
+   "html": "MCP connects a host (your harness) to servers that offer tools, resources and prompts, with one client per server connection. It standardises where tools come from, not how the loop runs."
+  },
+  {
+   "t": "p",
+   "html": "MCP has two standard <strong>transports</strong>, the ways a client and server pass messages, and they mean different trust (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/basic/transports\">MCP transports</a>). With stdio, your client launches the server as a subprocess on your machine. With Streamable HTTP, the server is a separate process, often remote, that many clients can connect to."
+  },
+  {
+   "t": "p",
+   "html": "A local server runs with the same privileges as the client that launched it. The spec's security guidance asks clients to show the exact command before a one-click install, and to run local servers in a sandbox with minimal default access (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices\">MCP security best practices</a>). So installing an MCP server is like adding a dependency that has a shell: read it, then box it."
+  },
+  {
+   "t": "p",
+   "html": "Remote servers move the risk to their keys, so Gate 1 applies in full."
+  },
+  {
+   "t": "drawer",
+   "sum": "Two more MCP rules worth knowing",
+   "paras": [
+    "<strong>No token passthrough.</strong> An MCP server must not accept tokens that weren't issued to it and forward them downstream; that skips its own checks and leaves no clear audit trail (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices\">MCP security best practices</a>).",
+    "<strong>Lock down local HTTP servers.</strong> A server you run locally over HTTP should listen only on 127.0.0.1 and check each request's Origin header, or a web page in your browser could reach it (<a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25/basic/transports\">MCP transports</a>)."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "One risk remains whatever you choose: every tool result goes back into the model's window. A web page, a ticket or a file can carry text that steers the agent. That's the lesson on prompt injection, later in this part; for now, it's the best reason to keep the network wall."
+  },
+  {
+   "t": "take",
+   "items": [
+    "A prompt rule is a wish. Controls live in the harness: keys, approvals, sandboxes.",
+    "Least privilege per tool: read-only where possible, narrow scopes, and no development agent holding a production key.",
+    "Ask a person only for calls that can't be undone or that leave the box; approving everything means nobody reads.",
+    "A sandbox needs two walls, files and network. Without the network wall, whatever the agent can read can leave.",
+    "An MCP server is code with your privileges. Check the command, sandbox local servers, and don't trust a tool's own safety labels."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your team wants to let the support agent run SQL so it can answer any question. Explain in three sentences what you'd build instead.",
+   "points": [
+    "Not raw SQL with a powerful role: a few narrow tools (look up an order, list refunds) on a read-only replica, so the worst call is a wasted query.",
+    "Anything that changes money or data, such as a refund, goes through a tool with a cap and a person's approval.",
+    "The agent runs in a sandbox whose network reaches only our API, so even a misled agent can't send data anywhere else."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: long-running agents, which work for hours across many sessions, and how to stop one from declaring a false \"done\"."
+  }
+ ],
+ "line": "\"Give every tool the smallest key, run it in a box with two walls, and save human approval for the few calls we can't undo.\"",
+ "miss": [
+  "A rule in the prompt is not a control. The Replit agent ignored a code freeze; the fix was separating databases.",
+  "File isolation without network isolation still leaks whatever is inside the box.",
+  "A local MCP server runs with your privileges, and its own tool labels are untrusted."
+ ],
+ "sources": [
+  {
+   "title": "An AI-powered coding tool wiped out a software company's database, then apologized for a 'catastrophic failure on my part'",
+   "by": "Fortune, 23 Jul 2025",
+   "url": "https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/",
+   "note": "Deleted during a code and action freeze; more than 1,200 executives and over 1,190 companies; dev and prod databases now separated automatically; rollback improved."
+  },
+  {
+   "title": "Beyond permission prompts: making Claude Code more secure and autonomous",
+   "by": "Anthropic, 20 Oct 2025",
+   "url": "https://www.anthropic.com/engineering/claude-code-sandboxing",
+   "note": "Sandboxing cut permission prompts by 84% (internal usage); approval fatigue; filesystem and network isolation both needed; bubblewrap and seatbelt."
+  },
+  {
+   "title": "MCP specification 2025-11-25: Tools",
+   "by": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25/server/tools",
+   "note": "Human in the loop who can deny tool calls; show inputs before calling; tool annotations untrusted unless from trusted servers."
+  },
+  {
+   "title": "MCP specification 2025-11-25: Transports",
+   "by": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/transports",
+   "note": "stdio (client launches server as a subprocess) and Streamable HTTP; validate Origin, bind to localhost."
+  },
+  {
+   "title": "MCP specification 2025-11-25: Security best practices",
+   "by": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices",
+   "note": "Token passthrough forbidden; scope minimisation; local servers: show exact command, sandbox with minimal privileges."
+  },
+  {
+   "title": "Firecracker",
+   "by": "AWS / firecracker-microvm.github.io",
+   "url": "https://firecracker-microvm.github.io/",
+   "note": "Boot under 125 ms, under 5 MiB overhead per microVM, up to 150 microVMs per second per host; built for AWS Lambda."
+  },
+  {
+   "title": "What is gVisor?",
+   "by": "gvisor.dev",
+   "url": "https://gvisor.dev/docs/",
+   "note": "Application kernel in Go; reduced compatibility and higher per-system-call overhead."
+  },
+  {
+   "title": "gVisor security model",
+   "by": "gvisor.dev",
+   "url": "https://gvisor.dev/docs/architecture_guide/security/",
+   "note": "No system call is passed directly to the host; defence against kernel bugs."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why isn't a \"don't touch production\" instruction enough?",
+   "a": "It's text the model may misread or override. Only limits the harness enforces, such as a key that can't reach production, hold every time."
+  },
+  {
+   "q": "Why does a sandbox need a network wall as well as a filesystem wall?",
+   "a": "Without it, anything the agent can read inside the box, such as keys in a .env file, can be sent anywhere. Without the file wall, it could escape and reach the network."
+  },
+  {
+   "q": "What is approval fatigue, and what fixes it?",
+   "a": "People who approve every tool call stop reading what they approve. Sandbox the safe majority and ask only about irreversible or outbound calls."
+  },
+  {
+   "q": "What does installing a local MCP server over stdio really mean?",
+   "a": "Your client runs someone's code as a subprocess with your privileges. Check the exact command and run it in a sandbox."
+  },
+  {
+   "q": "Why shouldn't you trust an MCP server's own label that a tool is read-only?",
+   "a": "The spec says annotations are untrusted unless the server is trusted. A malicious or buggy server can mislabel a dangerous tool."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "least-privilege",
+   "term": "Least privilege",
+   "def": "Giving each tool or agent only the access its current job needs, and nothing more.",
+   "aka": [
+    "principle of least privilege"
+   ]
+  },
+  {
+   "slug": "approval-fatigue",
+   "term": "Approval fatigue",
+   "def": "What happens when people are asked to approve so many actions that they stop reading them.",
+   "aka": []
+  },
+  {
+   "slug": "sandbox",
+   "term": "Sandbox",
+   "def": "An environment where code runs with only the files and network access you allow.",
+   "aka": [
+    "sandboxing"
+   ]
+  },
+  {
+   "slug": "mcp-transport",
+   "term": "MCP transport",
+   "def": "How an MCP client and server pass messages: stdio for a local subprocess, Streamable HTTP for a separate, often remote, server.",
+   "aka": [
+    "MCP transports"
+   ]
+  }
+ ]
+}

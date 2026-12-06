@@ -1,0 +1,91 @@
+{
+ "id": "e01-why",
+ "part": "evals",
+ "title": "Got better, or just different?",
+ "depth": "book",
+ "verified": true,
+ "promise": "Without an eval, every change feels like progress; an eval is the scale that tells you which changes were.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "p",
+   "html": "You change a prompt. You try five examples. Three look better, one looks worse, one looks the same."
+  },
+  {
+   "t": "p",
+   "html": "Is the new prompt better? You don't know, and nobody else in the room does either. That feeling is the whole reason evals exist."
+  },
+  {
+   "t": "p",
+   "html": "AI systems make it worse than ordinary software in three ways. The same input gives a different output on each run. \"Good\" is often a judgement, not a fact. And a change that fixes one case quietly breaks another you weren't looking at."
+  },
+  {
+   "t": "p",
+   "html": "An <b>eval</b> deals with all three. It is a fixed set of cases and a fixed way to score each one, run the same way before and after a change."
+  },
+  {
+   "t": "p",
+   "html": "Think of a bathroom scale. You don't trust the mirror; you step on the scale, and you step on the <i>same</i> scale every time. This whole book is about building a scale you can trust: what to put on it, how to read it, and the ways it lies."
+  },
+  {
+   "t": "p",
+   "html": "Without one, teams steer by anecdote. Anthropic describes that life plainly: you <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“wait for complaints, reproduce manually, fix the bug, and hope nothing else regressed”</a>."
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "A team runs a support bot that answers refund questions. They rewrite its prompt to sound warmer, read ten chats, like every one, and ship.",
+    "A week later, refunds granted against the policy have doubled. The warmer prompt also made the bot keener to say yes, and none of the ten chats they read was a tricky policy case.",
+    "Forty saved refund questions, each checked by a few lines of code that ask \"did the answer follow the refund policy?\", would have shown it before shipping."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The lesson isn't that reading examples is bad. It's that what you believe before you measure is a guess, and from the inside a guess feels exactly like knowledge."
+  }
+ ],
+ "sources": [
+  {
+   "title": "Demystifying evals for AI agents",
+   "by": "Anthropic",
+   "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+   "note": "Task, trial, grader, transcript, outcome; pass@k vs pass^k (75% per try, about 42% for three of three); 20-50 tasks from real failures; isolated trials; grade what was produced; read the transcripts."
+  }
+ ],
+ "minutes": 2,
+ "chapter": 1,
+ "kick": "why evals",
+ "line": "Without an eval, every change feels like progress; an eval is the scale that tells you which changes were.",
+ "cards": [
+  {
+   "q": "You change a prompt, read five outputs, and three look better. Why can't you call it an improvement?",
+   "a": "A handful of examples is a guess that feels like knowledge: outputs vary from run to run, and the cases the change broke may not be among the ones you read."
+  },
+  {
+   "q": "What are the parts of an eval?",
+   "a": "A fixed set of cases and a fixed way to score each one, run the same way before and after a change. Like stepping on the same scale every time."
+  },
+  {
+   "q": "Why are AI systems harder to check than ordinary software?",
+   "a": "The same input can give a different output on each run, \"good\" is often a judgement rather than a fact, and a fix for one case can quietly break another."
+  },
+  {
+   "q": "In the support-bot story, why did ten good-looking chats miss the problem?",
+   "a": "None of the ten was a tricky policy case, so the warmer prompt's new keenness to say yes never showed. A saved set of refund questions with a policy check would have caught it."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "eval",
+   "term": "Eval",
+   "def": "A fixed set of cases and a fixed way to score each one, run the same way before and after a change so you can tell whether it helped.",
+   "aka": [
+    "evaluation"
+   ]
+  }
+ ]
+}

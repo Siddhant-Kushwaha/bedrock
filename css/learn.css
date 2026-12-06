@@ -1,0 +1,46 @@
+/* The learning layer: today's plan, the review, quick refreshers and tap-to-recall terms. Calm: no badges, no streak guilt. */
+.day-list { list-style: none; margin: 18px 0 14px; padding: 0; max-width: 520px; border-top: 1px solid var(--line); }
+.day-list li button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: baseline; padding: 11px 2px; border-bottom: 1px solid var(--line); font: 400 15px/1.35 var(--sans, "Inter Tight", sans-serif); color: var(--ink2); }
+.day-list li button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
+.day-list li i { font-style: normal; color: var(--acc); font-size: 13px; }
+.day-list li i:empty::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink3); transform: translateY(-1px); }
+.day-list li small { font: 400 11.5px var(--mono, "JetBrains Mono", monospace); color: var(--ink3); letter-spacing: .02em; }
+.day-list li.now button { color: var(--ink); }
+.day-list li.now i:empty::before { background: var(--acc); border-color: var(--acc); }
+.day-list li.done button { color: var(--ink3); }
+.day-list li.done span { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink3) 60%, transparent); }
+.day-list li.soon button { cursor: default; opacity: .6; }
+.day-list li.rv span { font-style: italic; }
+
+/* review */
+.rv { max-width: 620px; margin: 0 auto; }
+.rv-n { font: 500 12px var(--mono, monospace); color: var(--ink3); letter-spacing: .06em; margin: 0 0 14px; }
+.rv-card { border: 1px solid var(--line); border-radius: 18px; padding: 26px 26px 22px; background: color-mix(in srgb, var(--bg) 70%, var(--ink) 4%); }
+.rv-q { font: 300 clamp(22px, 3.2vw, 30px)/1.25 "Fraunces", serif; margin: 10px 0 16px; color: var(--ink); }
+.rv-hint { font: 400 14px/1.5 var(--sans, "Inter Tight", sans-serif); color: var(--ink3); margin: 0; }
+.rv-a { border-top: 1px solid var(--line); padding-top: 14px; font: 400 17px/1.6 "Fraunces", serif; color: var(--ink); }
+.rv-a p { margin: 0; }
+.rv-btns { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+.rv-btns .rv-open { margin-left: auto; opacity: .7; }
+.rv-end .rv-big { font: 300 clamp(24px, 3.4vw, 34px)/1.2 "Fraunces", serif; margin: 8px 0 14px; }
+@media (max-width: 640px) { .rv-card { padding: 20px 18px; } .rv-btns .ls-btn { flex: 1 1 40%; justify-content: center; } .rv-btns .rv-open { flex-basis: 100%; margin-left: 0; } }
+
+/* quick refresher: an earlier idea, closed until you want it */
+.ls-refresh { margin: 1.2em 0; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--acc) 45%, var(--line)); }
+.ls-refresh summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 14px; font: 400 14px/1.4 var(--sans, "Inter Tight", sans-serif); color: var(--ink2); min-height: 44px; box-sizing: border-box; }
+.ls-refresh summary::-webkit-details-marker { display: none; }
+.ls-refresh summary i { font-style: normal; color: var(--acc); }
+.ls-refresh summary small { font: 400 11.5px var(--mono, monospace); color: var(--ink3); }
+.ls-refresh[open] summary { border-bottom: 1px solid var(--line); }
+.ls-refresh__b { padding: 12px 14px 14px; font: 400 15.5px/1.6 var(--sans, "Inter Tight", sans-serif); color: var(--ink2); }
+.ls-refresh__b p { margin: 0 0 8px; }
+.ls-refresh__b a { color: var(--acc); font-size: 14px; text-decoration: none; }
+.ls-cardsnote { margin: 2.2em 0 0; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--acc) 7%, transparent); font: 400 14.5px/1.55 var(--sans, "Inter Tight", sans-serif); color: var(--ink2); }
+
+/* tap-to-recall terms from earlier lessons: a dotted underline, nothing louder */
+.gl { all: unset; cursor: pointer; border-bottom: 1px dotted color-mix(in srgb, var(--acc) 70%, transparent); color: inherit; }
+.gl:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 2px; }
+.gl-pop { display: block; margin: .5em 0 .7em; padding: 10px 14px; border-left: 2px solid var(--acc); background: color-mix(in srgb, var(--acc) 6%, transparent); border-radius: 0 10px 10px 0; font: 400 14.5px/1.55 var(--sans, "Inter Tight", sans-serif); color: var(--ink2); }
+.gl-pop b { color: var(--ink); font-weight: 500; margin-right: 4px; }
+.gl-pop a { display: block; margin-top: 4px; color: var(--acc); font-size: 13.5px; text-decoration: none; }
+.cap--0 .today-p { display: block; margin-top: 4px; }

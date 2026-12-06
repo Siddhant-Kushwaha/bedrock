@@ -1,0 +1,381 @@
+{
+ "id": "a03-observability",
+ "part": "quality",
+ "title": "Tracing LLM apps",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Traces, spans and token accounting for systems that think in loops.",
+ "tags": [
+  "observability"
+ ],
+ "gut": [
+  {
+   "q": "An agent turn took 61 seconds. Your request log has one line: <code>200 OK, 61 s</code>. What tells you where the time went?",
+   "opts": [
+    {
+     "html": "More log lines with timestamps",
+     "correct": false
+    },
+    {
+     "html": "A trace: one span per model call and tool call, nested under the turn",
+     "correct": true
+    },
+    {
+     "html": "A CPU profile of the harness",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "OpenTelemetry describes traces as <a class=\"src\" href=\"https://opentelemetry.io/docs/concepts/signals/traces/\">structured logs with context, correlation and hierarchy</a> built in. Each span has a start, an end and a parent, so the slow or failed step stands out.",
+    "A CPU profile would show the harness mostly waiting on the network."
+   ]
+  },
+  {
+   "q": "You add up <code>input_tokens</code> from Anthropic and OpenAI responses to get total input. What goes wrong?",
+   "opts": [
+    {
+     "html": "Nothing, it's the same field",
+     "correct": false
+    },
+    {
+     "html": "The fields mean different things: one leaves out cached tokens, the other includes them",
+     "correct": true
+    },
+    {
+     "html": "OpenAI doesn't report input tokens",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic's input_tokens counts only tokens after the last cache breakpoint; <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">cache reads and writes are separate fields</a>. OpenAI's input_tokens <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/prompt-caching\">includes cached tokens</a>.",
+    "Normalize first, then sum."
+   ]
+  },
+  {
+   "q": "Should your tracing store every prompt and response by default?",
+   "opts": [
+    {
+     "html": "Yes, always: you can't debug without them",
+     "correct": false
+    },
+    {
+     "html": "No: off by default, opt-in, and in production kept in separate storage with its own access controls",
+     "correct": true
+    },
+    {
+     "html": "Never store content at all",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "That's the <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md\">OpenTelemetry convention</a>: content is sensitive and often large, so instrumentations shouldn't capture it unless you opt in."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a support agent that handles refunds. A customer writes in: the bot took a minute to answer, said the refund was done, and no refund arrived. Your request log shows one line for that turn: 200 OK, 61 seconds.",
+    "Inside that minute the agent made several model calls and tool calls. One tool call failed, and the model said “done” anyway. Without a record of each step, you read the code and guess. With one, you open the turn and see the failed refund call sitting right above a confident reply."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "A trace is the story of one request"
+  },
+  {
+   "t": "refresh",
+   "term": "The agent loop",
+   "from": "a05-agent-harness",
+   "html": "An agent is a model calling tools in a loop: the model proposes a tool call, your harness runs it and returns the result, until the model answers. One user turn can hide many model calls and tool calls."
+  },
+  {
+   "t": "p",
+   "html": "Tracing borrows its words from OpenTelemetry, the open standard for telemetry. A <strong>trace</strong> is the record of one request from start to finish, and it's made of <strong>spans</strong>: one span is <a class=\"src\" href=\"https://opentelemetry.io/docs/concepts/signals/traces/\">one unit of work</a>, such as a model call or a tool call, with a start, an end, a parent and key-value attributes. The root span covers the whole operation, and every other span hangs under the one that started it."
+  },
+  {
+   "t": "p",
+   "html": "For an agent, the tree mirrors the loop. The root span is the user's turn; under it sit a span per model call and a span per tool call, and a sub-agent gets its own branch. Give a failed step an <a class=\"src\" href=\"https://opentelemetry.io/docs/concepts/signals/traces/\">Error status</a> and you can find it without reading every line."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 320\" role=\"img\" aria-label=\"A trace drawn as a waterfall. The root span is one agent turn of 61 seconds. Under it: a model call, a get_order tool call, another model call, an issue_refund tool call that ran 30 seconds and ended in an error, and a final model call that replied that the refund was done.\" style=\"color:var(--ink)\"><text x=\"20\" y=\"28\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".55\">SPAN</text><text x=\"250\" y=\"28\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".55\">TIME →</text><text x=\"20\" y=\"63\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">invoke_agent refund-bot</text><rect x=\"250.0\" y=\"50\" width=\"485.0\" height=\"18\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".22\"/><text x=\"38\" y=\"99\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">chat model</text><rect x=\"252.4\" y=\"86\" width=\"29.4\" height=\"18\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"/><path d=\"M24 76 V 95 H 34\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"38\" y=\"135\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">execute_tool get_order</text><rect x=\"281.8\" y=\"122\" width=\"9.5\" height=\"18\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"/><path d=\"M24 112 V 131 H 34\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"38\" y=\"171\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">chat model</text><rect x=\"291.3\" y=\"158\" width=\"46.1\" height=\"18\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"/><path d=\"M24 148 V 167 H 34\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"38\" y=\"207\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--acc)\">execute_tool issue_refund</text><rect x=\"337.5\" y=\"194\" width=\"238.5\" height=\"18\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".9\"/><text x=\"345.5\" y=\"207\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"var(--bg)\" font-weight=\"600\">error: timed out after 30 s</text><path d=\"M24 184 V 203 H 34\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><text x=\"38\" y=\"243\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">chat model</text><rect x=\"576.0\" y=\"230\" width=\"135.2\" height=\"18\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"/><text x=\"705.1\" y=\"243\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"var(--bg)\" font-weight=\"600\">“Your refund is done!”</text><path d=\"M24 220 V 239 H 34\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><path d=\"M250 270 H 735\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M250.0 270 V 275\" stroke=\"currentColor\" stroke-opacity=\".5\"/><text x=\"250.0\" y=\"289\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">0 s</text><path d=\"M369.3 270 V 275\" stroke=\"currentColor\" stroke-opacity=\".5\"/><text x=\"369.3\" y=\"289\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">15 s</text><path d=\"M488.5 270 V 275\" stroke=\"currentColor\" stroke-opacity=\".5\"/><text x=\"488.5\" y=\"289\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">30 s</text><path d=\"M607.8 270 V 275\" stroke=\"currentColor\" stroke-opacity=\".5\"/><text x=\"607.8\" y=\"289\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">45 s</text><path d=\"M727.0 270 V 275\" stroke=\"currentColor\" stroke-opacity=\".5\"/><text x=\"727.0\" y=\"289\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">60 s</text><text x=\"740\" y=\"312\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">EXAMPLE · MADE UP TO SHOW THE IDEA</text></svg>",
+   "caption": "One turn as a waterfall. Each bar is a span, indented under its parent, and its length is time. The 30-second failed tool call is obvious, and so is the model call that ignored it."
+  },
+  {
+   "t": "h2",
+   "text": "Name things the way everyone else does"
+  },
+  {
+   "t": "p",
+   "html": "OpenTelemetry's <strong>semantic conventions</strong> for generative AI are agreed names for these spans and their attributes, so any tool can read any app's traces. They're still in <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md\">Development status</a>, so expect changes. A model call is named <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md\">&#34;chat&#34; plus the model</a>, a tool call <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md\">&#34;execute_tool&#34; plus the tool</a>, and an agent <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md\">&#34;invoke_agent&#34; plus its name</a>."
+  },
+  {
+   "t": "p",
+   "html": "The attributes carry the numbers you'll want later: the model, <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md\">input, output, cache-read and cache-write token counts</a>, why the model stopped, a conversation ID that ties turns into a session, and the time to the first streamed chunk. Tools such as Langfuse are <a class=\"src\" href=\"https://langfuse.com/docs/observability/data-model\">built on OpenTelemetry</a>, so you can instrument once and change backends without touching the harness."
+  },
+  {
+   "t": "code",
+   "code": "span  chat claude-sonnet-5-5        parent: invoke_agent refund-bot\n  gen_ai.operation.name                  chat\n  gen_ai.request.model                   claude-sonnet-5-5\n  gen_ai.usage.input_tokens              18000   # includes cached\n  gen_ai.usage.cache_read.input_tokens   16000\n  gen_ai.usage.output_tokens             312\n  gen_ai.conversation.id                 conv_8f2a91\n  status                                 OK",
+   "caption": "One model-call span with the convention's names. Values made up to show the idea."
+  },
+  {
+   "t": "h2",
+   "text": "Token accounting: count the same thing everywhere"
+  },
+  {
+   "t": "refresh",
+   "term": "Prompt caching",
+   "from": "a01-prompt-caching",
+   "html": "The provider keeps the processed form of a prompt's exact prefix, and later calls that reuse it pay a fraction of the input price. Cached and uncached input tokens therefore have different prices."
+  },
+  {
+   "t": "p",
+   "html": "Cost lives on spans. Multiply each model span's tokens by its prices, add them up the tree, and you have cost per turn, then per user, feature or tenant from attributes you set. It matters more for agents: Anthropic measured agents using <a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">about 4× the tokens of a chat, and multi-agent systems about 15×</a>."
+  },
+  {
+   "t": "p",
+   "html": "The trap is that providers count differently. Anthropic's input_tokens leaves cached tokens out: <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/prompt-caching\">total input is cache reads + cache writes + input_tokens</a>. OpenAI's input_tokens <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/prompt-caching\">includes cached tokens</a>."
+  },
+  {
+   "t": "p",
+   "html": "The convention picks the inclusive meaning and says an Anthropic instrumentation <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/anthropic.md\">must add the cache fields back</a>. Sum raw fields across providers and one total is wrong; price every token as full input and the cost is wrong for both."
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "kind": "toy",
+   "paras": [
+    "A turn makes 6 model calls. Each sends a 16,000-token prefix that's read from cache, plus 2,000 new tokens. Counted from Anthropic's raw input_tokens, the dashboard shows 12,000 input tokens for the turn. Counted the convention's way, it's 108,000, of which 96,000 are cache reads.",
+    "Both numbers are true about something. Only the second, split by type and priced per type, tells you what the turn cost and how much the cache saved."
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "An Anthropic response reports <code>input_tokens: 2,000</code>, <code>cache_read_input_tokens: 16,000</code>, <code>cache_creation_input_tokens: 0</code>. What should the span record as <code>gen_ai.usage.input_tokens</code>?",
+   "opts": [
+    {
+     "html": "2,000",
+     "correct": false
+    },
+    {
+     "html": "18,000",
+     "correct": true
+    },
+    {
+     "html": "16,000",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The convention's input count includes cached tokens: 2,000 + 16,000 + 0. Record the 16,000 cache reads in their own attribute too, so the cost calculation can price them at the much lower cache rate."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Prompts in traces are user data"
+  },
+  {
+   "t": "p",
+   "html": "Prompts and responses are what you most want when debugging, and also the most sensitive and largest part of a trace. The OpenTelemetry convention is that instrumentations <a class=\"src\" href=\"https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md\">shouldn&#39;t capture them by default</a> but should let you opt in. For production it recommends storing content in separate storage with its own access controls and keeping a reference on the span."
+  },
+  {
+   "t": "p",
+   "html": "Anthropic took a similar line for its research agents, monitoring <a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">decision patterns and interaction structures</a> rather than the contents of individual conversations. Decide before launch who can read prompts, for how long, and whether a deletion request reaches the trace store."
+  },
+  {
+   "t": "h2",
+   "text": "Keep the traces that matter"
+  },
+  {
+   "t": "p",
+   "html": "At volume, storing every trace gets expensive, so systems sample. Head sampling decides at the start of a request, before anything is known. <strong>Tail sampling</strong> decides <a class=\"src\" href=\"https://opentelemetry.io/docs/concepts/sampling/\">after looking at all or most of the trace</a>, so it can keep every trace with an error or a slow total. The cost is real: it needs stateful components holding a lot of data until they decide."
+  },
+  {
+   "t": "p",
+   "html": "For LLM apps the traces you need are rare and hard to predict: the turn where a tool failed, the run that looped forty times, the chat that ended in a complaint. That argues for keeping every error and every outlier in cost or latency, plus a random slice of the rest."
+  },
+  {
+   "t": "h2",
+   "text": "What you'd build"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Show the trace ID.",
+     "Put it in logs, error messages and the feedback button, so a complaint arrives with its trace."
+    ],
+    [
+     "Instrument the harness, not only the SDK.",
+     "Auto-instrumented model calls are a start. The loop, tool calls, retries and sub-agents are spans only your harness can create."
+    ],
+    [
+     "Record the real request.",
+     "Keep what was actually sent, in the separate content store, not the config you meant to send. A setting a library quietly drops shows up nowhere else."
+    ],
+    [
+     "Attach scores to traces.",
+     "Eval and feedback scores keyed by trace ID turn a bad number into a short walk to its cause. That's the next lesson."
+    ]
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "A trace is one request; spans are its steps (model calls, tool calls, sub-agents), nested by parent.",
+    "Use OpenTelemetry's gen_ai names so any backend can read your traces. They're still in Development status.",
+    "Token fields differ by provider: Anthropic's input_tokens leaves out cache, OpenAI's and the convention's include it. Normalize before you sum or price.",
+    "Content is sensitive: off by default, opt-in, and in separate storage with its own access controls.",
+    "Keep every error and outlier trace; sample the rest."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "An engineer asks why you need tracing when you already have logs. Answer in three sentences.",
+   "points": [
+    "Logs tell us a turn took 61 seconds; a trace shows the steps inside it, nested, timed and tied to that turn.",
+    "Each span carries the model, the tokens and a status, so we can price every turn and find the failed tool call without guessing.",
+    "And every complaint and eval score points at a trace ID, so a bad number leads straight to the step that caused it."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: evals as infrastructure. Versioned datasets, the regression gate in CI, and the judge that changes under you."
+  }
+ ],
+ "line": "“Every turn gets a trace ID, every model call a span with normalized token counts, and every complaint links to its trace. Otherwise we're debugging an agent from one log line.”",
+ "miss": [
+  "Agent bugs hide inside one successful request. Request-level logs and metrics show 200 OK while a tool call inside failed.",
+  "input_tokens doesn't mean the same thing across providers. Summing it raw gives wrong totals and wrong cost.",
+  "Full prompts in traces are user data, with the retention, access and deletion duties that come with it."
+ ],
+ "sources": [
+  {
+   "title": "Traces",
+   "by": "OpenTelemetry docs",
+   "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+   "note": "Trace, span, parent and root span, attributes, span status (Unset, Ok, Error)."
+  },
+  {
+   "title": "Semantic conventions for GenAI inference spans",
+   "by": "OpenTelemetry (semantic-conventions-genai)",
+   "url": "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md",
+   "note": "Status Development; span name {operation} {model}; usage attributes including cache_read and cache_write; input_tokens should include cached tokens; conversation id; time to first chunk."
+  },
+  {
+   "title": "Semantic conventions for GenAI spans: capturing content",
+   "by": "OpenTelemetry (semantic-conventions-genai)",
+   "url": "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md",
+   "note": "Instructions, inputs and outputs are sensitive and large; not captured by default, opt-in; external storage with references recommended in production."
+  },
+  {
+   "title": "Anthropic semantic conventions",
+   "by": "OpenTelemetry (semantic-conventions-genai)",
+   "url": "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/anthropic.md",
+   "note": "Anthropic input_tokens excludes cached tokens; gen_ai.usage.input_tokens = input_tokens + cache_read + cache_write."
+  },
+  {
+   "title": "GenAI agent spans",
+   "by": "OpenTelemetry (semantic-conventions-genai)",
+   "url": "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md",
+   "note": "invoke_agent operation; span name {operation} {agent name}."
+  },
+  {
+   "title": "Execute tool span",
+   "by": "OpenTelemetry (semantic-conventions-genai)",
+   "url": "https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md",
+   "note": "execute_tool operation; span name {operation} {tool name}."
+  },
+  {
+   "title": "Sampling",
+   "by": "OpenTelemetry docs",
+   "url": "https://opentelemetry.io/docs/concepts/sampling/",
+   "note": "Head vs tail sampling; tail sampling keeps error and slow traces but needs stateful, harder-to-operate components."
+  },
+  {
+   "title": "Prompt caching",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+   "note": "Usage fields; total_input_tokens = cache_read_input_tokens + cache_creation_input_tokens + input_tokens."
+  },
+  {
+   "title": "Prompt caching",
+   "by": "OpenAI (API docs)",
+   "url": "https://developers.openai.com/api/docs/guides/prompt-caching",
+   "note": "input_tokens includes cached tokens, reported in input_tokens_details.cached_tokens."
+  },
+  {
+   "title": "How we built our multi-agent research system",
+   "by": "Anthropic, 13 Jun 2025",
+   "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+   "note": "Agents use about 4× the tokens of chat, multi-agent systems about 15×; full production tracing; monitoring decision patterns, not conversation contents."
+  },
+  {
+   "title": "Tracing data model",
+   "by": "Langfuse docs",
+   "url": "https://langfuse.com/docs/observability/data-model",
+   "note": "Traces, observations, sessions; built on OpenTelemetry."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Trace or span: what's the difference?",
+   "a": "A trace is the record of one request end to end; a span is one step inside it, with a start, an end, a parent and attributes. For an agent: one turn, many model and tool spans."
+  },
+  {
+   "q": "Why use OpenTelemetry's gen_ai semantic conventions?",
+   "a": "Shared names mean any backend can read your traces and you can switch tools without re-instrumenting. They're still in Development status, so expect changes."
+  },
+  {
+   "q": "Anthropic reports input_tokens 2,000 and cache_read_input_tokens 16,000. What's the total input?",
+   "a": "18,000, because Anthropic's input_tokens leaves out cached tokens. Price the 16,000 at the cache-read rate, not the full input rate."
+  },
+  {
+   "q": "Why does tail sampling suit LLM apps?",
+   "a": "It decides after the trace is complete, so it can keep every error and every slow or expensive outlier. The price is stateful infrastructure that holds traces until it decides."
+  },
+  {
+   "q": "Where should full prompts and responses live?",
+   "a": "Nowhere by default. When you opt in, put them in separate storage with its own access controls and retention, and keep a reference on the span."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "trace",
+   "term": "Trace",
+   "def": "The record of one request from start to finish, made of nested spans.",
+   "aka": [
+    "traces",
+    "trace ID"
+   ]
+  },
+  {
+   "slug": "span",
+   "term": "Span",
+   "def": "One unit of work inside a trace, such as a model call or a tool call, with a start, an end, a parent and attributes.",
+   "aka": [
+    "spans",
+    "root span"
+   ]
+  },
+  {
+   "slug": "semantic-conventions",
+   "term": "Semantic conventions",
+   "def": "OpenTelemetry's agreed names for spans and attributes, such as gen_ai.usage.input_tokens, so any tool can read any app's telemetry.",
+   "aka": [
+    "gen_ai conventions",
+    "semconv"
+   ]
+  },
+  {
+   "slug": "tail-sampling",
+   "term": "Tail sampling",
+   "def": "Deciding whether to keep a trace after it has finished, so the rule can look at errors, latency or cost.",
+   "aka": [
+    "tail-based sampling"
+   ]
+  }
+ ]
+}

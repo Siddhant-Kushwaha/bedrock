@@ -1,0 +1,465 @@
+{
+ "id": "f08-logs-queues-streams",
+ "part": "foundations",
+ "title": "Logs, Queues & Streams",
+ "promise": "Kafka vs Rabbit vs Redis pub/sub vs SQS, reduced to three questions — and why 'exactly-once' is a marketing term.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "A bug corrupted a derived table, and you need to reprocess the last 30 days of events through the fixed code. Which kind of pipeline makes that easy?",
+   "opts": [
+    {
+     "html": "A queue: re-enqueue the last 30 days from the source database",
+     "correct": false
+    },
+    {
+     "html": "A log: move the reader's position back 30 days and let it re-read",
+     "correct": true
+    },
+    {
+     "html": "Either: both keep 30 days of messages by default",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A log keeps history, so replay is a one-line position reset. A queue deletes messages once they're handled; those events are gone, so you'd rebuild them by hand, if the source still has them."
+   ]
+  },
+  {
+   "q": "Users sometimes get the same password-reset email twice, and you can't find a bug in the code that sends it. Defect, or expected?",
+   "opts": [
+    {
+     "html": "A defect: the broker shouldn't deliver a message twice",
+     "correct": false
+    },
+    {
+     "html": "Expected: the broker can redeliver, and sending an email isn't safe to repeat",
+     "correct": true
+    },
+    {
+     "html": "A defect: switch the broker to exactly-once mode",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Almost every broker redelivers when a confirmation is lost or a worker crashes mid-job. Sending an email has no built-in de-duplication, so a redelivery sends it twice. The fix is a key the sender checks before sending."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "LinkedIn, before Kafka: every system that needed another system's data got its own pipeline. With N systems that's up to N² pipes, each with its own format and its own way to fail. Adding one new system meant wiring it to all the others.",
+    "Jay Kreps' team didn't fix it with a faster queue. They fixed it with a <strong>log</strong>: one append-only stream that every system reads at its own pace, from its own position (<a class=\"src\" href=\"https://web.archive.org/web/20201230153448/https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying\">Kreps tells the story here</a>). <a class=\"src\" href=\"https://cwiki.apache.org/confluence/spaces/INCUBATOR/pages/110694180/KafkaProposal\">LinkedIn open-sourced it in January 2011 as Kafka.</a>",
+    "On a diagram, a queue and a log look identical: arrow in, arrow out. The difference quietly decides your architecture. What is it?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Queue or log: the one distinction"
+  },
+  {
+   "t": "p",
+   "html": "Both sit between a sender (the <em>producer</em>) and the services that read (the <em>consumers</em>), run by a server called a <em>broker</em>."
+  },
+  {
+   "t": "p",
+   "html": "A <strong>queue</strong> (RabbitMQ, SQS) tracks each message, hands it to one of several workers, and deletes it once the worker confirms. A <strong>log</strong> (Kafka, Kinesis) tracks nothing about its readers. Each reader keeps one number, its <strong>offset</strong> (its position in the log), and old messages expire on a timer, not when read."
+  },
+  {
+   "t": "figure",
+   "img": "ch08-0",
+   "caption": "Same picture, opposite contract: the queue forgets what it delivered; the log keeps everything and lets each reader choose where to stand."
+  },
+  {
+   "t": "p",
+   "html": "So the real question is never \"which is faster\". It is: does more than one independent reader need this stream, now or after a future bug forces a re-read? History you can rewind is a log. A task done once and forgotten is a queue."
+  },
+  {
+   "t": "h2",
+   "text": "What \"exactly-once\" actually means"
+  },
+  {
+   "t": "p",
+   "html": "Brokers promise one of three things. <strong>At-most-once</strong>: send and forget, so a crash loses the message. <strong>At-least-once</strong>: the worker confirms only after finishing, so a lost confirmation or a crash means the message comes again. Assume at-least-once everywhere."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Exactly-once delivery isn't possible</strong> over a network that can drop messages: neither side can ever be sure its last confirmation arrived. What vendors sell as \"exactly-once\" is exactly-once <em>effect</em>: at-least-once delivery plus a reader that ignores repeats."
+  },
+  {
+   "t": "drawer",
+   "sum": "Why it's impossible, and what Kafka's version covers",
+   "paras": [
+    "It's the Two Generals problem: two generals can only talk through messengers who may be captured, so no finite number of \"got it\" replies makes both sure the plan is agreed. A broker and a worker are in the same spot.",
+    "Kafka's exactly-once feature uses transactions, and they hold only inside Kafka's own read-process-write loop. They don't reach your email provider or payment API."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The tool for ignoring repeats is making the work <strong>idempotent</strong>: doing it twice has the same effect as doing it once. When the work isn't naturally like that, attach an <strong>idempotency key</strong>, a unique id per job, and have the worker skip any key it has already handled."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "\"Exactly-once delivery\" is a marketing term. The moment your worker does something outside the broker (an email, a charge, a webhook), you're back to at-least-once.",
+    "The only thing standing between users and duplicates is an idempotency key that <em>you</em> wrote."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Order across everything doesn't scale"
+  },
+  {
+   "t": "p",
+   "html": "One global order across a busy stream needs a single writer, which is a bottleneck by design. Kafka splits each stream into <strong>partitions</strong> and keeps order only within one."
+  },
+  {
+   "t": "p",
+   "html": "The producer hashes a message key to choose its partition, so all events for one key (one account, one chat) stay in order, while different partitions have no order between them. Standard SQS promises no order; <a class=\"src\" href=\"https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html\">FIFO SQS does, but caps each partition at 300 calls a second per action, or 3,000 messages a second with batching</a>, unless you turn on its high-throughput mode."
+  },
+  {
+   "t": "refresh",
+   "term": "hot key",
+   "from": "f03-caching",
+   "html": "A hot key is one key so popular that the single machine holding it saturates while the rest stay idle."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "The key you order by can become a hot partition. Send every event for one giant customer to one partition and it saturates while the others idle: the celebrity problem again. Same fix: split or salt the key, or give that customer its own path."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: why can't paying for \"exactly-once delivery\" free you from writing an idempotent worker?",
+   "points": [
+    "Over a network that can drop messages, the broker can never be sure its delivery was confirmed.",
+    "Forced to choose between losing and repeating, a sane broker repeats: at-least-once is the safe default.",
+    "Only the worker can turn repeats into one effect, by skipping keys it has already handled.",
+    "Kafka's exactly-once covers Kafka-to-Kafka work only; it can't reach the email or payment call, which is where a duplicate hurts."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Consumer lag: the health number"
+  },
+  {
+   "t": "refresh",
+   "term": "backpressure",
+   "from": "f02-where-systems-break",
+   "html": "Backpressure means slowing or refusing callers when a bounded queue is full, instead of letting work pile up."
+  },
+  {
+   "t": "p",
+   "html": "A queue soaking up a burst is the <em>feature</em>: producers spike, consumers drain at their own pace, users feel nothing. The danger is <strong>consumer lag</strong>, the gap between the newest message and what readers have processed, growing without end. A bounded queue at least pushes back on producers; a log with long retention lets the gap grow quietly."
+  },
+  {
+   "t": "figure",
+   "img": "ch08-1",
+   "caption": "What matters is whether the gap is growing, not how big it is. A steady backlog is fine; a growing one is an outage on a timer."
+  },
+  {
+   "t": "p",
+   "html": "Alert on lag <em>growing</em>, not on lag existing. When it climbs, add consumers, but only up to the number of partitions: <a class=\"src\" href=\"https://kafka.apache.org/42/design/design/\">each partition goes to one consumer in a group</a>, so 12 partitions cap you at 12 parallel readers. Past that, batch, drop low-value work, or accept a bounded delay."
+  },
+  {
+   "t": "h2",
+   "text": "The decision, in three questions"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "System",
+    "Replay?",
+    "Ordering",
+    "Default delivery",
+    "Reach for it when"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Kafka / Kinesis",
+      "cls": ""
+     },
+     {
+      "html": "yes, kept for a set time",
+      "cls": ""
+     },
+     {
+      "html": "per partition",
+      "cls": ""
+     },
+     {
+      "html": "at-least-once",
+      "cls": ""
+     },
+     {
+      "html": "many readers replay one event stream",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "RabbitMQ",
+      "cls": ""
+     },
+     {
+      "html": "no",
+      "cls": ""
+     },
+     {
+      "html": "per queue, roughly",
+      "cls": ""
+     },
+     {
+      "html": "at-least-once",
+      "cls": ""
+     },
+     {
+      "html": "jobs: routing, priorities, delays, failed-message queues",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Redis pub/sub",
+      "cls": ""
+     },
+     {
+      "html": "no: send and forget",
+      "cls": ""
+     },
+     {
+      "html": "none",
+      "cls": ""
+     },
+     {
+      "html": "at-most-once",
+      "cls": ""
+     },
+     {
+      "html": "short-lived broadcasts: who's online, live tickers",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "SQS (standard)",
+      "cls": ""
+     },
+     {
+      "html": "no",
+      "cls": ""
+     },
+     {
+      "html": "none",
+      "cls": ""
+     },
+     {
+      "html": "at-least-once",
+      "cls": ""
+     },
+     {
+      "html": "plain background jobs, managed, cheap",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Does history need replaying, or do several independent systems read it?",
+     "Use a log: Kafka, or a managed one like Kinesis."
+    ],
+    [
+     "Is losing a message fine because the next one replaces it?",
+     "A score superseded in 2 seconds, a presence blip: Redis pub/sub, where an offline reader simply misses it."
+    ],
+    [
+     "Otherwise, these are jobs.",
+     "Need routing, delays, priorities or per-message retry? RabbitMQ or SQS. Plain background work? SQS, or a Postgres <code>jobs</code> table where workers claim rows with <code>SELECT … FOR UPDATE SKIP LOCKED</code>, which skips rows another worker already took."
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Kafka is often the <em>wrong</em> tool for jobs. Its classic consumer groups have no per-message confirmation, no failed-message queue and no delay, and one slow job holds up everything behind it in its partition. <a class=\"src\" href=\"https://www.confluent.io/blog/kafka-queue-semantics-share-consumer-ga/\">Kafka 4.2 added \"share groups\" for queue-style work</a>, but the job brokers are still the simpler fit.",
+    "The most famous tool isn't the general tool, and your first queue can be the Postgres you already run."
+   ]
+  },
+  {
+   "t": "quiz",
+   "tag": "Checkpoint",
+   "q": "Live sports scores go out to 100,000 open browser connections; a missed update is replaced by the next within ~2 seconds. What carries it?",
+   "opts": [
+    {
+     "html": "Redis pub/sub: loss is fine and broadcasting is cheap",
+     "correct": true
+    },
+    {
+     "html": "Kafka: you want durability and replay for reliability",
+     "correct": false
+    },
+    {
+     "html": "SQS: at-least-once means every client sees every score",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The data is short-lived: a dropped score is replaced in 2 seconds, so durability and replay buy nothing and cost throughput and operations work. Redis pub/sub's send-and-forget broadcast is exactly this contract. SQS hands each message to one worker, the wrong shape for broadcasting to 100,000 readers."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A teammate wants Kafka to send welcome emails. In three sentences, say what to use instead and why.",
+   "points": [
+    "Welcome emails are jobs run once: per-message retry, a failed-message queue and delays matter far more than replay.",
+    "Kafka's classic consumers give none of those, and one slow email call holds up everything behind it in the partition.",
+    "Use SQS or RabbitMQ (or a Postgres <code>SKIP LOCKED</code> table at low volume), keep Kafka for streams several systems replay, and make the send idempotent either way."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Decide replay vs jobs vs throwaway <em>before</em> you name a technology.",
+    "Assume at-least-once everywhere; make every worker idempotent with a key.",
+    "Partition by the thing that must stay in order, and plan for its celebrity.",
+    "Alert on lag growing, not on lag existing; consumers only scale up to the partition count.",
+    "Start with the boring managed option, or the Postgres you already run, and earn your Kafka."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Events now flow between services. But each service still has to <em>store</em> data somewhere, and the storage engine underneath has strong opinions about your write rate. Next: the datastore zoo."
+  }
+ ],
+ "miss": [
+  "\"Exactly-once\" never reaches outside the broker; idempotent workers are still your job.",
+  "Lag that exists is normal; lag that keeps growing is the alarm.",
+  "Kafka's ordering is per partition only, and the ordering key is also your hot-partition risk."
+ ],
+ "sources": [
+  {
+   "title": "The Log: What every software engineer should know about real-time data's unifying abstraction",
+   "by": "Jay Kreps, 2013",
+   "url": "https://web.archive.org/web/20201230153448/https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying",
+   "note": "The O(N²) pipelines problem. Archived copy."
+  },
+  {
+   "title": "Kafka incubator proposal",
+   "by": "Apache Software Foundation",
+   "url": "https://cwiki.apache.org/confluence/spaces/INCUBATOR/pages/110694180/KafkaProposal",
+   "note": "Developed at LinkedIn; open-sourced January 2011."
+  },
+  {
+   "title": "Amazon SQS message quotas",
+   "by": "AWS documentation",
+   "url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html",
+   "note": "FIFO: 300 transactions/s per API action per partition; 3,000 messages/s with batching."
+  },
+  {
+   "title": "Kafka design",
+   "by": "Apache Kafka documentation",
+   "url": "https://kafka.apache.org/42/design/design/",
+   "note": "Each partition is consumed by exactly one consumer within each consumer group."
+  },
+  {
+   "title": "Queues for Apache Kafka Is Here",
+   "by": "Confluent, March 2026",
+   "url": "https://www.confluent.io/blog/kafka-queue-semantics-share-consumer-ga/",
+   "note": "Share groups generally available with Apache Kafka 4.2."
+  }
+ ],
+ "tags": [
+  "streams",
+  "queues"
+ ],
+ "cards": [
+  {
+   "q": "What's the core difference between a queue and a log?",
+   "a": "A queue deletes a message once a worker handles it; a log keeps messages for a set time and each reader tracks its own position, so you can replay."
+  },
+  {
+   "q": "Why is exactly-once delivery impossible, and what do you build instead?",
+   "a": "Over a lossy network no side can be sure its last confirmation arrived. You build at-least-once delivery plus an idempotent worker."
+  },
+  {
+   "q": "Why do duplicate emails happen with a bug-free sender?",
+   "a": "Brokers redeliver after a lost confirmation or crash, and sending an email isn't idempotent. An idempotency key checked before sending fixes it."
+  },
+  {
+   "q": "Why can't you add more Kafka consumers than partitions to drain lag?",
+   "a": "Each partition is read by one consumer in a group, so extra consumers sit idle."
+  },
+  {
+   "q": "When is Redis pub/sub the right choice?",
+   "a": "When losing a message is fine because the next one replaces it, like live scores or presence."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "message-queue",
+   "term": "message queue",
+   "def": "A broker that hands each message to one worker and deletes it once the worker confirms.",
+   "aka": [
+    "job queue"
+   ]
+  },
+  {
+   "slug": "event-log",
+   "term": "event log",
+   "def": "An append-only stream kept for a set time, which each reader reads at its own position and can replay.",
+   "aka": [
+    "append-only log"
+   ]
+  },
+  {
+   "slug": "offset",
+   "term": "offset",
+   "def": "A reader's position in a log; moving it back replays history.",
+   "aka": [
+    "consumer offset"
+   ]
+  },
+  {
+   "slug": "at-least-once",
+   "term": "at-least-once delivery",
+   "def": "Every message arrives, but some may arrive more than once.",
+   "aka": [
+    "at-least-once"
+   ]
+  },
+  {
+   "slug": "idempotency-key",
+   "term": "idempotency key",
+   "def": "A unique id sent with an operation so the receiver can recognise and skip repeats.",
+   "aka": []
+  },
+  {
+   "slug": "consumer-lag",
+   "term": "consumer lag",
+   "def": "How far readers are behind the newest message; a growing gap is the warning.",
+   "aka": []
+  }
+ ],
+ "line": "Before we pick Kafka or a queue: do several systems need to replay this, or is it a job we run once?"
+}

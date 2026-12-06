@@ -1,0 +1,150 @@
+{
+ "id": "e08-online",
+ "part": "evals",
+ "title": "Online evals: read the traces your users already made",
+ "depth": "book",
+ "verified": true,
+ "promise": "After you ship, every real session is a trace; score them with cheap checks first and narrow judges second, and page a person only for what they must act on within hours.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "p",
+   "html": "Offline evals test the cases you thought of. Real users bring the rest. An <b>online eval</b> scores what actually happened in production, from the <b>traces</b> your system already records."
+  },
+  {
+   "t": "p",
+   "html": "A trace is a transcript, the full record of one session, only now it belongs to a real person instead of a test task."
+  },
+  {
+   "t": "refresh",
+   "term": "code check, judge",
+   "from": "e03-graders",
+   "html": "A code check is a grader written as code: almost free and right every time. A judge is a model grading against a rubric, and it is only trusted once checked against labels people made."
+  },
+  {
+   "t": "take",
+   "title": "Three layers, cheapest first",
+   "items": [
+    "<b>Code checks on every tool call and turn:</b> errors, repeated paid calls, step and cost budgets, and whether what the agent claims matches what its tools returned.",
+    "<b>A few narrow judges,</b> one per kind of failure, each yes/no, each checked against labels a person made.",
+    "<b>User signals:</b> retries, corrections, abandoned sessions, a thumbs-down."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The order matters, and one failure shows why. <b>False success</b> is when the agent says it's done and it isn't. A 2026 study found false success made up <a class=\"src\" href=\"https://arxiv.org/abs/2606.09863\" target=\"_blank\" rel=\"noopener\">45-48% of failures</a> in some benchmark domains."
+  },
+  {
+   "t": "p",
+   "html": "The same study scored how well different checks spot it, on a scale called <b>AUROC</b>, where 0.5 is guessing and 1 is perfect. No judge setup beat 0.65. Simple detectors that look at which words appear reached 0.83."
+  },
+  {
+   "t": "p",
+   "html": "So check the claim against the tool results in code first, and bring in judges after."
+  },
+  {
+   "t": "h2",
+   "text": "8.1  What an alert is"
+  },
+  {
+   "t": "p",
+   "html": "A useful rule: an <b>alert</b> is something a person must act on within hours. Everything else is a signal for daily reading."
+  },
+  {
+   "t": "p",
+   "html": "Give every alert a minimum volume too: a smallest number of calls before it can fire. Then 3 failures out of 3 calls at four in the morning doesn't page anyone as a \"100% failure rate\"."
+  },
+  {
+   "t": "h2",
+   "text": "8.2  Start from the release calendar"
+  },
+  {
+   "t": "p",
+   "html": "When an online number moves, the first question is what shipped. Line every metric up against the dates of releases, and test it there: a metric that doesn't move when a fix ships isn't measuring that fix."
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "The support bot's \"resolved\" rate jumps 15 points on the day a release ships. Before celebrating, the team checks the release notes: the same release changed which conversations get logged as resolved. Most of the jump is the definition moving, not the bot improving."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Traces can mislead in a quieter way too: a trace viewer may show a shortened copy of what the model received. When the size or content of the input matters, measure the real request."
+  },
+  {
+   "t": "p",
+   "html": "Even the biggest labs get this wrong. Anthropic's postmortem of three production bugs in 2025 says it plainly: <a class=\"src\" href=\"https://www.anthropic.com/research/a-postmortem-of-three-recent-issues\" target=\"_blank\" rel=\"noopener\">“we relied too heavily on noisy evaluations.”</a>"
+  }
+ ],
+ "sources": [
+  {
+   "title": "From Confident Closing to Silent Failure: false success in LLM agents",
+   "by": "Advani, 2026",
+   "url": "https://arxiv.org/abs/2606.09863",
+   "note": "False success 45-48% of failures in single-control τ2-bench domains; no judge beat AUROC 0.65; TF-IDF detectors 0.83."
+  },
+  {
+   "title": "A postmortem of three recent issues",
+   "by": "Anthropic, 2025",
+   "url": "https://www.anthropic.com/research/a-postmortem-of-three-recent-issues",
+   "note": "\"we relied too heavily on noisy evaluations\"."
+  }
+ ],
+ "minutes": 3,
+ "chapter": 8,
+ "kick": "online",
+ "line": "After you ship, every real session is a trace; score them with cheap checks first and narrow judges second, and page a person only for what they must act on within hours.",
+ "cards": [
+  {
+   "q": "Why put cheap code checks before judges when scoring live traffic?",
+   "a": "Code checks run on every trace for almost nothing. For false success in particular, a study found judges did poorly at spotting it, so compare the agent's claim with the tool results in code first."
+  },
+  {
+   "q": "What separates an alert from a signal?",
+   "a": "An alert is something a person must act on within hours, with a minimum volume before it can fire. Everything else is a signal for daily reading."
+  },
+  {
+   "q": "Why does every alert need a minimum volume?",
+   "a": "Without one, 3 failures out of 3 calls at night reads as a \"100% failure rate\" and wakes someone for noise."
+  },
+  {
+   "q": "An online metric jumps on the day of a release. What do you check first?",
+   "a": "What shipped that day, including changes to how the metric itself is defined or logged. A metric that doesn't move when a fix ships isn't measuring that fix."
+  },
+  {
+   "q": "Why measure the real request instead of trusting the trace viewer?",
+   "a": "A viewer may show a shortened copy of what the model received. When the size or content of the input matters, that copy can mislead you."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "false-success",
+   "term": "False success",
+   "def": "An agent saying it finished a task when it didn't.",
+   "aka": []
+  },
+  {
+   "slug": "auroc",
+   "term": "AUROC",
+   "def": "A score for how well a check separates good from bad cases, where 0.5 is guessing and 1 is perfect.",
+   "aka": []
+  },
+  {
+   "slug": "alert",
+   "term": "Alert",
+   "def": "Something a person must act on within hours, fired only above a minimum volume.",
+   "aka": []
+  },
+  {
+   "slug": "user-signal",
+   "term": "User signal",
+   "def": "Something users do that hints at a failure, such as a retry, a correction, an abandoned session or a thumbs-down.",
+   "aka": []
+  }
+ ]
+}

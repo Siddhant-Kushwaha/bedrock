@@ -1,0 +1,392 @@
+{
+ "id": "f11-case-files",
+ "part": "foundations",
+ "title": "Case Files",
+ "promise": "Five production architectures dissected — each one an earlier lesson wearing a company logo.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Why does Twitter build home timelines two different ways at once?",
+   "opts": [
+    {
+     "html": "Legacy code nobody has removed yet",
+     "correct": false
+    },
+    {
+     "html": "Ordinary accounts are cheap to push to followers; celebrities are too expensive, so they're pulled at read time",
+     "correct": true
+    },
+    {
+     "html": "One way is for mobile, the other for the web",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Pushing a tweet into every follower's timeline is cheap for normal accounts and ruinous for accounts with tens of millions of followers. One policy can't serve both ends, so they run both and merge."
+   ]
+  },
+  {
+   "q": "How did Amazon Prime Video cut a monitoring service's cost by about 90%?",
+   "opts": [
+    {
+     "html": "By splitting it into more, smaller services",
+     "correct": false
+    },
+    {
+     "html": "By merging its distributed steps back into one process, so data stopped crossing the network",
+     "correct": true
+    },
+    {
+     "html": "By moving it to cheaper machines",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The steps worked on the same data in sequence. Passing frames through storage and orchestrating every step cost more than the work. One process kept frames in memory."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "Architecture is invisible until load makes it flinch. Here are five production systems caught at the moment of strain, each one an earlier lesson wearing a company logo.",
+    "Read them as X-rays: the same skeleton you've been studying, now carrying real weight."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Twitter: flipping the timeline"
+  },
+  {
+   "t": "p",
+   "html": "Early Twitter built your home timeline when you asked for it: fetch recent tweets from everyone you follow, merge them, sort by time. As the site grew, that read-time query <em>was</em> the site, and the read path couldn't keep up."
+  },
+  {
+   "t": "p",
+   "html": "So <a class=\"src\" href=\"https://www.infoq.com/presentations/Twitter-Timeline-Scalability/\">they moved the work to write time</a>, called <strong>fanout on write</strong>. When you tweet, your tweet's id is pushed into a stored timeline list for each follower, and reading becomes one list fetch. That held until accounts with tens of millions of followers made a single tweet cost tens of millions of inserts."
+  },
+  {
+   "t": "refresh",
+   "term": "hot key",
+   "from": "f03-caching",
+   "html": "A hot key is one key so popular that the single machine holding it saturates while the rest stay idle."
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/\">The production answer became a hybrid</a>. Fan out ordinary accounts on write; skip fanout for the biggest accounts; at read time, merge your stored list with a live fetch from the few big accounts you follow (<strong>fanout on read</strong>)."
+  },
+  {
+   "t": "figure",
+   "img": "ch11-0",
+   "caption": "The hybrid: push for the many, pull for the few, because one policy can't serve both ends of a lopsided distribution."
+  },
+  {
+   "t": "p",
+   "html": "The merge work never disappears; you only choose read time or write time. And because a few accounts have vastly more followers than everyone else, you have to run <em>both</em>."
+  },
+  {
+   "t": "h2",
+   "text": "Discord: three databases for one messages table"
+  },
+  {
+   "t": "refresh",
+   "term": "LSM tree",
+   "from": "f09-the-datastore-zoo",
+   "html": "An LSM tree buffers writes in memory and flushes them as sorted files, merged in the background: cheap writes, costlier reads."
+  },
+  {
+   "t": "p",
+   "html": "Discord stored messages first in MongoDB, until the data and its indexes no longer fit in memory. <a class=\"src\" href=\"https://discord.com/blog/how-discord-stores-billions-of-messages\">They moved to Cassandra</a>, an LSM store, for write-heavy scale across billions of messages."
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://discord.com/blog/how-discord-stores-trillions-of-messages\">Cassandra scaled the writes but brought two latency problems</a>: <strong>hot partitions</strong>, when one very busy Discord community (a \"server\") flooded one shard, and pauses while the Java runtime cleaned up memory (<em>garbage collection</em>) that froze nodes mid-request."
+  },
+  {
+   "t": "p",
+   "html": "The move: <strong>ScyllaDB</strong>, a C++ rewrite compatible with Cassandra, with no garbage-collection pauses, fronted by a Rust service that merges identical concurrent reads, so a busy channel hits the database <em>once</em>. That's request coalescing from the Caching lesson, at industrial scale."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Engine",
+    "What it bought",
+    "What forced the next move"
+   ],
+   "rows": [
+    [
+     {
+      "html": "MongoDB",
+      "cls": ""
+     },
+     {
+      "html": "fast to start on",
+      "cls": ""
+     },
+     {
+      "html": "data and indexes outgrew memory",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Cassandra (LSM)",
+      "cls": ""
+     },
+     {
+      "html": "write scale, billions of rows",
+      "cls": ""
+     },
+     {
+      "html": "hot partitions + garbage-collection pauses",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "ScyllaDB (C++)",
+      "cls": ""
+     },
+     {
+      "html": "same model, no GC pauses, coalescing in front",
+      "cls": ""
+     },
+     {
+      "html": "(current)",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Across three engines the data model barely changed: messages partitioned by channel and time bucket. The model outlived the engine, which is why the Sharding lesson calls the shard key the decision you can't take back."
+  },
+  {
+   "t": "h2",
+   "text": "Facebook: memcache leases"
+  },
+  {
+   "t": "refresh",
+   "term": "cache stampede",
+   "from": "f03-caching",
+   "html": "A stampede is many readers missing the same key at once and all hitting the database together."
+  },
+  {
+   "t": "p",
+   "html": "At Facebook's read volume, the Caching lesson's two failures were everyday events. A popular key expires and thousands of clients miss at once: a <strong>stampede</strong>. A slow writer puts an old value into the cache after a newer one: a <strong>stale set</strong>."
+  },
+  {
+   "t": "p",
+   "html": "Coalescing works inside one process, but they needed a rule shared by thousands of clients. <a class=\"src\" href=\"https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf\">Their answer was <strong>leases</strong></a>. On a miss, the cache gives exactly one client a short-lived token; that client alone reads the database and fills the cache, and the others are told to wait briefly and retry."
+  },
+  {
+   "t": "p",
+   "html": "The same token guards the write: a fill with an old or missing token is rejected, so the stale set dies too."
+  },
+  {
+   "t": "figure",
+   "img": "ch11-1",
+   "caption": "One token per miss: many concurrent misses become one database read, and a fill without the token is refused."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud, before revealing: why does one lease token kill <em>both</em> the stampede and the stale set?",
+   "points": [
+    "On a miss, only the token holder may read the database and fill; the others wait, so many misses become one read.",
+    "Filling the cache requires the current token; a slow writer holding an old one is rejected, so the fresher value survives.",
+    "It's a lightweight lock per key, scoped to one fill, with no global coordination."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Amazon Prime Video: back to one process"
+  },
+  {
+   "t": "p",
+   "html": "Prime Video built a video-quality monitoring tool as serverless pieces: AWS Step Functions coordinating Lambda functions, with each step writing video frames to S3 storage for the next step to read."
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://web.archive.org/web/20240104065626/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90\">At scale, the architecture <em>was</em> the cost</a>. Coordinating every step hit account limits, and passing frames through S3 between steps was expensive: moving the data cost more than the work."
+  },
+  {
+   "t": "p",
+   "html": "In 2023 the team rebuilt it as a single application running on EC2 and ECS (Amazon's virtual machines and container service). The same steps run in one process, frames stay in memory, and nothing crosses the network between steps. They reported infrastructure costs down by over 90%, and more room to scale."
+  },
+  {
+   "t": "refresh",
+   "term": "distribution is a purchase",
+   "from": "f01-speed-limits-napkin-math",
+   "html": "Splitting one service into many turns function calls into network hops, roughly 100,000 times slower, so distribution is a purchase, not an upgrade."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Amazon, a company famous for small services, publicly saved about 90% by <em>un</em>-distributing a system. The workload was steps run in sequence over the same data, exactly where one process beats network plus storage.",
+    "Distribution is a cost you justify with a number, not a maturity level you graduate into."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "WhatsApp: the leverage ceiling"
+  },
+  {
+   "t": "p",
+   "html": "In 2015 <a class=\"src\" href=\"https://www.wired.com/2015/09/whatsapp-serves-900-million-users-50-engineers/\">Wired reported</a> that WhatsApp served about 900 million users with about 50 engineers. The stack was Erlang on FreeBSD, big machines <a class=\"src\" href=\"https://blog.whatsapp.com/1-million-is-so-2011\">each holding millions of connections</a>, very few components, and a steady \"no\" to extra features and services."
+  },
+  {
+   "t": "p",
+   "html": "Every service, datastore and abstraction you add is something someone must secure, upgrade, monitor and be paged for, and people are finite. WhatsApp spent its few engineers on a few things done extremely well."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "900 million users ÷ 50 engineers is about 18 million users per engineer, reached by <em>removing</em> architecture, not adding it. Every component you don't run is operations work you keep for something else."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior reads the Prime Video story and concludes \"microservices were a mistake, merge everything\". Correct them in three sentences, then compare.",
+   "points": [
+    "The lesson isn't monolith good, microservices bad; it's that distribution has real costs (hops, hand-offs, coordination) that a real need must justify.",
+    "Prime Video's workload was steps in sequence over the same data, the one case where a single process reliably beats network plus storage.",
+    "Split when a number forces it (independent scaling, team boundaries, hard isolation); merge when the split buys nothing."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Hybrid beats pure at scale: the head and the tail of a lopsided distribution want different code paths.",
+    "The data model outlives the engine; choose the partition key as if you'll keep it across three databases.",
+    "The miss path is the system; design what happens on a miss before tuning the hit rate.",
+    "Distribution is a bill, not a badge; count the hops before you split.",
+    "Headcount is an architecture input; every component you run needs a person."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Five systems, one pattern: every move was forced by a number nobody could argue with. The last lesson gives you the playbook for reading <em>your</em> numbers and making the next move on purpose."
+  }
+ ],
+ "miss": [
+  "At scale you rarely pick one strategy; the tail of the distribution forces a hybrid.",
+  "Engines change; the partitioning model you chose usually survives them.",
+  "Un-distributing can be the scaling move when steps share the same data."
+ ],
+ "sources": [
+  {
+   "title": "Timelines at Scale",
+   "by": "Raffi Krikorian, QCon SF 2012 (InfoQ)",
+   "url": "https://www.infoq.com/presentations/Twitter-Timeline-Scalability/",
+   "note": "Fanout on write into Redis lists; top accounts had 20-30M followers."
+  },
+  {
+   "title": "The Architecture Twitter Uses to Deal with 150M Active Users",
+   "by": "High Scalability",
+   "url": "https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/",
+   "note": "Very large accounts merged in at read time instead of fanned out."
+  },
+  {
+   "title": "How Discord Stores Billions of Messages",
+   "by": "Discord",
+   "url": "https://discord.com/blog/how-discord-stores-billions-of-messages",
+   "note": ""
+  },
+  {
+   "title": "How Discord Stores Trillions of Messages",
+   "by": "Discord",
+   "url": "https://discord.com/blog/how-discord-stores-trillions-of-messages",
+   "note": ""
+  },
+  {
+   "title": "Scaling Memcache at Facebook",
+   "by": "Nishtala et al., NSDI 2013",
+   "url": "https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf",
+   "note": "Leases address stale sets and thundering herds."
+  },
+  {
+   "title": "Scaling up the Prime Video audio/video monitoring service and reducing costs by 90%",
+   "by": "Marcin Kolny, Prime Video Tech, 2023",
+   "url": "https://web.archive.org/web/20240104065626/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90",
+   "note": "Step Functions hit account limits; S3 calls expensive; one process cut infrastructure cost by over 90%. Archived copy."
+  },
+  {
+   "title": "Why WhatsApp Only Needs 50 Engineers for Its 900M Users",
+   "by": "Cade Metz, Wired, 2015",
+   "url": "https://www.wired.com/2015/09/whatsapp-serves-900-million-users-50-engineers/",
+   "note": "Widely reprinted; the original could not be fetched for this check."
+  },
+  {
+   "title": "1 million is so 2011",
+   "by": "WhatsApp blog, 2012",
+   "url": "https://blog.whatsapp.com/1-million-is-so-2011",
+   "note": "Over 2 million TCP connections on one FreeBSD/Erlang server."
+  }
+ ],
+ "tags": [
+  "case-studies"
+ ],
+ "cards": [
+  {
+   "q": "Why does Twitter mix fanout on write and fanout on read?",
+   "a": "Pushing to followers is cheap for ordinary accounts but ruinous for celebrities, so big accounts are pulled and merged at read time."
+  },
+  {
+   "q": "What forced Discord off Cassandra, and what fixed it?",
+   "a": "Hot partitions and garbage-collection pauses hurt latency; ScyllaDB removed the pauses and a coalescing layer cut duplicate reads."
+  },
+  {
+   "q": "How do memcache leases stop both stampedes and stale sets?",
+   "a": "Only the token holder may fill a missed key, so many misses become one read, and fills with an old token are rejected."
+  },
+  {
+   "q": "Why did Prime Video's monolith cost far less than its serverless version?",
+   "a": "The steps ran in sequence on the same data, so keeping frames in memory removed the storage hand-offs and coordination costs."
+  },
+  {
+   "q": "What does WhatsApp's 50-engineer story say about architecture?",
+   "a": "Every component costs people to run, so fewer moving parts is leverage."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "fanout-on-write",
+   "term": "fanout on write",
+   "def": "Doing the work when data is written, such as pushing a post into every follower's stored timeline.",
+   "aka": [
+    "push model"
+   ]
+  },
+  {
+   "slug": "fanout-on-read",
+   "term": "fanout on read",
+   "def": "Doing the work when data is read, such as fetching and merging posts from everyone you follow.",
+   "aka": [
+    "pull model"
+   ]
+  },
+  {
+   "slug": "cache-lease",
+   "term": "cache lease",
+   "def": "A short-lived token that lets exactly one client refill a missed cache key.",
+   "aka": [
+    "memcache lease"
+   ]
+  }
+ ],
+ "line": "Which company story does this proposal resemble, and what number forced their move?"
+}

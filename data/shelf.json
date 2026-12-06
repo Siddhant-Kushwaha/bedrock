@@ -1,0 +1,3955 @@
+[
+ {
+  "id": "5cd9513f99",
+  "title": "Marc Brooker's Blog",
+  "by": "Marc Brooker (AWS)",
+  "date": "",
+  "url": "https://brooker.co.za/blog/",
+  "why": "Short, careful essays on tail latency, queueing, retries, isolation and (now) agent safety by an AWS engineer.",
+  "tags": [
+   "failure",
+   "queues",
+   "transactions",
+   "rpc-reliability",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 884
+ },
+ {
+  "id": "7084dd8024",
+  "title": "It's always TCP_NODELAY. Every damn time.",
+  "by": "Marc Brooker",
+  "date": "",
+  "url": "https://brooker.co.za/blog/2024/05/09/nagle.html",
+  "why": "The clearest account of why TCP_NODELAY and Nagle's algorithm keep biting RPC systems. [Page shows no date; the URL path carries 2024-05-09.]",
+  "tags": [
+   "napkin-math",
+   "rpc-reliability",
+   "cloud-networking"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 884
+ },
+ {
+  "id": "6756ef168b",
+  "title": "One or Two? How Many Queues?",
+  "by": "Marc Brooker",
+  "date": "",
+  "url": "https://brooker.co.za/blog/2025/03/25/two-queues.html",
+  "why": "Queueing theory applied to a real design question: one queue or two. [Page shows no date; the URL path carries 2025-03-25.]",
+  "tags": [
+   "napkin-math",
+   "queues"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "c1971efe6f",
+  "title": "Agent Safety is a Box",
+  "by": "Marc Brooker",
+  "date": "",
+  "url": "https://brooker.co.za/blog/2026/01/12/agent-box.html",
+  "why": "Frames agent safety as a box: an enforced boundary and policy around the agent rather than a request to the model. [Page shows no date; the URL path carries 2026-01-12.]",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1
+ },
+ {
+  "id": "6858106438",
+  "title": "All Things Distributed",
+  "by": "Werner Vogels (AWS)",
+  "date": "",
+  "url": "https://www.allthingsdistributed.com/",
+  "why": "Werner Vogels's long-form posts on how S3 and Aurora DSQL were built.",
+  "tags": [
+   "replication",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 379
+ },
+ {
+  "id": "5b84cf7813",
+  "title": "Building and operating a pretty big storage system called S3",
+  "by": "Werner Vogels",
+  "date": "2023-07-27",
+  "url": "https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html",
+  "why": "How S3 is built and run at enormous scale, in the words of its engineers.",
+  "tags": [
+   "failure",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 804
+ },
+ {
+  "id": "8cb68cd4c9",
+  "title": "Just make it scale: An Aurora DSQL story",
+  "by": "Werner Vogels",
+  "date": "2025-05-27",
+  "url": "https://www.allthingsdistributed.com/2025/05/just-make-it-scale-an-aurora-dsql-story.html",
+  "why": "The story of building Aurora DSQL, from design choices to what broke.",
+  "tags": [
+   "transactions",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 134
+ },
+ {
+  "id": "ff5ae608e9",
+  "title": "S3 Files and the changing face of S3",
+  "by": "Werner Vogels",
+  "date": "2026-04-07",
+  "url": "https://www.allthingsdistributed.com/2026/04/s3-files-and-the-changing-face-of-s3.html",
+  "why": "How S3 grew a file interface and what that says about storage abstractions.",
+  "tags": [
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 379
+ },
+ {
+  "id": "35986aa56c",
+  "title": "Builders Library",
+  "by": "AWS engineers",
+  "date": "",
+  "url": "https://aws.amazon.com/builders-library/",
+  "why": "Practices that AWS engineers use to run services at scale, written by the people who ran them.",
+  "tags": [
+   "failure",
+   "queues",
+   "caching",
+   "sharding",
+   "rpc-reliability"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 469
+ },
+ {
+  "id": "1c5adcf3ea",
+  "title": "Timeouts, retries, and backoff with jitter",
+  "by": "Marc Brooker (page shows 'Marc', alias mbrooker)",
+  "date": "2019-12-05",
+  "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/",
+  "why": "The reference on timeouts, retries and jitter, with the arithmetic of why retries amplify load.",
+  "tags": [
+   "failure",
+   "rpc-reliability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "c15d32a1ee",
+  "title": "Using load shedding to avoid overload",
+  "by": "David Yanacek (page shows 'David', alias dyanacek)",
+  "date": "2019-12-05",
+  "url": "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/",
+  "why": "How to refuse work gracefully so an overloaded service stays up.",
+  "tags": [
+   "failure",
+   "queues",
+   "rpc-reliability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 243
+ },
+ {
+  "id": "5f44133589",
+  "title": "Workload isolation using shuffle-sharding",
+  "by": "Colm MacCarthaigh (page shows 'Colm', alias colmmacc)",
+  "date": "2019-12-05",
+  "url": "https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/",
+  "why": "Shuffle sharding: how to shrink the blast radius of one noisy or poisoned tenant.",
+  "tags": [
+   "failure",
+   "sharding"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "a657d30070",
+  "title": "Murat Demirbas (Metadata)",
+  "by": "Murat Demirbas",
+  "date": "",
+  "url": "https://muratbuffalo.blogspot.com/",
+  "why": "A professor's running paper reviews, TLA+ notes and conference reports on distributed systems.",
+  "tags": [
+   "failure",
+   "replication",
+   "transactions",
+   "consensus",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 327
+ },
+ {
+  "id": "ee1fc4ff32",
+  "title": "The end of a myth: Distributed transactions can scale",
+  "by": "Murat",
+  "date": "2023-04-10",
+  "url": "http://muratbuffalo.blogspot.com/2023/04/the-end-of-myth-distributed.html",
+  "why": "Argues distributed transactions can scale; a model of how to read a systems paper critically.",
+  "tags": [
+   "transactions",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 327
+ },
+ {
+  "id": "81109e80cf",
+  "title": "Learning about distributed systems: where to start?",
+  "by": "Murat",
+  "date": "2020-06-10",
+  "url": "https://muratbuffalo.blogspot.com/2020/06/learning-about-distributed-systems.html",
+  "why": "His own reading map for learning distributed systems.",
+  "tags": [
+   "replication",
+   "consensus"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 198
+ },
+ {
+  "id": "78e9663d22",
+  "title": "Foundational distributed systems papers",
+  "by": "Murat",
+  "date": "2021-02-27",
+  "url": "https://muratbuffalo.blogspot.com/2021/02/foundational-distributed-systems-papers.html",
+  "why": "A short list of the foundational papers worth reading first.",
+  "tags": [
+   "failure",
+   "replication",
+   "consensus"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 253
+ },
+ {
+  "id": "01a90b67ad",
+  "title": "Jack Vanlightly",
+  "by": "Jack Vanlightly",
+  "date": "",
+  "url": "https://jack-vanlightly.com/blog",
+  "why": "The deepest writing on Kafka, shared logs, object-storage-native streaming and verification of protocols.",
+  "tags": [
+   "queues",
+   "replication",
+   "streams",
+   "datastores"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 59
+ },
+ {
+  "id": "4a968af789",
+  "title": "A Fork in the Road: Deciding Kafka’s Diskless Future",
+  "by": "Jack Vanlightly",
+  "date": "2025-10-22",
+  "url": "https://jack-vanlightly.com/blog/2025/10/22/a-fork-in-the-road-deciding-kafkas-diskless-future",
+  "why": "The design options for Kafka on object storage (diskless topics) and what each gives up.",
+  "tags": [
+   "replication",
+   "streams",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 59
+ },
+ {
+  "id": "0ffbe0663f",
+  "title": "Is sequential IO dead in the era of the NVMe drive?",
+  "by": "Jack Vanlightly",
+  "date": "2023-05-09",
+  "url": "https://jack-vanlightly.com/blog/2023/5/9/is-sequential-io-dead-in-the-era-of-the-nvme-drive",
+  "why": "Measures whether the log-structured, sequential-I/O assumption still holds on NVMe.",
+  "tags": [
+   "napkin-math",
+   "streams",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 163
+ },
+ {
+  "id": "495df5cbad",
+  "title": "Dan Luu",
+  "by": "Dan Luu",
+  "date": "",
+  "url": "https://danluu.com/",
+  "why": "Evidence-first essays on performance, testing, reliability and why real systems fail.",
+  "tags": [
+   "napkin-math",
+   "failure",
+   "observability",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 631
+ },
+ {
+  "id": "88b53b25ca",
+  "title": "Files are hard",
+  "by": "Dan Luu",
+  "date": "",
+  "url": "https://danluu.com/file-consistency/",
+  "why": "Why files are not a safe storage abstraction: crash consistency and fsync, with the papers.",
+  "tags": [
+   "failure",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 451
+ },
+ {
+  "id": "e0f744c3a2",
+  "title": "Normalization of deviance",
+  "by": "Dan Luu",
+  "date": "",
+  "url": "https://danluu.com/wat/",
+  "why": "Normalization of deviance in software: how teams slide into unsafe practices.",
+  "tags": [
+   "failure",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 631
+ },
+ {
+  "id": "7ee1bc7760",
+  "title": "Some latency measurement pitfalls",
+  "by": "Dan Luu",
+  "date": "",
+  "url": "https://danluu.com/latency-pitfalls/",
+  "why": "Common pitfalls when measuring and reasoning about latency.",
+  "tags": [
+   "napkin-math",
+   "observability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 47
+ },
+ {
+  "id": "ccb1ca338e",
+  "title": "Brendan Gregg's Blog",
+  "by": "Brendan Gregg",
+  "date": "",
+  "url": "https://www.brendangregg.com/blog/",
+  "why": "The performance-engineering reference: USE method, flame graphs, Linux tracing, now at OpenAI.",
+  "tags": [
+   "napkin-math",
+   "observability",
+   "gpu-basics",
+   "inference"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 222
+ },
+ {
+  "id": "d9e2b24c88",
+  "title": "The USE Method",
+  "by": "Brendan Gregg",
+  "date": "",
+  "url": "https://www.brendangregg.com/usemethod.html",
+  "why": "The USE method: a checklist for finding resource bottlenecks fast.",
+  "tags": [
+   "napkin-math",
+   "observability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 58
+ },
+ {
+  "id": "81be2b4ab0",
+  "title": "CPU Utilization is Wrong",
+  "by": "Brendan Gregg",
+  "date": "2017-05-09",
+  "url": "https://www.brendangregg.com/blog/2017-05-09/cpu-utilization-is-wrong.html",
+  "why": "Why CPU utilisation hides memory stalls; the same lesson applies to GPU utilisation.",
+  "tags": [
+   "napkin-math",
+   "observability",
+   "gpu-basics"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 624
+ },
+ {
+  "id": "097577b00c",
+  "title": "Why I joined OpenAI",
+  "by": "Brendan Gregg",
+  "date": "2026-02-07",
+  "url": "https://www.brendangregg.com/blog/2026-02-07/why-i-joined-openai.html",
+  "why": "Why the performance-engineering reference moved to OpenAI to work on AI infrastructure efficiency.",
+  "tags": [
+   "observability",
+   "gpu-basics",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 222
+ },
+ {
+  "id": "12d1b6d7b6",
+  "title": "Martin Kleppmann’s website",
+  "by": "Martin Kleppmann",
+  "date": "",
+  "url": "https://martin.kleppmann.com/",
+  "why": "Author of Designing Data-Intensive Applications; essays on distributed data and verification.",
+  "tags": [
+   "replication",
+   "transactions",
+   "consensus",
+   "streams",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 827
+ },
+ {
+  "id": "02b80f9400",
+  "title": "Please stop calling databases CP or AP",
+  "by": "Martin Kleppmann",
+  "date": "2015-05-11",
+  "url": "https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html",
+  "why": "Why CAP labels mislead and what to say instead.",
+  "tags": [
+   "replication",
+   "consensus"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 200
+ },
+ {
+  "id": "4fc9ce1923",
+  "title": "How to do distributed locking",
+  "by": "Martin Kleppmann",
+  "date": "2016-02-08",
+  "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html",
+  "why": "Why a lock lease needs a fencing token; a model critique of Redlock.",
+  "tags": [
+   "failure",
+   "consensus",
+   "rpc-reliability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 277
+ },
+ {
+  "id": "65ab3b9db3",
+  "title": "Prediction: AI will make formal verification go mainstream",
+  "by": "Martin Kleppmann",
+  "date": "2025-12-08",
+  "url": "https://martin.kleppmann.com/2025/12/08/ai-formal-verification.html",
+  "why": "The case that AI makes formal verification practical; the bottleneck becomes specifications.",
+  "tags": [
+   "failure",
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 827
+ },
+ {
+  "id": "a1f265c1f7",
+  "title": "Jepsen",
+  "by": "Kyle Kingsbury",
+  "date": "",
+  "url": "https://jepsen.io/analyses",
+  "why": "Independent consistency testing of real databases; each report is a lesson in what the guarantees really are.",
+  "tags": [
+   "failure",
+   "replication",
+   "transactions",
+   "consensus",
+   "datastores"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 608
+ },
+ {
+  "id": "8de6775247",
+  "title": "Jepsen: Amazon RDS for PostgreSQL 17.4",
+  "by": "Kyle Kingsbury",
+  "date": "2025-04-29",
+  "url": "https://jepsen.io/analyses/amazon-rds-for-postgresql-17.4",
+  "why": "Found a Multi-AZ cluster failing to provide snapshot isolation; shows how to test vendor claims.",
+  "tags": [
+   "replication",
+   "transactions",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 608
+ },
+ {
+  "id": "6431006da9",
+  "title": "Jepsen: NATS 2.12.1",
+  "by": "Kyle Kingsbury",
+  "date": "2025-12-08",
+  "url": "https://jepsen.io/analyses/nats-2.12.1",
+  "why": "Acknowledged-write loss in a messaging system under crash and disk faults.",
+  "tags": [
+   "failure",
+   "replication",
+   "streams"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 432
+ },
+ {
+  "id": "d52c43c9ea",
+  "title": "Consistency",
+  "by": "Kyle Kingsbury",
+  "date": "",
+  "url": "https://jepsen.io/consistency",
+  "why": "The map of consistency models and how they relate.",
+  "tags": [
+   "replication",
+   "transactions"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 138
+ },
+ {
+  "id": "32c6c33948",
+  "title": "Surfing Complexity",
+  "by": "Lorin Hochstein",
+  "date": "",
+  "url": "https://surfingcomplexity.blog/",
+  "why": "Running commentary on real incidents from a resilience-engineering view.",
+  "tags": [
+   "failure",
+   "observability",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 361
+ },
+ {
+  "id": "d2f7cca30b",
+  "title": "Nobody knows how the whole system works",
+  "by": "Lorin Hochstein",
+  "date": "2026-02-08",
+  "url": "https://surfingcomplexity.blog/2026/02/08/nobody-knows-how-the-whole-system-works/",
+  "why": "Why no one holds the whole system in their head, and what that means for operating it.",
+  "tags": [
+   "failure",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 361
+ },
+ {
+  "id": "536cec1c65",
+  "title": "Quick thoughts on the GCP europe-west2-b outage",
+  "by": "Lorin Hochstein",
+  "date": "2026-11-08",
+  "url": "https://surfingcomplexity.blog/2026/11/08/quick-thoughts-on-the-gcp-europe-west2-b-outage/",
+  "why": "A reading of the GCP zone power outage.",
+  "tags": [
+   "failure",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "2975fbb0fc",
+  "title": "Julia Evans",
+  "by": "Julia Evans",
+  "date": "",
+  "url": "https://jvns.ca/",
+  "why": "The best plain-language explanations of Linux, networking, DNS and debugging tools.",
+  "tags": [
+   "datastores",
+   "cloud-networking",
+   "observability"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 343
+ },
+ {
+  "id": "7c508faf72",
+  "title": "Learning a few things about running SQLite",
+  "by": "Julia Evans",
+  "date": "2026-07-17",
+  "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/",
+  "why": "What actually matters when you run SQLite in production.",
+  "tags": [
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 343
+ },
+ {
+  "id": "5c79bf20f3",
+  "title": "New tool: Mess with DNS!",
+  "by": "Julia Evans",
+  "date": "2021-12-15",
+  "url": "https://jvns.ca/blog/2021/12/15/mess-with-dns/",
+  "why": "Mess with DNS: a hands-on way to see how DNS works.",
+  "tags": [
+   "cloud-networking"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 958
+ },
+ {
+  "id": "b8964568dd",
+  "title": "Cloudflare Blog",
+  "by": "Cloudflare engineers",
+  "date": "",
+  "url": "https://blog.cloudflare.com/",
+  "why": "Best-in-class outage write-ups plus deep dives on the network, DNS and inference.",
+  "tags": [
+   "failure",
+   "consensus",
+   "cloud-networking",
+   "inference",
+   "agents-harness",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 1465
+ },
+ {
+  "id": "6365402c8e",
+  "title": "Cloudflare outage on November 18, 2025",
+  "by": "Matthew Prince",
+  "date": "2025-11-18",
+  "url": "https://blog.cloudflare.com/18-november-2025-outage/",
+  "why": "Post-mortem of a global outage caused by a database permission change that doubled a config file.",
+  "tags": [
+   "failure",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1465
+ },
+ {
+  "id": "0dcbe66061",
+  "title": "How we saved 100 terabytes of memory by optimizing 1.1.1.1’s DNS cache",
+  "by": "Sebastiaan Neuteboom",
+  "date": "2026-08-27",
+  "url": "https://blog.cloudflare.com/dns-cache-memory-optimization-1111/",
+  "why": "How 100 TB of DNS cache memory was saved by changing the data structure.",
+  "tags": [
+   "napkin-math",
+   "caching",
+   "cloud-networking"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 925
+ },
+ {
+  "id": "d8029d8e41",
+  "title": "Choosing QuePaxa, an unusual consensus algorithm",
+  "by": "Joao Pedro Leite, Bob Halley",
+  "date": "2026-11-11",
+  "url": "https://blog.cloudflare.com/choosing-quepaxa/",
+  "why": "Why a global control plane picked a leader-optional consensus protocol.",
+  "tags": [
+   "consensus",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 10
+ },
+ {
+  "id": "61ae6abb20",
+  "title": "Discord Engineering",
+  "by": "Discord engineers",
+  "date": "",
+  "url": "https://discord.com/category/engineering",
+  "why": "Scaling posts on storing trillions of messages, hot partitions and low-latency disks.",
+  "tags": [
+   "failure",
+   "sharding",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 551
+ },
+ {
+  "id": "5ddc196b97",
+  "title": "How Discord Stores Trillions of Messages",
+  "by": "Bo Ingram",
+  "date": "2023-03-06",
+  "url": "https://discord.com/blog/how-discord-stores-trillions-of-messages",
+  "why": "The migration from Cassandra to ScyllaDB and the hot-partition fixes behind it. Page shows March 6, 2023 (its structured data says Jun 03, 2026).",
+  "tags": [
+   "sharding",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 435
+ },
+ {
+  "id": "99071d3c38",
+  "title": "How Discord Supercharges Network Disks for Extreme Low Latency",
+  "by": "Glen Oakley",
+  "date": "2022-08-15",
+  "url": "https://discord.com/blog/how-discord-supercharges-network-disks-for-extreme-low-latency",
+  "why": "Putting local SSDs in front of cloud network disks to cut latency.",
+  "tags": [
+   "napkin-math",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 551
+ },
+ {
+  "id": "9a88d663bf",
+  "title": "Engineering | Uber Blog",
+  "by": "Uber engineers",
+  "date": "",
+  "url": "https://www.uber.com/blog/engineering/",
+  "why": "Production lessons on retries, ledgers and migrations from Uber's engineers.",
+  "tags": [
+   "failure",
+   "datastores",
+   "rpc-reliability",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 120
+ },
+ {
+  "id": "df8100882a",
+  "title": "How Uber Protects Against Retry Storms",
+  "by": "Deepanshu Mehndiratta, Alok Srivastava, Vibhor Dhingra",
+  "date": "2026-09-17",
+  "url": "https://www.uber.com/us/en/blog/protecting-against-retry-storms/",
+  "why": "How Uber keeps retries from turning a blip into an outage.",
+  "tags": [
+   "failure",
+   "rpc-reliability",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 120
+ },
+ {
+  "id": "60f17f65b6",
+  "title": "Migrating a Trillion Entries of Uber’s Ledger Data from DynamoDB to LedgerStore",
+  "by": "Raghav Gautam, Erik Seaberg, Abhishek Kanhar",
+  "date": "2024-04-11",
+  "url": "https://www.uber.com/blog/migrating-from-dynamodb-to-ledgerstore/",
+  "why": "A zero-downtime migration of a payments ledger to a new store.",
+  "tags": [
+   "transactions",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 328
+ },
+ {
+  "id": "8690bc8045",
+  "title": "Engineering at Meta",
+  "by": "Meta engineers",
+  "date": "",
+  "url": "https://engineering.fb.com/",
+  "why": "Public detail on training clusters, RoCE networks and GPU failure at scale.",
+  "tags": [
+   "cloud-networking",
+   "gpu-basics",
+   "training-parallelism",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 664
+ },
+ {
+  "id": "415e67d1e4",
+  "title": "Building Meta’s GenAI Infrastructure",
+  "by": "Kevin Lee, Adi Gangidi et al.",
+  "date": "2024-03-12",
+  "url": "https://engineering.fb.com/2024/03/12/data-center-engineering/building-metas-genai-infrastructure/",
+  "why": "The two 24K-GPU clusters Meta built for Llama 3, and why.",
+  "tags": [
+   "gpu-basics",
+   "training-parallelism",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 664
+ },
+ {
+  "id": "f3fcaa00a4",
+  "title": "How Meta trains large language models at scale",
+  "by": "Adi Gangidi, KR Kishore, Jenya Lee",
+  "date": "2024-06-12",
+  "url": "https://engineering.fb.com/2024/06/12/data-infrastructure/training-large-language-models-at-scale-meta/",
+  "why": "How Meta trains LLMs at scale: parallelism, hardware failures, recovery and network tuning.",
+  "tags": [
+   "failure",
+   "training-parallelism",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 404
+ },
+ {
+  "id": "5a14cfa753",
+  "title": "RoCE networks for distributed AI training at scale",
+  "by": "Adi Gangidi, James Hongyi Zeng et al.",
+  "date": "2024-08-05",
+  "url": "https://engineering.fb.com/2024/08/05/data-center-engineering/roce-network-distributed-ai-training-at-scale/",
+  "why": "How a RoCE network was designed and tuned for distributed AI training.",
+  "tags": [
+   "cloud-networking",
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 81
+ },
+ {
+  "id": "f817b98af9",
+  "title": "Table of Contents (Site Reliability Engineering)",
+  "by": "Google SRE",
+  "date": "",
+  "url": "https://sre.google/sre-book/table-of-contents/",
+  "why": "The reference text for monitoring, service level objectives, cascading failures and incident response.",
+  "tags": [
+   "failure",
+   "consensus",
+   "rpc-reliability",
+   "observability"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 179
+ },
+ {
+  "id": "0d9d6e5a0d",
+  "title": "Addressing Cascading Failures",
+  "by": "Mike Ulrich (SRE book, chapter 22)",
+  "date": "",
+  "url": "https://sre.google/sre-book/addressing-cascading-failures/",
+  "why": "How overload spreads between services and the defences against it.",
+  "tags": [
+   "failure",
+   "rpc-reliability"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "82833e3ee7",
+  "title": "Monitoring Distributed Systems",
+  "by": "Rob Ewaschuk (SRE book, chapter 6)",
+  "date": "",
+  "url": "https://sre.google/sre-book/monitoring-distributed-systems/",
+  "why": "The four golden signals and how to alert on symptoms rather than causes.",
+  "tags": [
+   "observability"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "1ea4fbc8af",
+  "title": "Managing Critical State: Distributed Consensus for Reliability",
+  "by": "Laura Nolan (SRE book, chapter 23)",
+  "date": "",
+  "url": "https://sre.google/sre-book/managing-critical-state/",
+  "why": "Why reliability work leans on Paxos-style consensus for critical state.",
+  "tags": [
+   "replication",
+   "consensus"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "cd91987692",
+  "title": "Fly.io Blog",
+  "by": "Fly.io engineers",
+  "date": "",
+  "url": "https://fly.io/blog/",
+  "why": "Candid infrastructure writing on VMs, GPUs, networking and now agent platforms.",
+  "tags": [
+   "cloud-networking",
+   "gpu-basics",
+   "agents-harness",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 1070
+ },
+ {
+  "id": "a5a7bbe129",
+  "title": "You Should Write An Agent",
+  "by": "Thomas Ptacek",
+  "date": "2025-11-06",
+  "url": "https://fly.io/blog/everyone-write-an-agent/",
+  "why": "A hands-on argument for building a small agent yourself to learn how they work.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1070
+ },
+ {
+  "id": "30ce2dc01b",
+  "title": "We Were Wrong About GPUs",
+  "by": "Kurt Mackey",
+  "date": "2025-02-14",
+  "url": "https://fly.io/blog/wrong-about-gpu/",
+  "why": "Fly.io explains why its GPU Machines product missed what developers actually wanted.",
+  "tags": [
+   "gpu-basics",
+   "gateways-cost",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 921
+ },
+ {
+  "id": "e858fa3ec5",
+  "title": "Oxide Computer blog and RFDs",
+  "by": "Oxide engineers",
+  "date": "",
+  "url": "https://oxide.computer/blog",
+  "why": "Hardware-software co-design write-ups and public engineering RFDs.",
+  "tags": [
+   "failure",
+   "agents-harness",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 1880
+ },
+ {
+  "id": "5b2ad1de84",
+  "title": "RFD 576 Using LLMs at Oxide",
+  "by": "Oxide engineers (RFD; page names no single author)",
+  "date": "",
+  "url": "https://rfd.shared.oxide.computer/rfd/0576",
+  "why": "How a systems company decides where LLMs are safe to use in engineering work.",
+  "tags": [
+   "agents-harness",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 711
+ },
+ {
+  "id": "2c938fe687",
+  "title": "The Cloud Computer",
+  "by": "Bryan Cantrill",
+  "date": "2023-10-26",
+  "url": "https://oxide.computer/blog/the-cloud-computer",
+  "why": "The thesis behind building a rack-scale cloud computer.",
+  "tags": [
+   "cloud-networking",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1880
+ },
+ {
+  "id": "f71369e2c7",
+  "title": "TigerBeetle Blog",
+  "by": "TigerBeetle",
+  "date": "",
+  "url": "https://tigerbeetle.com/blog/",
+  "why": "Deterministic simulation testing, storage-fault design and explicit engineering style.",
+  "tags": [
+   "failure",
+   "transactions",
+   "datastores",
+   "observability"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 391
+ },
+ {
+  "id": "b153e29658",
+  "title": "Code Review Can Be Better",
+  "by": "matklad",
+  "date": "2025-08-04",
+  "url": "https://tigerbeetle.com/blog/2025-08-04-code-review-can-be-better/",
+  "why": "How the team reviews code: a concrete process note.",
+  "tags": [
+   "failure",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 391
+ },
+ {
+  "id": "b65efbb7ae",
+  "title": "A Database Without Dynamic Memory Allocation",
+  "by": "Phil Eaton",
+  "date": "2022-10-12",
+  "url": "https://tigerbeetle.com/blog/2022-10-12-a-database-without-dynamic-memory",
+  "why": "Why a database allocates its memory up front instead of dynamically.",
+  "tags": [
+   "failure",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "0ef653579d",
+  "title": "Antithesis blog",
+  "by": "Antithesis",
+  "date": "",
+  "url": "https://antithesis.com/blog/",
+  "why": "Deterministic simulation testing in practice, including a bug hunt in SQLite WAL.",
+  "tags": [
+   "failure",
+   "transactions",
+   "consensus",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 162
+ },
+ {
+  "id": "348fbfad2d",
+  "title": "Is something bugging you?",
+  "by": "Will Wilson",
+  "date": "2024-02-13",
+  "url": "https://antithesis.com/blog/is_something_bugging_you/",
+  "why": "The founding pitch for deterministic simulation testing of distributed systems.",
+  "tags": [
+   "failure"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1179
+ },
+ {
+  "id": "1afb54b134",
+  "title": "Breaking the WAL",
+  "by": "Carl Sverre",
+  "date": "2026-08-12",
+  "url": "https://antithesis.com/blog/2026/wal-reset-bug/",
+  "why": "How simulation helped find the SQLite WAL-reset bug.",
+  "tags": [
+   "failure",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 162
+ },
+ {
+  "id": "38fb8dcc39",
+  "title": "Andy Pavlo - Carnegie Mellon University // Blog",
+  "by": "Andy Pavlo",
+  "date": "",
+  "url": "https://www.cs.cmu.edu/~pavlo/blog/",
+  "why": "The annual state-of-databases review and sharp essays on database internals.",
+  "tags": [
+   "replication",
+   "transactions",
+   "datastores"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 717
+ },
+ {
+  "id": "ba6a71088e",
+  "title": "Databases in 2025: A Year in Review",
+  "by": "Andy Pavlo",
+  "date": "2026-01-04",
+  "url": "https://www.cs.cmu.edu/~pavlo/blog/2026/01/2025-databases-retrospective.html",
+  "why": "What happened in databases in 2025: Postgres, vectors, consolidation.",
+  "tags": [
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 717
+ },
+ {
+  "id": "00558c9052",
+  "title": "The Part of PostgreSQL We Hate the Most",
+  "by": "Andy Pavlo and Bohan Zhang",
+  "date": "2023-04-26",
+  "url": "https://www.cs.cmu.edu/~pavlo/blog/2023/04/the-part-of-postgresql-we-hate-the-most.html",
+  "why": "Why Postgres MVCC (vacuum, bloat) is its weakest part.",
+  "tags": [
+   "transactions",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 382
+ },
+ {
+  "id": "12d0008e7a",
+  "title": "PlanetScale blog",
+  "by": "PlanetScale engineers",
+  "date": "",
+  "url": "https://planetscale.com/blog",
+  "why": "Interactive explainers by Ben Dicken on storage latency, caching and sharding.",
+  "tags": [
+   "napkin-math",
+   "caching",
+   "sharding",
+   "datastores"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 443
+ },
+ {
+  "id": "35609b59da",
+  "title": "IO devices and latency",
+  "by": "Ben Dicken",
+  "date": "2025-03-13",
+  "url": "https://planetscale.com/blog/io-devices-and-latency",
+  "why": "An interactive tour of how fast disks, SSDs and the network really are.",
+  "tags": [
+   "napkin-math",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 443
+ },
+ {
+  "id": "61a6e1475a",
+  "title": "Caching",
+  "by": "Ben Dicken",
+  "date": "2025-07-08",
+  "url": "https://planetscale.com/blog/caching",
+  "why": "Caching from CPU caches to CDNs, with interactive visuals.",
+  "tags": [
+   "napkin-math",
+   "caching"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 29
+ },
+ {
+  "id": "48c6d24458",
+  "title": "What is database sharding and how does it work?",
+  "by": "Justin Gage",
+  "date": "2023-04-06",
+  "url": "https://planetscale.com/blog/how-does-database-sharding-work",
+  "why": "Sharding strategies and what they cost.",
+  "tags": [
+   "sharding"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 343
+ },
+ {
+  "id": "8393eac8c7",
+  "title": "turbopuffer blog",
+  "by": "turbopuffer",
+  "date": "",
+  "url": "https://turbopuffer.com/blog",
+  "why": "Object-storage-native search engine; posts show napkin-math-driven design.",
+  "tags": [
+   "napkin-math",
+   "queues",
+   "caching",
+   "datastores",
+   "rag-vector"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 405
+ },
+ {
+  "id": "a4d5be1f02",
+  "title": "RIP, vector database",
+  "by": "Dan Harrison",
+  "date": "2026-09-30",
+  "url": "https://turbopuffer.com/blog/rip-vector-database",
+  "why": "The case that vector search should live on object storage, not a dedicated vector database.",
+  "tags": [
+   "datastores",
+   "rag-vector"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 405
+ },
+ {
+  "id": "52c4194c1a",
+  "title": "How to build a distributed queue in a single JSON file on object storage",
+  "by": "Dan Harrison",
+  "date": "2026-02-12",
+  "url": "https://turbopuffer.com/blog/object-storage-queue",
+  "why": "A distributed queue built from one JSON file on object storage.",
+  "tags": [
+   "queues",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 171
+ },
+ {
+  "id": "dcb1e82129",
+  "title": "turbopuffer: fast search on object storage",
+  "by": "Simon Hørup Eskildsen",
+  "date": "2026-03-05",
+  "url": "https://turbopuffer.com/blog/turbopuffer",
+  "why": "Original design: search on object storage with an SSD and RAM cache hierarchy. [Note: this URL's Hacker News thread dates from 2024-07-09, earlier than the date the page shows (2026-03-05); the page was probably re-dated or republished.]",
+  "tags": [
+   "napkin-math",
+   "caching",
+   "rag-vector"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 379
+ },
+ {
+  "id": "e2910d7760",
+  "title": "Tailscale blog",
+  "by": "Tailscale engineers",
+  "date": "",
+  "url": "https://tailscale.com/blog",
+  "why": "How NAT traversal works, plus bug hunts from a networking company.",
+  "tags": [
+   "failure",
+   "cloud-networking",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 1223
+ },
+ {
+  "id": "b03b1e86c4",
+  "title": "How NAT traversal works",
+  "by": "David Anderson",
+  "date": "2020-08-21",
+  "url": "https://tailscale.com/blog/how-nat-traversal-works",
+  "why": "The classic explainer of NAT traversal and hole punching.",
+  "tags": [
+   "cloud-networking"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 408
+ },
+ {
+  "id": "550006791b",
+  "title": "How Tailscale helped find the SQLite WAL-Reset bug",
+  "by": "Alex Chan",
+  "date": "2026-08-12",
+  "url": "https://tailscale.com/blog/sqlite-wal-reset-bug",
+  "why": "A 16-year-old SQLite bug found in production.",
+  "tags": [
+   "failure",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1223
+ },
+ {
+  "id": "dfb5fe008d",
+  "title": "Kubernetes docs",
+  "by": "Kubernetes project",
+  "date": "",
+  "url": "https://kubernetes.io/docs/concepts/",
+  "why": "The canonical explanation of pods, services, scheduling and networking.",
+  "tags": [
+   "kubernetes",
+   "cloud-networking"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous"
+ },
+ {
+  "id": "ba2697cf40",
+  "title": "Kubernetes Components",
+  "by": "Kubernetes project (no individual author shown)",
+  "date": "2026-05-30 (last modified)",
+  "url": "https://kubernetes.io/docs/concepts/overview/components/",
+  "why": "Control plane and node components: what runs where.",
+  "tags": [
+   "kubernetes"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "86a4691433",
+  "title": "Service",
+  "by": "Kubernetes project (no individual author shown)",
+  "date": "",
+  "url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+  "why": "Services, ClusterIP, NodePort and load balancing.",
+  "tags": [
+   "kubernetes",
+   "cloud-networking"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "5c3e0fed8e",
+  "title": "Kubernetes Scheduler",
+  "by": "Kubernetes project (no individual author shown)",
+  "date": "2024-02-16 (last modified)",
+  "url": "https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/",
+  "why": "How the scheduler picks a node.",
+  "tags": [
+   "kubernetes"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "b454397876",
+  "title": "Ahmet Alp Balkan",
+  "by": "Ahmet Alp Balkan",
+  "date": "",
+  "url": "https://ahmet.im/blog/",
+  "why": "Practical Kubernetes controller pitfalls, evictions and incident notes.",
+  "tags": [
+   "failure",
+   "kubernetes"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 244
+ },
+ {
+  "id": "45c1694db6",
+  "title": "So you wanna write Kubernetes controllers?",
+  "by": "Ahmet Alp Balkan",
+  "date": "2025-01-22",
+  "url": "https://ahmet.im/blog/controller-pitfalls/",
+  "why": "The mistakes people make writing controllers: caches, requeues, races.",
+  "tags": [
+   "failure",
+   "kubernetes"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 244
+ },
+ {
+  "id": "f83d8ee031",
+  "title": "Every pod eviction in Kubernetes, explained",
+  "by": "Ahmet Alp Balkan",
+  "date": "2025-02-27",
+  "url": "https://ahmet.im/blog/kubernetes-evictions/",
+  "why": "Every way a pod can be evicted and what triggers each one.",
+  "tags": [
+   "failure",
+   "kubernetes"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "7ea6a11307",
+  "title": "Notes on OpenAI Kubernetes outage",
+  "by": "Ahmet Alp Balkan",
+  "date": "2024-11-18",
+  "url": "https://ahmet.im/blog/openai-kubernetes-incident/",
+  "why": "Notes on a public Kubernetes outage at OpenAI and what in the control plane broke.",
+  "tags": [
+   "failure",
+   "kubernetes",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "60d6ea7694",
+  "title": "OpenTelemetry Concepts",
+  "by": "OpenTelemetry project",
+  "date": "",
+  "url": "https://opentelemetry.io/docs/concepts/",
+  "why": "The vendor-neutral definitions of traces, spans, metrics and context propagation.",
+  "tags": [
+   "observability"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous"
+ },
+ {
+  "id": "fb5a35ede1",
+  "title": "Observability primer",
+  "by": "OpenTelemetry project (no individual author shown)",
+  "date": "2026-04-23 (last modified)",
+  "url": "https://opentelemetry.io/docs/concepts/observability-primer/",
+  "why": "What observability means and what signals it needs.",
+  "tags": [
+   "observability"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "bb4384f319",
+  "title": "Traces",
+  "by": "OpenTelemetry project (no individual author shown)",
+  "date": "",
+  "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+  "why": "Spans and traces: the data model behind distributed tracing.",
+  "tags": [
+   "observability"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "5a9cc3f393",
+  "title": "Simon Eskildsen (napkin math)",
+  "by": "Simon Eskildsen",
+  "date": "",
+  "url": "https://sirupsen.com/napkin",
+  "why": "The napkin-math series: estimating system performance from first principles.",
+  "tags": [
+   "napkin-math",
+   "datastores"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 121
+ },
+ {
+  "id": "9591cd2e5f",
+  "title": "Napkin Math",
+  "by": "Simon Eskildsen",
+  "date": "",
+  "url": "https://github.com/sirupsen/napkin-math",
+  "why": "Base numbers for memory, disk, network and CPU operations, with examples.",
+  "tags": [
+   "napkin-math"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 41
+ },
+ {
+  "id": "96f163732c",
+  "title": "MySQL transactions per second vs fsyncs per second",
+  "by": "Simon Eskildsen",
+  "date": "",
+  "url": "https://sirupsen.com/napkin/problem-10-mysql-transactions-per-second",
+  "why": "Estimating MySQL transactions per second from fsyncs per second.",
+  "tags": [
+   "napkin-math",
+   "datastores"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 121
+ },
+ {
+  "id": "8bd4c28d78",
+  "title": "Redis throughput",
+  "by": "Simon Eskildsen",
+  "date": "",
+  "url": "https://sirupsen.com/napkin/problem-4",
+  "why": "Estimating Redis throughput from first principles.",
+  "tags": [
+   "napkin-math",
+   "caching"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "6b94799c03",
+  "title": "vLLM blog",
+  "by": "vLLM project",
+  "date": "",
+  "url": "https://vllm.ai/blog",
+  "why": "Inference-engine internals from the project that popularised PagedAttention.",
+  "tags": [
+   "gpu-basics",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 147
+ },
+ {
+  "id": "a08fc1db9f",
+  "title": "Inside vLLM: Anatomy of a High-Throughput LLM Inference System",
+  "by": "Aleksa Gordic",
+  "date": "2025-09-05",
+  "url": "https://blog.vllm.ai/2025/09/05/anatomy-of-vllm.html",
+  "why": "A walk through the vLLM engine: scheduler, KV cache blocks, batching.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "904d5a5df4",
+  "title": "Taking vLLM Apart: A Practical Guide to Disaggregated Serving",
+  "by": "Martin Hickey (IBM Research)",
+  "date": "2026-09-29",
+  "url": "https://vllm.ai/blog/2026-09-29-disaggregated-serving-guide",
+  "why": "A practical guide to separating prefill from decode.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "1e22e38018",
+  "title": "vLLM Large Scale Serving: DeepSeek @ 2.2k tok/s/H200 with Wide-EP",
+  "by": "vLLM Team",
+  "date": "2025-12-17",
+  "url": "https://blog.vllm.ai/2025/12/17/large-scale-serving.html",
+  "why": "Running DeepSeek at scale with wide expert parallelism.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 147
+ },
+ {
+  "id": "b0197495f1",
+  "title": "SGLang and LMSYS blog",
+  "by": "LMSYS Org / SGLang team",
+  "date": "",
+  "url": "https://lmsys.org/blog/",
+  "why": "Large-scale expert parallelism and KV cache tiering write-ups.",
+  "tags": [
+   "caching",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 285
+ },
+ {
+  "id": "b628cf23a1",
+  "title": "Deploying DeepSeek with PD Disaggregation and Large‑Scale Expert Parallelism on 96 H100 GPUs",
+  "by": "The SGLang Team",
+  "date": "2025-05-05",
+  "url": "https://lmsys.org/blog/2025-05-05-large-scale-ep/",
+  "why": "Deploying DeepSeek with prefill-decode disaggregation and expert parallelism on 96 H100s.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 285
+ },
+ {
+  "id": "3af91cd41b",
+  "title": "HiCache in SGLang: hybrid-model caching with up to 15.5× input throughput",
+  "by": "SGLang Team",
+  "date": "2026-10-19",
+  "url": "https://www.sglang.io/blog/hicache",
+  "why": "HiCache: a three-tier KV cache from GPU to host to shared storage.",
+  "tags": [
+   "caching",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "69a9da4db5",
+  "title": "llm-d blog",
+  "by": "llm-d project",
+  "date": "",
+  "url": "https://llm-d.ai/blog",
+  "why": "Kubernetes-native distributed inference: routing, disaggregation, KV-cache aware scheduling.",
+  "tags": [
+   "kubernetes",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 120
+ },
+ {
+  "id": "8599e24b31",
+  "title": "Bringing First-Class SGLang Serving to llm-d",
+  "by": "Yuchen Tian, Sage Ahrac, Nishtha Jain, Bob Tian, Shangming Cai, Rain Jiang, Abdullah Gharaibeh",
+  "date": "2026-11-23",
+  "url": "https://llm-d.ai/blog/serving-glm-5-2-sglang-tiered-kv-cache-on-llm-d",
+  "why": "Tiered KV cache on llm-d with measured TTFT effects.",
+  "tags": [
+   "caching",
+   "kubernetes",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "b8504a5f15",
+  "title": "Announcing the llm-d community!",
+  "by": "Robert Shaw",
+  "date": "2025-05-20",
+  "url": "https://llm-d.ai/blog/llm-d-announce",
+  "why": "The launch post: Kubernetes-native distributed inference with routing, disaggregation and KV-cache-aware scheduling.",
+  "tags": [
+   "kubernetes",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 120
+ },
+ {
+  "id": "5333288984",
+  "title": "Modal blog and GPU Glossary",
+  "by": "Modal engineers",
+  "date": "",
+  "url": "https://modal.com/blog",
+  "why": "Plain-language GPU concepts and operating experience from a serverless GPU cloud.",
+  "tags": [
+   "failure",
+   "gpu-basics",
+   "serving-scale"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 154
+ },
+ {
+  "id": "bfaa454294",
+  "title": "GPU Glossary",
+  "by": "Modal",
+  "date": "",
+  "url": "https://modal.com/gpu-glossary/readme",
+  "why": "A glossary from device hardware to the CUDA software stack and performance terms.",
+  "tags": [
+   "gpu-basics"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 230
+ },
+ {
+  "id": "3f5338cbfc",
+  "title": "Keeping 20,000 GPUs healthy",
+  "by": "no name shown (page links the X handle jonobelotti_IO)",
+  "date": "2025-12-28",
+  "url": "https://modal.com/blog/gpu-health",
+  "why": "How Modal keeps a 20,000-GPU fleet healthy.",
+  "tags": [
+   "failure",
+   "gpu-basics",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 134
+ },
+ {
+  "id": "f4c6596bb3",
+  "title": "'I paid for the whole GPU, I am going to use the whole GPU': A high-level guide to GPU utilization",
+  "by": "no name shown (page links the X handle charles_irl)",
+  "date": "2025-02-24",
+  "url": "https://modal.com/blog/gpu-utilization-guide",
+  "why": "Why GPU utilisation numbers mislead and how to measure the real thing.",
+  "tags": [
+   "gpu-basics",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 154
+ },
+ {
+  "id": "c5e7f37428",
+  "title": "Baseten blog",
+  "by": "Baseten engineers",
+  "date": "",
+  "url": "https://www.baseten.co/blog/",
+  "why": "Inference-provider write-ups with real latency and throughput trade-offs.",
+  "tags": [
+   "inference",
+   "serving-scale",
+   "gateways-cost"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 247
+ },
+ {
+  "id": "5fa1b2d2ea",
+  "title": "How we run GPT OSS 120B at 500+ tokens per second on NVIDIA GPUs",
+  "by": "Amir Haghighat",
+  "date": "2025-08-07",
+  "url": "https://www.baseten.co/blog/sota-performance-for-gpt-oss-120b-on-nvidia-gpus/",
+  "why": "How a model was tuned to 500 tokens per second.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 247
+ },
+ {
+  "id": "60ba7f98b3",
+  "title": "The efficient frontier of LLM inference",
+  "by": "Philip Kiely",
+  "date": "2026-09-02",
+  "url": "https://www.baseten.co/blog/the-efficient-frontier-of-llm-inference/",
+  "why": "Cost, latency and throughput as a frontier you move along, not a single number.",
+  "tags": [
+   "inference",
+   "serving-scale",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 155
+ },
+ {
+  "id": "0afd377f1c",
+  "title": "Hazy Research blog",
+  "by": "Stanford Hazy Research",
+  "date": "",
+  "url": "https://hazyresearch.stanford.edu/blog",
+  "why": "The ThunderKittens and megakernel group; best writing on using the whole GPU.",
+  "tags": [
+   "gpu-basics",
+   "inference",
+   "training-parallelism"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 504
+ },
+ {
+  "id": "b812b62555",
+  "title": "GPUs Go Brrr",
+  "by": "Benjamin Spector, Aaryan Singhal et al.",
+  "date": "2024-05-12",
+  "url": "https://hazyresearch.stanford.edu/blog/2024-05-12-tk",
+  "why": "Why GPUs need tile-level programming to reach peak, with ThunderKittens.",
+  "tags": [
+   "gpu-basics"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1104
+ },
+ {
+  "id": "bf6e4ebb83",
+  "title": "We Bought the Whole GPU, So We're Damn Well Going to Use the Whole GPU",
+  "by": "Benjamin Spector, Jordan Juravsky, Stuart Sul, Dylan Lim, Owen Dugan, Simran Arora, Chris Re",
+  "date": "2025-09-28",
+  "url": "https://hazyresearch.stanford.edu/blog/2025-09-28-tp-llama-main",
+  "why": "A megakernel that fuses a whole model forward pass to use the whole GPU.",
+  "tags": [
+   "gpu-basics",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 504
+ },
+ {
+  "id": "e643855346",
+  "title": "Thinking Machines (Connectionism)",
+  "by": "Thinking Machines Lab",
+  "date": "",
+  "url": "https://thinkingmachines.ai/blog/",
+  "why": "Research-lab posts with systems depth on reproducible inference and LoRA.",
+  "tags": [
+   "inference",
+   "training-parallelism",
+   "fine-tuning"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 345
+ },
+ {
+  "id": "5b91acc056",
+  "title": "Defeating Nondeterminism in LLM Inference",
+  "by": "Thinking Machines Lab",
+  "date": "2025-09-10",
+  "url": "https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/",
+  "why": "Why LLM outputs vary at temperature 0 and how batch-invariant kernels fix it.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 345
+ },
+ {
+  "id": "4bae4249d5",
+  "title": "LoRA Without Regret",
+  "by": "Thinking Machines Lab",
+  "date": "2025-09-29",
+  "url": "https://thinkingmachines.ai/blog/lora/",
+  "why": "LoRA Without Regret: when LoRA matches full fine-tuning and how to set it up.",
+  "tags": [
+   "fine-tuning"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 184
+ },
+ {
+  "id": "e0be47348f",
+  "title": "How to Scale Your Model",
+  "by": "Google DeepMind JAX team",
+  "date": "",
+  "url": "https://jax-ml.github.io/scaling-book/",
+  "why": "An online book on rooflines, sharding and parallelism for LLMs on TPUs and GPUs.",
+  "tags": [
+   "gpu-basics",
+   "llm-math",
+   "inference",
+   "training-parallelism"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 395
+ },
+ {
+  "id": "ac0419c13d",
+  "title": "How to Think About GPUs",
+  "by": "Jacob Austin et al. (Google DeepMind)",
+  "date": "2025-08-18",
+  "url": "https://jax-ml.github.io/scaling-book/gpus/",
+  "why": "The GPU chapter: architecture, networking and collective costs.",
+  "tags": [
+   "gpu-basics",
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 395
+ },
+ {
+  "id": "93e06c7227",
+  "title": "All About Transformer Inference",
+  "by": "Jacob Austin et al. (Google DeepMind)",
+  "date": "2025-02-04",
+  "url": "https://jax-ml.github.io/scaling-book/inference/",
+  "why": "Transformer inference arithmetic and the roofline for serving.",
+  "tags": [
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 8
+ },
+ {
+  "id": "9e9f114910",
+  "title": "Horace He",
+  "by": "Horace He",
+  "date": "",
+  "url": "https://horace.io/",
+  "why": "The standard first-principles explainer of compute versus memory bandwidth.",
+  "tags": [
+   "gpu-basics",
+   "llm-math"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 199
+ },
+ {
+  "id": "37df0c4959",
+  "title": "Making Deep Learning Go Brrrr From First Principles",
+  "by": "Horace He",
+  "date": "2022",
+  "url": "https://horace.io/brrr_intro.html",
+  "why": "Compute, memory bandwidth and overhead as the three regimes of deep learning performance.",
+  "tags": [
+   "napkin-math",
+   "gpu-basics",
+   "llm-math"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 199
+ },
+ {
+  "id": "423c5d77bd",
+  "title": "Simon Boehm (siboehm)",
+  "by": "Simon Boehm",
+  "date": "",
+  "url": "https://siboehm.com/",
+  "why": "The clearest worklog on optimising a CUDA kernel step by step.",
+  "tags": [
+   "gpu-basics"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 130
+ },
+ {
+  "id": "5a7956ac17",
+  "title": "How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog",
+  "by": "Simon Boehm",
+  "date": "2022-12-31",
+  "url": "https://siboehm.com/articles/22/CUDA-MMM",
+  "why": "Optimising a CUDA matrix multiply from naive to near-cuBLAS.",
+  "tags": [
+   "gpu-basics"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 130
+ },
+ {
+  "id": "286824cad9",
+  "title": "Data-Parallel Distributed Training of Deep Learning Models",
+  "by": "Simon Boehm",
+  "date": "2022-09-08",
+  "url": "https://siboehm.com/articles/22/data-parallel-training",
+  "why": "How data-parallel training works, from gradient sync to all-reduce.",
+  "tags": [
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1
+ },
+ {
+  "id": "c7f2e00e64",
+  "title": "Pipeline-Parallelism: Distributed Training via Model Partitioning",
+  "by": "Simon Boehm",
+  "date": "2022-10-03",
+  "url": "https://siboehm.com/articles/22/pipeline-parallel-training",
+  "why": "Pipeline parallelism: partitioning a model across devices.",
+  "tags": [
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "052f0e52ae",
+  "title": "kipply's blog",
+  "by": "kipply",
+  "date": "",
+  "url": "https://kipp.ly/",
+  "why": "Back-of-envelope arithmetic for LLM inference.",
+  "tags": [
+   "llm-math",
+   "inference"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 4
+ },
+ {
+  "id": "7c5d0e2707",
+  "title": "Transformer Inference Arithmetic",
+  "by": "kipply",
+  "date": "2022-03-30",
+  "url": "https://kipp.ly/transformer-inference-arithmetic/",
+  "why": "Derives memory, FLOPs and latency of transformer inference from first principles.",
+  "tags": [
+   "napkin-math",
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 4
+ },
+ {
+  "id": "611400ba96",
+  "title": "Giles Thomas",
+  "by": "Giles Thomas",
+  "date": "",
+  "url": "https://www.gilesthomas.com/",
+  "why": "A long, honest series building an LLM from scratch, including training on one GPU.",
+  "tags": [
+   "gpu-basics",
+   "llm-math",
+   "training-parallelism"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 616
+ },
+ {
+  "id": "333fe584d4",
+  "title": "The maths you need to start understanding LLMs",
+  "by": "Giles Thomas",
+  "date": "2025-09-02",
+  "url": "https://www.gilesthomas.com/2025/09/maths-for-llms",
+  "why": "The linear algebra and probability you need and no more.",
+  "tags": [
+   "llm-math"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 616
+ },
+ {
+  "id": "2c9b08b2b5",
+  "title": "Writing an LLM from scratch, part 28 -- training a base model from scratch on an RTX 3090",
+  "by": "Giles Thomas",
+  "date": "2025-12-02",
+  "url": "https://www.gilesthomas.com/2025/12/llm-from-scratch-28-training-a-base-model-from-scratch",
+  "why": "What a real from-scratch training run on one RTX 3090 costs and looks like.",
+  "tags": [
+   "gpu-basics",
+   "llm-math",
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 540
+ },
+ {
+  "id": "f81c2238c4",
+  "title": "Sebastian Raschka (Ahead of AI)",
+  "by": "Sebastian Raschka",
+  "date": "",
+  "url": "https://magazine.sebastianraschka.com/",
+  "why": "From-scratch explanations of LLM architectures and reasoning training.",
+  "tags": [
+   "llm-math",
+   "inference",
+   "fine-tuning"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 490
+ },
+ {
+  "id": "de8a882fa9",
+  "title": "Understanding Reasoning LLMs",
+  "by": "Sebastian Raschka, PhD",
+  "date": "2025-02-05",
+  "url": "https://magazine.sebastianraschka.com/p/understanding-reasoning-llms",
+  "why": "How reasoning models are trained and where test-time compute fits.",
+  "tags": [
+   "llm-math",
+   "fine-tuning"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 473
+ },
+ {
+  "id": "6d3011a0c9",
+  "title": "From GPT-2 to gpt-oss: Analyzing the Architectural Advances",
+  "by": "Sebastian Raschka, PhD",
+  "date": "2025-08-09",
+  "url": "https://magazine.sebastianraschka.com/p/from-gpt-2-to-gpt-oss-analyzing-the",
+  "why": "Architecture changes from GPT-2 to gpt-oss that matter for serving cost.",
+  "tags": [
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 490
+ },
+ {
+  "id": "62212858f0",
+  "title": "Lilian Weng",
+  "by": "Lilian Weng",
+  "date": "",
+  "url": "https://lilianweng.github.io/",
+  "why": "Long, structured surveys on large-model training, inference optimisation and agents.",
+  "tags": [
+   "inference",
+   "training-parallelism",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 334
+ },
+ {
+  "id": "c811c8fa03",
+  "title": "How to Train Really Large Models on Many GPUs?",
+  "by": "Lilian Weng",
+  "date": "2021-09-24",
+  "url": "https://lilianweng.github.io/posts/2021-09-25-train-large/",
+  "why": "Data, pipeline and tensor parallelism and memory tricks for training large models.",
+  "tags": [
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 216
+ },
+ {
+  "id": "4dab64a7e3",
+  "title": "Large Transformer Model Inference Optimization",
+  "by": "Lilian Weng",
+  "date": "2023-01-10",
+  "url": "https://lilianweng.github.io/posts/2023-01-10-inference-optimization/",
+  "why": "A survey of techniques for large-transformer inference optimisation.",
+  "tags": [
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 136
+ },
+ {
+  "id": "2bc4a920b1",
+  "title": "Harness Engineering for Self-Improvement",
+  "by": "Lilian Weng",
+  "date": "2026-07-04",
+  "url": "https://lilianweng.github.io/posts/2026-07-04-harness/",
+  "why": "Harness parts as optimisation targets; evaluators outside the loop.",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 334
+ },
+ {
+  "id": "f62afb8527",
+  "title": "Chip Huyen",
+  "by": "Chip Huyen",
+  "date": "",
+  "url": "https://huyenchip.com/blog/",
+  "why": "Author of AI Engineering; clear platform and agent write-ups.",
+  "tags": [
+   "gateways-cost",
+   "rag-vector",
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 5
+ },
+ {
+  "id": "2baeb4feb1",
+  "title": "Building A Generative AI Platform",
+  "by": "Chip Huyen",
+  "date": "2024-07-25",
+  "url": "https://huyenchip.com/2024/07/25/genai-platform.html",
+  "why": "Building a generative AI platform: gateway, routing, caching, guardrails.",
+  "tags": [
+   "gateways-cost",
+   "rag-vector",
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 4
+ },
+ {
+  "id": "3dc6a312a9",
+  "title": "Agents",
+  "by": "Chip Huyen",
+  "date": "2025-01-07",
+  "url": "https://huyenchip.com/2025/01/07/agents.html",
+  "why": "Agents: definitions, planning and failure modes.",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 5
+ },
+ {
+  "id": "bb9f72633a",
+  "title": "SemiAnalysis",
+  "by": "SemiAnalysis (Dylan Patel)",
+  "date": "",
+  "url": "https://newsletter.semianalysis.com/",
+  "why": "AI-hardware economics and inference benchmarking; some posts are paid.",
+  "tags": [
+   "gpu-basics",
+   "inference",
+   "serving-scale",
+   "gateways-cost"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 584
+ },
+ {
+  "id": "de9c0c46f4",
+  "title": "MI300X vs H100 vs H200 Benchmark Part 1: Training - CUDA Moat Still Alive",
+  "by": "Dylan Patel",
+  "date": "2024-12-22",
+  "url": "https://newsletter.semianalysis.com/p/mi300x-vs-h100-vs-h200-benchmark-part-1-training",
+  "why": "A hands-on benchmark of AMD MI300X against H100 and H200 for training (paywalled in part).",
+  "tags": [
+   "gpu-basics",
+   "training-parallelism",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 46
+ },
+ {
+  "id": "e61f241d4e",
+  "title": "OpenAI Jalapeño: Better Than Nvidia Blackwell",
+  "by": "Bryan Shan",
+  "date": "2026-08-25",
+  "url": "https://newsletter.semianalysis.com/p/openai-jalapeno-better-than-nvidia",
+  "why": "Analysis of OpenAI's custom accelerator against Nvidia Blackwell (paywalled in part).",
+  "tags": [
+   "gpu-basics",
+   "serving-scale",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 584
+ },
+ {
+  "id": "c52c714df7",
+  "title": "NVIDIA Technical Blog",
+  "by": "NVIDIA",
+  "date": "",
+  "url": "https://developer.nvidia.com/blog/",
+  "why": "Primary documentation of GPU kernels, networking and inference serving.",
+  "tags": [
+   "gpu-basics",
+   "inference",
+   "serving-scale",
+   "training-parallelism"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "33476b447a",
+  "title": "Mastering LLM Techniques: Inference Optimization",
+  "by": "Shashank Verma",
+  "date": "2023-11-17",
+  "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+  "why": "Inference optimisation techniques: KV cache, batching, parallelism, quantisation.",
+  "tags": [
+   "gpu-basics",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "5c9965f1f8",
+  "title": "NVIDIA Dynamo, A Low-Latency Distributed Inference Framework for Scaling Reasoning AI Models",
+  "by": "Amr Elmeleegy",
+  "date": "2025-03-18",
+  "url": "https://developer.nvidia.com/blog/introducing-nvidia-dynamo-a-low-latency-distributed-inference-framework-for-scaling-reasoning-ai-models/",
+  "why": "Dynamo: disaggregated serving framework design.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "0d95d58de1",
+  "title": "Hugging Face – Blog",
+  "by": "Hugging Face",
+  "date": "",
+  "url": "https://huggingface.co/blog",
+  "why": "The Ultra-Scale Playbook and incident write-ups.",
+  "tags": [
+   "training-parallelism",
+   "fine-tuning",
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 469
+ },
+ {
+  "id": "a02a8cf147",
+  "title": "The Ultra-Scale Playbook: Training LLMs on GPU Clusters",
+  "by": "Hugging Face nanotron team",
+  "date": "",
+  "url": "https://huggingface.co/spaces/nanotron/ultrascale-playbook",
+  "why": "The Ultra-Scale Playbook: training LLMs on GPU clusters.",
+  "tags": [
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 33
+ },
+ {
+  "id": "8ff67d7712",
+  "title": "Anatomy of a Frontier Lab Agent Intrusion: A Technical Timeline of the July 2026 Incident",
+  "by": "Hugo Larcher",
+  "date": "2026-07-27",
+  "url": "https://huggingface.co/blog/agent-intrusion-technical-timeline",
+  "why": "A technical timeline of an agent intrusion at a frontier lab.",
+  "tags": [
+   "llm-security",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 469
+ },
+ {
+  "id": "3d90a21a13",
+  "title": "Perplexity research",
+  "by": "Perplexity",
+  "date": "",
+  "url": "https://research.perplexity.ai/",
+  "why": "Production inference design from a search company.",
+  "tags": [
+   "inference",
+   "serving-scale",
+   "training-parallelism"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 41
+ },
+ {
+  "id": "8e366e7079",
+  "title": "Disaggregated prefill and decode",
+  "by": "Perplexity research team",
+  "date": "2025-08-01",
+  "url": "https://research.perplexity.ai/articles/disaggregated-prefill-and-decode",
+  "why": "A production design that moves KV cache between prefill and decode nodes.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "ffbbe765ef",
+  "title": "Weight transfer for RL post-training in under 2 seconds",
+  "by": "Perplexity research team",
+  "date": "2025-09-24",
+  "url": "https://research.perplexity.ai/articles/weight-transfer-for-rl-post-training-in-under-2-seconds",
+  "why": "How RL post-training pushes weights to inference in under two seconds.",
+  "tags": [
+   "serving-scale",
+   "training-parallelism"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 41
+ },
+ {
+  "id": "0320fcee25",
+  "title": "character.ai blog",
+  "by": "Character.AI",
+  "date": "",
+  "url": "https://blog.character.ai/",
+  "why": "An early account of making LLM inference efficient at chat scale.",
+  "tags": [
+   "caching",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "69e32c93f2",
+  "title": "Optimizing AI Inference at Character.AI",
+  "by": "Character.AI team",
+  "date": "2024-06-20",
+  "url": "https://blog.character.ai/optimizing-ai-inference-at-character-ai/",
+  "why": "Character.AI's account of making LLM inference efficient at chat scale.",
+  "tags": [
+   "caching",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "a40e350d56",
+  "title": "Fine-tuning LLMs Guide",
+  "by": "Unsloth",
+  "date": "",
+  "url": "https://unsloth.ai/docs/get-started/fine-tuning-llms-guide",
+  "why": "Practical, fast fine-tuning and quantisation guides.",
+  "tags": [
+   "inference",
+   "fine-tuning"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 416
+ },
+ {
+  "id": "1ff634482b",
+  "title": "Qwen3.5 Fine-tuning Guide",
+  "by": "Unsloth (no individual author shown)",
+  "date": "",
+  "url": "https://unsloth.ai/docs/models/qwen3.5/fine-tune",
+  "why": "A step-by-step LoRA and full fine-tuning guide.",
+  "tags": [
+   "fine-tuning"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 416
+ },
+ {
+  "id": "9bba7c6d8f",
+  "title": "Anthropic Engineering",
+  "by": "Anthropic engineers",
+  "date": "",
+  "url": "https://www.anthropic.com/engineering",
+  "why": "Mechanism-level write-ups on agents, harness design, postmortems and evals.",
+  "tags": [
+   "observability",
+   "agents-harness",
+   "evals",
+   "llm-security",
+   "case-studies"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 942
+ },
+ {
+  "id": "42516bb950",
+  "title": "Effective context engineering for AI agents",
+  "by": "Prithvi Rajasekaran, Ethan Dixon, Carly Ryan, Jeremy Hadfield (+ contributors)",
+  "date": "2025-09-29",
+  "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+  "why": "Context is finite: compaction, notes and just-in-time retrieval.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 148
+ },
+ {
+  "id": "dea52d9512",
+  "title": "An update on recent Claude Code quality reports",
+  "by": "Anthropic Engineering (page names no individual author)",
+  "date": "2026-04-23",
+  "url": "https://www.anthropic.com/engineering/april-23-postmortem",
+  "why": "A postmortem of product-quality regressions and how they were measured.",
+  "tags": [
+   "failure",
+   "observability",
+   "evals",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 942
+ },
+ {
+  "id": "8c17f1f1ac",
+  "title": "Redesigning source control at Anthropic",
+  "by": "Nick G. and the source control team (as shown on the page)",
+  "date": "2026-10-13",
+  "url": "https://www.anthropic.com/engineering/redesigning-source-control",
+  "why": "Replacing git for agent-scale write volume.",
+  "tags": [
+   "serving-scale",
+   "agents-harness",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 900
+ },
+ {
+  "id": "ec864e860c",
+  "title": "OpenAI Engineering",
+  "by": "OpenAI engineers",
+  "date": "",
+  "url": "https://openai.com/news/engineering/",
+  "why": "Infrastructure and Codex internals.",
+  "tags": [
+   "datastores",
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 348
+ },
+ {
+  "id": "53f2a14376",
+  "title": "Inside the Codex sandbox",
+  "by": "Michael Bolin",
+  "date": "2026-11-18",
+  "url": "https://openai.com/index/inside-the-codex-sandbox",
+  "why": "How the Codex sandbox isolates agent actions with permission profiles and a network proxy.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 16
+ },
+ {
+  "id": "ff2db351d0",
+  "title": "Scaling PostgreSQL to power 800 million ChatGPT users",
+  "by": "Bohan Zhang",
+  "date": "2026-01-22",
+  "url": "https://openai.com/index/scaling-postgresql/",
+  "why": "How a single primary with many replicas serves 800 million ChatGPT users, and what had to be fixed to get there.",
+  "tags": [
+   "datastores",
+   "serving-scale",
+   "case-studies"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 348
+ },
+ {
+  "id": "a04fccc5d5",
+  "title": "Simon Willison’s Weblog",
+  "by": "Simon Willison",
+  "date": "",
+  "url": "https://simonwillison.net/",
+  "why": "A running record of agents, prompt injection and sandboxing.",
+  "tags": [
+   "inference",
+   "agents-harness",
+   "evals",
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 284
+ },
+ {
+  "id": "da7a9920a5",
+  "title": "The lethal trifecta for AI agents: private data, untrusted content, and external communication",
+  "by": "Simon Willison",
+  "date": "2025-06-16",
+  "url": "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/",
+  "why": "Private data, untrusted input and an exfiltration path in one agent is the failure.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 7
+ },
+ {
+  "id": "f9b2763f3d",
+  "title": "Designing agentic loops",
+  "by": "Simon Willison",
+  "date": "2025-09-30",
+  "url": "https://simonwillison.net/2025/Sep/30/designing-agentic-loops/",
+  "why": "How to design loops that let a coding agent work safely and testably.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 284
+ },
+ {
+  "id": "acdaad578a",
+  "title": "External sandboxes for coding agents",
+  "by": "Simon Willison",
+  "date": "2026-11-17",
+  "url": "https://simonwillison.net/2026/Nov/17/external-sandboxes-for-coding-agents/",
+  "why": "Argues for running the agent outside the sandbox it works in.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 5
+ },
+ {
+  "id": "f5860ba4b8",
+  "title": "Armin Ronacher (Lucumr)",
+  "by": "Armin Ronacher",
+  "date": "",
+  "url": "https://lucumr.pocoo.org/",
+  "why": "Builds agents himself and writes honestly about tool design and where agents break.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 296
+ },
+ {
+  "id": "6113964daa",
+  "title": "What is Codemode",
+  "by": "Armin Ronacher",
+  "date": "2026-10-06",
+  "url": "https://lucumr.pocoo.org/2026/10/6/codemode/",
+  "why": "Why a script-writing \"code mode\" replaces large tool catalogs.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 159
+ },
+ {
+  "id": "9233425576",
+  "title": "Agentic Coding Recommendations",
+  "by": "Armin Ronacher",
+  "date": "2025-06-12",
+  "url": "https://lucumr.pocoo.org/2025/6/12/agentic-coding/",
+  "why": "Practical recommendations for agentic coding setups.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 296
+ },
+ {
+  "id": "bc17204984",
+  "title": "{ Mario Zechner }",
+  "by": "Mario Zechner",
+  "date": "",
+  "url": "https://mariozechner.at/",
+  "why": "Minimal agent design from the author of Pi.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 1130
+ },
+ {
+  "id": "cf72e65c75",
+  "title": "What I learned building an opinionated and minimal coding agent",
+  "by": "Mario Zechner",
+  "date": "2025-11-30",
+  "url": "https://mariozechner.at/posts/2025-11-30-pi-coding-agent/",
+  "why": "Four tools, under 1000 tokens of prompt: the case for a minimal agent.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 421
+ },
+ {
+  "id": "856245f646",
+  "title": "Thoughts on slowing the fuck down",
+  "by": "Mario Zechner",
+  "date": "2026-03-25",
+  "url": "https://mariozechner.at/posts/2026-03-25-thoughts-on-slowing-the-fuck-down/",
+  "why": "Why to cap agent output at what humans can review.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1130
+ },
+ {
+  "id": "4ed94514cc",
+  "title": "How to Build an Agent",
+  "by": "Thorsten Ball",
+  "date": "",
+  "url": "https://ampcode.com/how-to-build-an-agent",
+  "why": "A small Go coding agent that demystifies the loop.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 38
+ },
+ {
+  "id": "d19a364e43",
+  "title": "Bye Bye, Dial",
+  "by": "Amp",
+  "date": "2026-11-12",
+  "url": "https://ampcode.com/news/bye-bye-dial",
+  "why": "Why a coding-agent vendor added a model selector after saying it would not.",
+  "tags": [
+   "gateways-cost",
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "54755da7bf",
+  "title": "Boxes",
+  "by": "Amp",
+  "date": "2026-11-10",
+  "url": "https://ampcode.com/news/boxes",
+  "why": "Always-on computers for the things built with an agent.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1
+ },
+ {
+  "id": "796980921b",
+  "title": "Geoffrey Huntley",
+  "by": "Geoffrey Huntley",
+  "date": "",
+  "url": "https://ghuntley.com/",
+  "why": "Loop-based agent workflows and where they break.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 472
+ },
+ {
+  "id": "55a508d9bb",
+  "title": "how to build a coding agent: free workshop",
+  "by": "Geoffrey Huntley",
+  "date": "2025-08-24",
+  "url": "https://ghuntley.com/agent/",
+  "why": "How to build a coding agent: the loop, tools and prompts.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 472
+ },
+ {
+  "id": "e3afd78556",
+  "title": "the answer to ai is engineering",
+  "by": "Geoffrey Huntley",
+  "date": "2026-11-11",
+  "url": "https://ghuntley.com/answer/",
+  "why": "A talk write-up arguing that securing agents is an engineering problem.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "e7f0ba0cde",
+  "title": "Can Boluk (blog.can.ac)",
+  "by": "Can Boluk",
+  "date": "",
+  "url": "http://blog.can.ac/",
+  "why": "Measured evidence that harness changes alone move model scores.",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 832
+ },
+ {
+  "id": "3f9797c29b",
+  "title": "We improved 15 LLMs at coding in one afternoon. Only the harness changed.",
+  "by": "Can Bölük",
+  "date": "2026-02-12",
+  "url": "http://blog.can.ac/2026/02/12/the-harness-problem/",
+  "why": "Improving 15 LLMs at coding in one afternoon by changing only the harness.",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 832
+ },
+ {
+  "id": "09aa052018",
+  "title": "Drew Breunig: Writing on AI, Data, Geo, and Culture",
+  "by": "Drew Breunig",
+  "date": "",
+  "url": "https://www.dbreunig.com/",
+  "why": "Names context failure modes and cites the papers.",
+  "tags": [
+   "agents-harness",
+   "evals",
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 275
+ },
+ {
+  "id": "7866f6732f",
+  "title": "How Long Contexts Fail",
+  "by": "Drew Breunig",
+  "date": "2025-06-22",
+  "url": "https://www.dbreunig.com/2025/06/22/how-contexts-fail-and-how-to-fix-them.html",
+  "why": "Context poisoning, distraction, confusion and clash, with fixes.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 10
+ },
+ {
+  "id": "27bbc3c05a",
+  "title": "The State of Context Engineering",
+  "by": "Drew Breunig",
+  "date": "2026-10-24",
+  "url": "https://www.dbreunig.com/2026/10/24/the-state-of-context-engineering.html",
+  "why": "Where context engineering stands after a year of agents.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 275
+ },
+ {
+  "id": "72845ea987",
+  "title": "Philipp Schmid",
+  "by": "Philipp Schmid",
+  "date": "",
+  "url": "https://www.philschmid.de/",
+  "why": "Short, code-backed posts on agents and tuning.",
+  "tags": [
+   "fine-tuning",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 915
+ },
+ {
+  "id": "519908ebd9",
+  "title": "The New Skill in AI is Not Prompting, It's Context Engineering",
+  "by": "Philipp Schmid",
+  "date": "2025-06-30",
+  "url": "https://www.philschmid.de/context-engineering",
+  "why": "Context engineering as the skill that replaced prompt engineering.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 915
+ },
+ {
+  "id": "3223e70646",
+  "title": "How to fine-tune open LLMs in 2025 with Hugging Face",
+  "by": "Philipp Schmid",
+  "date": "2024-12-20",
+  "url": "https://www.philschmid.de/fine-tune-llms-in-2025",
+  "why": "A recipe for fine-tuning open LLMs in 2025 with Hugging Face tools.",
+  "tags": [
+   "fine-tuning"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 1
+ },
+ {
+  "id": "981930ca72",
+  "title": "Hamel Husain",
+  "by": "Hamel Husain",
+  "date": "",
+  "url": "https://hamel.dev/blog/",
+  "why": "Error-analysis-first evals for AI products.",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "2b2dee98c3",
+  "title": "Your AI Product Needs Evals",
+  "by": "Hamel Husain",
+  "date": "2024-03-29",
+  "url": "https://hamel.dev/blog/posts/evals/",
+  "why": "Your AI product needs evals: the three levels and why.",
+  "tags": [
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 2
+ },
+ {
+  "id": "0d7bdbd9fe",
+  "title": "A Field Guide to Rapidly Improving AI Products",
+  "by": "Hamel Husain",
+  "date": "2025-03-24",
+  "url": "https://hamel.dev/blog/posts/field-guide/",
+  "why": "A field guide to improving AI products by looking at data.",
+  "tags": [
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "52da68b1f4",
+  "title": "Eugene Yan",
+  "by": "Eugene Yan",
+  "date": "",
+  "url": "https://eugeneyan.com/writing/",
+  "why": "Pattern-language essays from real systems.",
+  "tags": [
+   "rag-vector",
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 408
+ },
+ {
+  "id": "9ea31de51b",
+  "title": "Patterns for Building LLM-based Systems & Products",
+  "by": "Eugene Yan",
+  "date": "2023-07-30",
+  "url": "https://eugeneyan.com/writing/llm-patterns/",
+  "why": "Seven patterns for building LLM-based systems: evals, RAG, fine-tuning, caching, guardrails.",
+  "tags": [
+   "rag-vector",
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 436
+ },
+ {
+  "id": "b7d8441a40",
+  "title": "Lessons from 12 Evals: Where They Break and What to Measure Instead",
+  "by": "Eugene Yan",
+  "date": "2026-11-22",
+  "url": "https://eugeneyan.com/writing/public-evals/",
+  "why": "An audit of 12 public agent evals and grader errors.",
+  "tags": [
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "848a599afb",
+  "title": "Improving Recommendation Systems & Search in the Age of LLMs",
+  "by": "Eugene Yan",
+  "date": "2025-03-16",
+  "url": "https://eugeneyan.com/writing/recsys-llm/",
+  "why": "Improving recommendation and search with LLMs.",
+  "tags": [
+   "rag-vector",
+   "evals"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 408
+ },
+ {
+  "id": "c1cb3e81b5",
+  "title": "Embrace The Red",
+  "by": "Johann Rehberger",
+  "date": "",
+  "url": "https://embracethered.com/blog/",
+  "why": "Working exploits against shipping agent products.",
+  "tags": [
+   "llm-security"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 399
+ },
+ {
+  "id": "e4fb3a34de",
+  "title": "Breaking Claude Code Opus 5 Auto Mode",
+  "by": "Johann Rehberger",
+  "date": "2026-08-26",
+  "url": "https://embracethered.com/blog/posts/2026/breaking-claude-code-opus-5-and-automode/",
+  "why": "A bypass of an auto-approval classifier.",
+  "tags": [
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 399
+ },
+ {
+  "id": "9ab7e3579a",
+  "title": "GitHub Copilot: Remote Code Execution via Prompt Injection (CVE-2025-53773)",
+  "by": "Johann Rehberger",
+  "date": "2025-08-12",
+  "url": "https://embracethered.com/blog/posts/2025/github-copilot-remote-code-execution-via-prompt-injection/",
+  "why": "Remote code execution through prompt injection in an IDE agent.",
+  "tags": [
+   "llm-security"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 128
+ },
+ {
+  "id": "29b882eaba",
+  "title": "Maarten Grootendorst",
+  "by": "Maarten Grootendorst",
+  "date": "",
+  "url": "https://newsletter.maartengrootendorst.com/",
+  "why": "Illustrated guides to model internals and agent harnesses.",
+  "tags": [
+   "llm-math",
+   "inference",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 456
+ },
+ {
+  "id": "1ce9d49b27",
+  "title": "A Visual Guide to Agent Harnesses",
+  "by": "Maarten Grootendorst",
+  "date": "2026-11-30",
+  "url": "https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-agent-harnesses",
+  "why": "An illustrated comparison of agent harness designs.",
+  "tags": [
+   "inference",
+   "agents-harness"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 456
+ },
+ {
+  "id": "96393521b8",
+  "title": "A Visual Guide to Mixture of Experts (MoE)",
+  "by": "Maarten Grootendorst",
+  "date": "2024-10-07",
+  "url": "https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-mixture-of-experts",
+  "why": "An illustrated guide to mixture-of-experts models.",
+  "tags": [
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 3
+ },
+ {
+  "id": "5f7a2ad09c",
+  "title": "A Visual Guide to Quantization",
+  "by": "Maarten Grootendorst",
+  "date": "2024-07-22",
+  "url": "https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-quantization",
+  "why": "An illustrated guide to quantisation of LLM weights.",
+  "tags": [
+   "gpu-basics",
+   "llm-math",
+   "inference"
+  ],
+  "kind": "post",
+  "fame": "famous",
+  "points": 310
+ },
+ {
+  "id": "da5bb02150",
+  "title": "Cloudflare AI Gateway",
+  "by": "Cloudflare",
+  "date": "",
+  "url": "https://developers.cloudflare.com/ai-gateway/",
+  "why": "Caching, rate limiting, retries and cost tracking in front of LLM providers.",
+  "tags": [
+   "caching",
+   "gateways-cost"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous"
+ },
+ {
+  "id": "9eeca265cc",
+  "title": "Caching",
+  "by": "Cloudflare",
+  "date": "",
+  "url": "https://developers.cloudflare.com/ai-gateway/features/caching/",
+  "why": "Response caching at the gateway.",
+  "tags": [
+   "caching",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "a608e63bf1",
+  "title": "Rate limiting",
+  "by": "Cloudflare",
+  "date": "",
+  "url": "https://developers.cloudflare.com/ai-gateway/features/rate-limiting/",
+  "why": "Rate limiting requests to LLM providers at the gateway.",
+  "tags": [
+   "rpc-reliability",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "2c2a8ac1cf",
+  "title": "Fallbacks",
+  "by": "Cloudflare",
+  "date": "",
+  "url": "https://developers.cloudflare.com/ai-gateway/configuration/fallbacks/",
+  "why": "Fallbacks between providers when a request fails.",
+  "tags": [
+   "rpc-reliability",
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "edc6812e8e",
+  "title": "Getting Started",
+  "by": "BerriAI",
+  "date": "",
+  "url": "https://docs.litellm.ai/docs/",
+  "why": "Proxy server docs for routing, budgets, fallbacks and keys.",
+  "tags": [
+   "gateways-cost"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous"
+ },
+ {
+  "id": "6bccbc3e4e",
+  "title": "Router - Load Balancing",
+  "by": "BerriAI (LiteLLM)",
+  "date": "",
+  "url": "https://docs.litellm.ai/docs/routing",
+  "why": "Routing, fallbacks and retries across providers.",
+  "tags": [
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "f9b7a6e71d",
+  "title": "LiteLLM AI Gateway (LLM Gateway)",
+  "by": "BerriAI (LiteLLM)",
+  "date": "",
+  "url": "https://docs.litellm.ai/docs/simple_proxy",
+  "why": "The proxy server: keys, budgets and logging.",
+  "tags": [
+   "gateways-cost"
+  ],
+  "kind": "post",
+  "fame": "famous"
+ },
+ {
+  "id": "fb4e6a1262",
+  "title": "Agent Harnesses Need Their eBPF",
+  "by": "ut-infraai",
+  "date": "",
+  "url": "https://ut-infraai.github.io/2026/12/01/agent-harnesses-need-their-ebpf/",
+  "why": "Argues for kernel-style observability of agent harnesses.",
+  "tags": [
+   "observability",
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 295
+ },
+ {
+  "id": "35338abf70",
+  "title": "Claude Code Unpacked: A visual guide",
+  "by": "ccunpacked.dev",
+  "date": "",
+  "url": "https://ccunpacked.dev/",
+  "why": "A visual walk through the internals of a production coding agent.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "blog to follow",
+  "fame": "rising",
+  "points": 1128
+ },
+ {
+  "id": "4621508e25",
+  "title": "Kubernetes The Hard Way",
+  "by": "Kelsey Hightower",
+  "date": "",
+  "url": "https://github.com/kelseyhightower/kubernetes-the-hard-way",
+  "why": "Bootstrap a cluster by hand to see every moving part.",
+  "tags": [
+   "kubernetes",
+   "cloud-networking"
+  ],
+  "kind": "blog to follow",
+  "fame": "famous",
+  "points": 157
+ },
+ {
+  "id": "da2af00464",
+  "title": "Latency Numbers Every Programmer Should Know",
+  "by": "Jeff Dean; originally Peter Norvig (credits on the gist; gist owner jboner)",
+  "date": "",
+  "url": "https://gist.github.com/jboner/2841832",
+  "why": "The list of latency numbers (L1 cache to cross-continent packet) behind every back-of-envelope estimate.",
+  "tags": [
+   "napkin-math"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 197
+ },
+ {
+  "id": "93a3353c12",
+  "title": "Numbers every LLM Developer should know",
+  "by": "Ray project (Anyscale)",
+  "date": "2023-05-17",
+  "url": "https://github.com/ray-project/llm-numbers",
+  "why": "Numbers every LLM developer should know: tokens per word, cost ratios, GPU memory.",
+  "tags": [
+   "napkin-math",
+   "llm-math"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 428
+ },
+ {
+  "id": "5f449b6c20",
+  "title": "The Tail at Scale",
+  "by": "Jeffrey Dean and Luiz Andre Barroso",
+  "date": "2013",
+  "url": "https://research.google/pubs/the-tail-at-scale/",
+  "why": "Why rare slow responses dominate at fan-out and how hedging fixes them.",
+  "tags": [
+   "failure",
+   "rpc-reliability",
+   "serving-scale"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 2
+ },
+ {
+  "id": "37b4ef0d11",
+  "title": "How Complex Systems Fail",
+  "by": "Richard I. Cook",
+  "date": "",
+  "url": "https://how.complexsystems.fail/",
+  "why": "Eighteen short points on why complex systems fail and why blame misses the point.",
+  "tags": [
+   "failure",
+   "observability",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 389
+ },
+ {
+  "id": "3b532dd0ba",
+  "title": "Spanner: Google's Globally-Distributed Database",
+  "by": "James C. Corbett et al.",
+  "date": "2012",
+  "url": "https://research.google/pubs/spanner-googles-globally-distributed-database-2/",
+  "why": "Externally consistent transactions built on bounded clock uncertainty.",
+  "tags": [
+   "replication",
+   "transactions",
+   "consensus"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "bfd67fdb59",
+  "title": "Dapper, a Large-Scale Distributed Systems Tracing Infrastructure",
+  "by": "Benjamin H. Sigelman et al.",
+  "date": "2010",
+  "url": "https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/",
+  "why": "Dapper: the paper that defined distributed tracing.",
+  "tags": [
+   "observability"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 1
+ },
+ {
+  "id": "c965bf5162",
+  "title": "Scaling Memcache at Facebook",
+  "by": "Rajesh Nishtala et al.",
+  "date": "2013",
+  "url": "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala",
+  "why": "How Facebook scaled memcached into a distributed caching system.",
+  "tags": [
+   "caching",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "2ffdf74887",
+  "title": "Notes on Distributed Systems for Young Bloods",
+  "by": "Jeff Hodges",
+  "date": "2013-01-14",
+  "url": "https://www.somethingsimilar.com/2013/01/14/notes-on-distributed-systems-for-young-bloods/",
+  "why": "Practical notes on distributed systems for new engineers.",
+  "tags": [
+   "failure",
+   "rpc-reliability"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 386
+ },
+ {
+  "id": "1a6c39ad5f",
+  "title": "Exactly-Once Semantics Are Possible: Here’s How Kafka Does It",
+  "by": "Neha Narkhede",
+  "date": "2017-06-30",
+  "url": "https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/",
+  "why": "How Kafka achieves exactly-once semantics with idempotent producers and transactions.",
+  "tags": [
+   "queues",
+   "transactions",
+   "streams"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 259
+ },
+ {
+  "id": "4d6ddd5c73",
+  "title": "You Cannot Have Exactly-Once Delivery",
+  "by": "Tyler Treat",
+  "date": "2015-03-25",
+  "url": "https://bravenewgeek.com/you-cannot-have-exactly-once-delivery/",
+  "why": "Why exactly-once delivery is impossible and what to design for instead.",
+  "tags": [
+   "queues",
+   "rpc-reliability"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 189
+ },
+ {
+  "id": "ec8e5af8d1",
+  "title": "Postmortem of database outage of January 31",
+  "by": "GitLab",
+  "date": "2017-02-10",
+  "url": "https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/",
+  "why": "GitLab's 2017 database outage postmortem: replication, backups and recovery under pressure.",
+  "tags": [
+   "failure",
+   "replication",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 1
+ },
+ {
+  "id": "6d963166c1",
+  "title": "Summary of the Amazon DynamoDB Service Disruption in the Northern Virginia (US-EAST-1) Region",
+  "by": "Amazon Web Services",
+  "date": "",
+  "url": "https://aws.amazon.com/message/101925/",
+  "why": "AWS summary of the October 2025 us-east-1 DynamoDB DNS outage. The page text describes the event of 19-20 October 2025 in us-east-1.",
+  "tags": [
+   "failure",
+   "cloud-networking",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 551
+ },
+ {
+  "id": "a0b86a0644",
+  "title": "Designing robust and predictable APIs with idempotency",
+  "by": "Brandur Leach",
+  "date": "2017-02-22",
+  "url": "https://stripe.com/blog/idempotency",
+  "why": "Designing robust and predictable APIs with idempotency keys.",
+  "tags": [
+   "transactions",
+   "rpc-reliability"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 280
+ },
+ {
+  "id": "71405efdd8",
+  "title": "How Figma’s databases team lived to tell the scale",
+  "by": "Sammy Steele",
+  "date": "2024-03-14",
+  "url": "https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/",
+  "why": "How Figma scaled Postgres with vertical partitioning and horizontal sharding.",
+  "tags": [
+   "sharding",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 568
+ },
+ {
+  "id": "334199902c",
+  "title": "Herding elephants: Lessons learned from sharding Postgres at Notion",
+  "by": "Garrett Fidalgo",
+  "date": "2021-10-06",
+  "url": "https://www.notion.com/blog/sharding-postgres-at-notion",
+  "why": "How Notion sharded Postgres into 32 machines and 480 logical shards.",
+  "tags": [
+   "sharding",
+   "datastores",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "e990205c24",
+  "title": "Scaling Kubernetes to 7,500 nodes",
+  "by": "Benjamin Chess Eric Sigler et al.",
+  "date": "2021-01-25",
+  "url": "https://openai.com/index/scaling-kubernetes-to-7500-nodes/",
+  "why": "OpenAI scaling Kubernetes to 7,500 nodes for GPU training.",
+  "tags": [
+   "kubernetes",
+   "gpu-basics",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 4
+ },
+ {
+  "id": "66f2efdc0f",
+  "title": "Turning the database inside-out with Apache Samza",
+  "by": "Martin Kleppmann",
+  "date": "2015-03-01",
+  "url": "https://www.confluent.io/blog/turning-the-database-inside-out-with-apache-samza/",
+  "why": "Turning the database inside-out: change streams as the primary data model.",
+  "tags": [
+   "streams",
+   "datastores"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 112
+ },
+ {
+  "id": "65ff338f9f",
+  "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+  "by": "Woosuk Kwon et al.",
+  "date": "2023-09-12",
+  "url": "https://arxiv.org/abs/2309.06180",
+  "why": "PagedAttention: OS-style paging for the KV cache, the base of vLLM.",
+  "tags": [
+   "caching",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 102
+ },
+ {
+  "id": "b87cc50558",
+  "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+  "by": "Tri Dao et al.",
+  "date": "2022-05-27",
+  "url": "https://arxiv.org/abs/2205.14135",
+  "why": "FlashAttention: IO-aware exact attention.",
+  "tags": [
+   "gpu-basics",
+   "inference",
+   "training-parallelism"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 3
+ },
+ {
+  "id": "8e0d402ff3",
+  "title": "Orca: A Distributed Serving System for Transformer-Based Generative Models",
+  "by": "Gyeong-In Yu et al.",
+  "date": "2022",
+  "url": "https://www.usenix.org/conference/osdi22/presentation/yu",
+  "why": "Orca: iteration-level scheduling (continuous batching) for transformer serving.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 3
+ },
+ {
+  "id": "8f16f6aef0",
+  "title": "DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving",
+  "by": "Yinmin Zhong et al.",
+  "date": "2024-01-18",
+  "url": "https://arxiv.org/abs/2401.09670",
+  "why": "DistServe: disaggregating prefill and decode to optimise goodput.",
+  "tags": [
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "8edbc3cb88",
+  "title": "Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving",
+  "by": "Ruoyu Qin et al.",
+  "date": "2024-06-24",
+  "url": "https://arxiv.org/abs/2407.00079",
+  "why": "Mooncake: KVCache-centric disaggregated architecture for LLM serving.",
+  "tags": [
+   "caching",
+   "inference",
+   "serving-scale"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 18
+ },
+ {
+  "id": "f944979cd5",
+  "title": "Fast Inference from Transformers via Speculative Decoding",
+  "by": "Yaniv Leviathan et al.",
+  "date": "2022-11-30",
+  "url": "https://arxiv.org/abs/2211.17192",
+  "why": "Speculative decoding: faster inference with a draft model.",
+  "tags": [
+   "inference"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 2
+ },
+ {
+  "id": "650b59cfa8",
+  "title": "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models",
+  "by": "Samyam Rajbhandari et al.",
+  "date": "2019-10-04",
+  "url": "https://arxiv.org/abs/1910.02054",
+  "why": "ZeRO: memory optimisations for training trillion-parameter models.",
+  "tags": [
+   "training-parallelism"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "0d10cef447",
+  "title": "The Llama 3 Herd of Models",
+  "by": "Aaron Grattafiori et al.",
+  "date": "2024-07-31",
+  "url": "https://arxiv.org/abs/2407.21783",
+  "why": "The Llama 3 herd of models: training infrastructure, failures and recovery.",
+  "tags": [
+   "failure",
+   "training-parallelism",
+   "case-studies"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 1
+ },
+ {
+  "id": "7a22705a79",
+  "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+  "by": "Edward J. Hu et al.",
+  "date": "2021-06-17",
+  "url": "https://arxiv.org/abs/2106.09685",
+  "why": "LoRA: low-rank adaptation of large language models.",
+  "tags": [
+   "fine-tuning"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 42
+ },
+ {
+  "id": "03851de6da",
+  "title": "QLoRA: Efficient Finetuning of Quantized LLMs",
+  "by": "Tim Dettmers et al.",
+  "date": "2023-05-23",
+  "url": "https://arxiv.org/abs/2305.14314",
+  "why": "QLoRA: fine-tuning 4-bit quantised models on a single GPU.",
+  "tags": [
+   "gpu-basics",
+   "fine-tuning"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 315
+ },
+ {
+  "id": "498e00a457",
+  "title": "Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs",
+  "by": "Yu. A. Malkov et al.",
+  "date": "2016-03-30",
+  "url": "https://arxiv.org/abs/1603.09320",
+  "why": "HNSW: approximate nearest neighbour search with hierarchical navigable small worlds.",
+  "tags": [
+   "rag-vector"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "a9cde9583a",
+  "title": "Introducing Contextual Retrieval",
+  "by": "Anthropic",
+  "date": "2024-09-19",
+  "url": "https://www.anthropic.com/news/contextual-retrieval",
+  "why": "Contextual retrieval: prepending chunk context to cut retrieval failures.",
+  "tags": [
+   "rag-vector",
+   "evals"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 309
+ },
+ {
+  "id": "0016bb034b",
+  "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+  "by": "Lianmin Zheng et al.",
+  "date": "2023-06-09",
+  "url": "https://arxiv.org/abs/2306.05685",
+  "why": "Judging LLM-as-a-judge with MT-Bench and Chatbot Arena.",
+  "tags": [
+   "evals"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 1
+ },
+ {
+  "id": "8a39e89a26",
+  "title": "FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance",
+  "by": "Lingjiao Chen et al.",
+  "date": "2023-05-09",
+  "url": "https://arxiv.org/abs/2305.05176",
+  "why": "FrugalGPT: cascading models to cut LLM cost.",
+  "tags": [
+   "gateways-cost"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 6
+ },
+ {
+  "id": "fb7fe24649",
+  "title": "Design Patterns for Securing LLM Agents against Prompt Injections",
+  "by": "Luca Beurer-Kellner et al.",
+  "date": "2025-06-10",
+  "url": "https://arxiv.org/abs/2506.08837",
+  "why": "Design patterns for securing LLM agents against prompt injection.",
+  "tags": [
+   "agents-harness",
+   "llm-security"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 14
+ },
+ {
+  "id": "414ce4b52e",
+  "title": "Demystifying evals for AI agents",
+  "by": "Mikaela Grace, Jeremy Hadfield, Rodrigo Olivares, Jiri De Jonghe",
+  "date": "2026-01-09",
+  "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+  "why": "Demystifying evals for AI agents (check existence).",
+  "tags": [
+   "agents-harness",
+   "evals"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 5
+ },
+ {
+  "id": "5bc4a94112",
+  "title": "Caching challenges and strategies",
+  "by": "Jas Chhabra (page shows 'Chhabra, Jas')",
+  "date": "2019-12-05",
+  "url": "https://aws.amazon.com/builders-library/caching-challenges-and-strategies/",
+  "why": "Where caches bite: cold starts, modal behaviour and retry storms behind a cache.",
+  "tags": [
+   "failure",
+   "caching"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 2
+ },
+ {
+  "id": "c5f37f969a",
+  "title": "Avoiding insurmountable queue backlogs",
+  "by": "David Yanacek (page shows 'David', alias dyanacek)",
+  "date": "2019-12-05",
+  "url": "https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/",
+  "why": "Why queues fall behind forever and the patterns that prevent it.",
+  "tags": [
+   "failure",
+   "queues"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "266e614978",
+  "title": "Don’t Build Multi-Agents",
+  "by": "Walden Yan",
+  "date": "2025-06-12",
+  "url": "https://cognition.com/blog/dont-build-multi-agents",
+  "why": "Share full traces and default to a single-threaded agent.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "a89c5859fc",
+  "title": "The Log: What every software engineer should know about real-time data's unifying abstraction",
+  "by": "Jay Kreps",
+  "date": "2013-12-16",
+  "url": "https://web.archive.org/web/20250105192530/https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying",
+  "why": "Jay Kreps on the log as the unifying abstraction for data pipelines and replication (archive copy; the original page is gone).",
+  "tags": [
+   "replication",
+   "streams"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "c62a013104",
+  "title": "Time, Clocks and the Ordering of Events in a Distributed System",
+  "by": "Leslie Lamport",
+  "date": "1978-07-05",
+  "url": "https://www.microsoft.com/en-us/research/publication/time-clocks-ordering-events-distributed-system/",
+  "why": "Time, Clocks and the Ordering of Events: causality and logical clocks, the root of consensus thinking.",
+  "tags": [
+   "replication",
+   "consensus"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 3
+ },
+ {
+  "id": "60e9aaca2a",
+  "title": "Dynamo: Amazon’s highly available key-value store",
+  "by": "Giuseppe DeCandia et al.",
+  "date": "2007",
+  "url": "https://www.amazon.science/publications/dynamo-amazons-highly-available-key-value-store",
+  "why": "Dynamo: consistent hashing, quorums and vector clocks as one design for availability.",
+  "tags": [
+   "replication",
+   "consensus",
+   "datastores"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 3
+ },
+ {
+  "id": "dc95f75e12",
+  "title": "In Search of an Understandable Consensus Algorithm",
+  "by": "Diego Ongaro and John Ousterhout",
+  "date": "2014",
+  "url": "https://www.usenix.org/conference/atc14/technical-sessions/presentation/ongaro",
+  "why": "Raft: the consensus algorithm most systems now use, designed to be understandable.",
+  "tags": [
+   "consensus"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "7a8711ec1b",
+  "title": "Metastable failures in distributed systems",
+  "by": "Nathan Bronson, Abutalib Aghayev, Aleksey Charapko, Timothy Zhu",
+  "date": "2021-06-01",
+  "url": "https://pure.psu.edu/en/publications/metastable-failures-in-distributed-systems/",
+  "why": "A framework for metastable failures: bad states that persist and are rarely predicted, with examples from large systems.",
+  "tags": [
+   "failure",
+   "queues",
+   "rpc-reliability"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "6be937fcc7",
+  "title": "Borg, Omega, and Kubernetes",
+  "by": "Brendan Burns et al.",
+  "date": "2016",
+  "url": "https://research.google/pubs/borg-omega-and-kubernetes/",
+  "why": "Borg, Omega and Kubernetes: lessons learned from three container management systems over a decade.",
+  "tags": [
+   "kubernetes"
+  ],
+  "kind": "classic",
+  "fame": "classic"
+ },
+ {
+  "id": "7d24e5faa2",
+  "title": "Building effective agents",
+  "by": "Erik S. and Barry Zhang (as shown on the page)",
+  "date": "2024-12-19",
+  "url": "https://www.anthropic.com/engineering/building-effective-agents",
+  "why": "Start with the simplest thing; workflows versus agents; invest in tool design.",
+  "tags": [
+   "agents-harness"
+  ],
+  "kind": "classic",
+  "fame": "classic",
+  "points": 543
+ }
+]

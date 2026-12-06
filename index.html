@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bedrock · AI infra, from the surface down</title>
+<meta name="description" content="A one-lane path to AI infra engineering, a reading shelf, and last week's news.">
+<meta name="theme-color" content="#1c1c1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bedrock">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='18' width='20' height='6' rx='2' fill='%23df573a'/%3E%3Crect x='9' y='10' width='14' height='5' rx='2' fill='%23df573a' opacity='.55'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;1,9..144,300;1,9..144,400&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/figures.css">
+<link rel="stylesheet" href="css/descent.css">
+<link rel="stylesheet" href="css/bedrock.css">
+<link rel="stylesheet" href="css/ask.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/evals.css">
+<link rel="stylesheet" href="css/learn.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas class="stage" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="me" href="#surface">Bedrock</a>
+  <div class="top__r"><button class="pill mode" type="button" aria-label="Switch light and dark"><span></span></button></div>
+</header>
+
+<nav class="gauge" aria-label="Depth">
+  <div class="gauge__rail"><i class="gauge__fill"></i><b class="gauge__dot"></b></div>
+  <ol class="gauge__stops"></ol>
+  <output class="gauge__num">0.00</output>
+</nav>
+
+<div class="nudge" aria-hidden="true"><span class="nudge__m"><i></i></span><span class="nudge__t">Scroll for the path</span></div>
+<nav class="ring" aria-label="Browse cards"><button class="ring__b ring__prev" type="button" aria-label="Previous">←</button><div class="ring__mid"><b class="ring__t"></b><span class="ring__bar"><u></u></span><span class="ring__n"></span></div><button class="ring__b ring__next" type="button" aria-label="Next">→</button><small class="ring__h">drag · swipe · ← →</small></nav>
+<div class="caps">
+  <section class="cap cap--0" data-i="0">
+    <p class="kick">Bedrock · AI infra and systems design, one read at a time</p>
+    <h1>From the surface<br>down to bedrock.</h1>
+    <p class="line"><span class="today-k">Next</span><br><b class="today-t">—</b> <span class="today-p"></span></p>
+    <p class="today-row"><button class="ls-btn ls-btn--solid today-go" data-lesson="" type="button">Start reading</button><small class="today-c"></small></p>
+    <p><button class="today-2" type="button" hidden></button></p>
+    <p class="ev-entry" hidden><button type="button" class="ev-entry__b" data-lesson="e00-evals-book"><span class="ev-entry__k">The Evals Book</span><b class="ev-entry__t">Got better, or just different?</b><span class="ev-entry__l">Everything about evals, for someone who has never run one. Ten short chapters.</span><span class="ev-entry__m"></span><i aria-hidden="true">→</i></button></p>
+  </section>
+
+  <section class="cap cap--1" data-i="1">
+    <p class="kick"><b>−1</b> Path</p>
+    <h2>Two lanes, in order.</h2>
+    <p class="lanes" role="group" aria-label="Lane"><button type="button" data-lane="ai">AI infra <small></small></button><button type="button" data-lane="sys">Systems &amp; architecture <small></small></button></p>
+    <p class="line">Each read is five to ten minutes. It opens with what it answers, then simply reads on.</p>
+  </section>
+
+  <section class="cap cap--2" data-i="2">
+    <p class="kick"><b>−2</b> Shelf</p>
+    <h2>Worth your evening.</h2>
+    <p class="line shelf-n">The best engineering writing on infra and AI systems.</p>
+  </section>
+
+  <section class="cap cap--3" data-i="3">
+    <p class="kick"><b>−3</b> Wire</p>
+    <h2>This week, briefly.</h2>
+    <p class="line wire-n">Startups, labs, harnesses, evals, video models.</p>
+  </section>
+
+  <section class="cap cap--4" data-i="4">
+    <p class="kick"><b>−4</b> Bedrock</p>
+    <h2>What you now own.</h2>
+    <p class="line bio own-n"></p>
+    <div class="strata"></div>
+    <p class="foot"><button class="up" type="button">↑ Back to the surface</button></p>
+  </section>
+</div>
+
+<div class="anchors" aria-hidden="true"></div>
+<div class="tip" role="tooltip" hidden></div>
+<div class="flash" role="status" hidden></div>
+
+<div class="reader" hidden>
+  <div class="reader__bar"><button class="reader__x" type="button">← Back<span class="reader__xl"> to the dive</span></button><span class="reader__t"></span><span class="reader__sec"></span><div class="reader__prog"><i></i></div></div>
+  <div class="reader__scroll"><header class="reader__h"><p class="kick"></p><h1></h1><p class="dek"></p></header><div class="reader__body"></div></div>
+</div>
+
+<main class="track" aria-label="Sections">
+  <section id="today"></section><section id="path"></section><section id="shelf"></section><section id="wire"></section><section id="bedrock"></section>
+</main>
+
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

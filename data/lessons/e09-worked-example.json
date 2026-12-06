@@ -1,0 +1,98 @@
+{
+ "id": "e09-worked-example",
+ "part": "evals",
+ "title": "One eval, start to finish",
+ "depth": "book",
+ "verified": true,
+ "promise": "The support bot from chapter 1, taken through the whole loop: a definition of good, a small set, a baseline, one change, an honest comparison, a reading, and watching after launch.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "p",
+   "html": "Every number below is made up to show the method. Follow the steps, not the figures."
+  },
+  {
+   "t": "refresh",
+   "term": "the loop",
+   "from": "e04-loop",
+   "html": "Define success before you look, build a small set from real failures, take a baseline, change one thing, compare with the noise in mind, and read the transcripts. Then ship, keep watching, and fold new failures back into the set."
+  },
+  {
+   "t": "refresh",
+   "term": "sign test, p",
+   "from": "e07-statistics",
+   "html": "The sign test counts the tasks where the new version won and lost; if nothing changed, each task would be a coin flip. p is the chance of that many wins from coin flips alone, and below 0.05 you call it."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "The symptom",
+     "Customers complain that the support bot gives wrong answers on refund rules. Nobody knows how often."
+    ],
+    [
+     "Define good first",
+     "Written before any test: the answer follows the refund policy (a code check against the policy table), never invents a deadline, and a judge rates the tone as polite. Ship if policy is followed on at least 36 of 40 tasks."
+    ],
+    [
+     "A small set",
+     "40 tasks taken from real tickets, including 10 hard policy cases. Frozen."
+    ],
+    [
+     "Baseline",
+     "3 trials per task. The current bot follows the policy on all three trials in 29 of 40 tasks."
+    ],
+    [
+     "Change one thing",
+     "Put the policy table into the prompt. Nothing else changes."
+    ],
+    [
+     "Compare",
+     "Now 36 of 40. Task by task: 8 tasks got better, 1 got worse, the rest stayed the same. A sign test on 8 wins against 1 loss gives p = 0.020, well under 0.05, so luck is an unlikely explanation."
+    ],
+    [
+     "Read the transcripts",
+     "The one task that got worse: a customer asked about delivery, and the bot now recites refund rules at them. It goes into the set as a new task."
+    ],
+    [
+     "Check the judge",
+     "Two people grade the tone of 30 answers the judge also graded. The judge agrees with them about as often as they agree with each other, so the tone score can be trusted for now."
+    ],
+    [
+     "Ship and watch",
+     "Online, a code check compares each refund decision with the policy on every chat. An alert fires only if more than 5% of at least 200 chats in a day break policy."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Notice what made each step trustworthy: a bar written in advance, a frozen set, several trials, a comparison task by task, a reading of the failure, a judge checked against people, and a watch after launch. Leave any one out and the same numbers could have fooled the team."
+  }
+ ],
+ "sources": [],
+ "minutes": 2,
+ "chapter": 9,
+ "kick": "worked example",
+ "line": "The support bot from chapter 1, taken through the whole loop: a definition of good, a small set, a baseline, one change, an honest comparison, a reading, and watching after launch.",
+ "cards": [
+  {
+   "q": "In the worked example, what made the improvement believable?",
+   "a": "A bar written in advance, a frozen set, several trials, a task-by-task comparison with a sign test, a reading of the failure, a judge checked against people, and a watch after launch."
+  },
+  {
+   "q": "Why does a task only count as passing when the bot follows the policy on all three trials?",
+   "a": "Each customer gets one try, so consistency is what matters. That is pass^k thinking applied to a single task."
+  },
+  {
+   "q": "The one task that got worse went into the set. Why?",
+   "a": "It was a new, real failure: the bot reciting refund rules at a delivery question. Adding it means every future change is tested against it."
+  },
+  {
+   "q": "Why does the online alert need both a share and a minimum number of chats?",
+   "a": "The share says what counts as a real problem; the minimum stops a handful of chats from waking someone up."
+  }
+ ],
+ "terms": []
+}

@@ -1,0 +1,342 @@
+{
+ "id": "l03-kv-cache",
+ "part": "llm-math",
+ "title": "The KV cache",
+ "depth": "deep",
+ "verified": true,
+ "promise": "The memory that grows with every word, and the real reason one GPU can only serve so many people at once.",
+ "tags": [
+  "kv-cache",
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "Llama 2 7B, 16-bit. Roughly how much KV cache does <strong>one token</strong> of conversation take?",
+   "opts": [
+    {
+     "html": "About 4 KB, about the size of the word as text",
+     "correct": false
+    },
+    {
+     "html": "About 0.5 MB",
+     "correct": true
+    },
+    {
+     "html": "About 14 MB, a thousandth of the model",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Bytes per token = 2 (a key and a value) × layers × model width × bytes per number = 2 × 32 × 4,096 × 2 = 524,288 bytes, about 0.5 MB. A 4,096-token conversation is therefore about 2 GB, which is the figure <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA gives</a> for this model.",
+    "One token of text is a few bytes. The model's memory of that token is about a hundred thousand times bigger, and it stays as long as the conversation does."
+   ]
+  },
+  {
+   "q": "A team serves a 7B model on an 80 GB H100 and wants more users at once. What runs out first?",
+   "opts": [
+    {
+     "html": "Compute: each user needs their own slice of TFLOPS",
+     "correct": false
+    },
+    {
+     "html": "Memory for KV caches: the weights take 14 GB, and every active conversation needs its own cache next to them",
+     "correct": true
+    },
+    {
+     "html": "Network bandwidth to the users",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "After 14 GB of weights there's about 60 GB to spare. At 2 GB per full 4,096-token conversation, that's about 30 of them at once, far below the ~295 per step it would take to make an H100 compute-bound (from Why GPUs, and what they're bad at).",
+    "So the GPU still has math to spare, and you can't add users because there's nowhere to keep their caches. Almost every serving trick in the next part attacks this: paging, storing the cache in fewer bits, sharing prefixes, fewer key-value heads."
+   ]
+  },
+  {
+   "q": "Before vLLM (a popular open-source serving engine), serving systems reserved cache memory for each request up front. How much of that reserved memory actually held tokens?",
+   "opts": [
+    {
+     "html": "Most of it, around 90%",
+     "correct": false
+    },
+    {
+     "html": "About half",
+     "correct": false
+    },
+    {
+     "html": "Only about 20 to 38%",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/2309.06180\">The vLLM paper</a> measured existing systems and found that only 20.4% to 38.2% of KV cache memory stored actual token states. The rest was reserved for tokens that might come (the maximum length), or lost to gaps between requests.",
+    "Their fix, PagedAttention, stores the cache in small fixed blocks (16 tokens by default), the way an operating system pages memory. It gets its own lesson."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "A team's assistant works beautifully in testing. In production, under modest traffic, the serving engine starts queueing requests while the GPU's compute sits mostly idle. A second GPU doubles capacity, and doubles the bill.",
+    "The thing that ran out isn't on the usual dashboards. It's the model's memory of every conversation in flight. Once you can size it in your head, you can predict how many users a GPU will hold before you buy it."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Why the model needs a memory at all"
+  },
+  {
+   "t": "p",
+   "html": "A language model writes one token at a time, and each new token has to look back at every token before it to decide what matters. That look-back is called <strong>attention</strong>."
+  },
+  {
+   "t": "p",
+   "html": "At every layer, each past token leaves two vectors, two lists of numbers: a <strong>key</strong> and a <strong>value</strong>. The new token brings a <strong>query</strong>, what it's looking for, and compares it against every key. Where they match, the past token's value is the information passed on."
+  },
+  {
+   "t": "p",
+   "html": "Recomputing those vectors for the whole history on every step would mean redoing the entire conversation each time a token comes out. So engines compute each token's keys and values once and keep them: the <strong>KV cache</strong>."
+  },
+  {
+   "t": "p",
+   "html": "If you've used Python's <code>functools.cache</code>, it's the same idea at enormous scale: you trade memory to avoid repeated work. The difference is that this memo grows with every token, and it's private to each conversation."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Each past word keeps a key and a value at every layer; the new word reads all of them and adds its own\" style=\"color:var(--ink)\"><rect x=\"96.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"96.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"141.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><text x=\"116.5\" y=\"50\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".55\">K</text><text x=\"161.5\" y=\"50\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".55\">V</text><text x=\"139.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">The</text><rect x=\"202.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"202.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"247.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><text x=\"245.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">cache</text><rect x=\"308.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"308.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"353.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><text x=\"351.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">holds</text><rect x=\"414.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"414.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"459.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><text x=\"457.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">every</text><rect x=\"520.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"520.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><rect x=\"565.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.16\"/><text x=\"563.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">past</text><rect x=\"626.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"60\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"80\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"100\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"120\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"140\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"160\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"180\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"626.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><rect x=\"671.0\" y=\"200\" width=\"41.0\" height=\"15\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"/><text x=\"669.0\" y=\"246\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"var(--acc)\">word</text><text x=\"82\" y=\"68\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">layer 1</text><text x=\"82\" y=\"211\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">…32</text><path d=\"M96 272 H606\" stroke=\"currentColor\" stroke-opacity=\".45\"/><text x=\"351.0\" y=\"292\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\" fill-opacity=\".8\">kept in GPU memory, read again for every new word</text><path d=\"M626 272 H712\" stroke=\"var(--acc)\"/><text x=\"669.0\" y=\"292\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"var(--acc)\">computed once, added</text></svg>",
+   "caption": "Producing the next word: the keys (K) and values (V) of every earlier word, at every layer, are read from GPU memory; only the newest word's are computed. Llama 2 7B has 32 layers (8 shown)."
+  },
+  {
+   "t": "h2",
+   "text": "Sizing it in ten seconds"
+  },
+  {
+   "t": "p",
+   "html": "The formula <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">NVIDIA gives</a> is worth memorising as a sentence: <strong>two</strong> (a key and a value), times the <strong>number of layers</strong>, times the <strong>width of the keys</strong>, times the <strong>bytes per number</strong>. That's per token. Multiply by tokens per conversation, then by the number of conversations in flight."
+  },
+  {
+   "t": "p",
+   "html": "The width of the keys needs one more word. Models split attention into several parallel look-ups called <strong>heads</strong>, each with its own keys, so the width is the number of heads times each head's size."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Model",
+    "Per token",
+    "One long request",
+    "Source's numbers"
+   ],
+   "rows": [
+    [
+     "Llama 2 7B, 16-bit",
+     "0.5 MB",
+     "~2 GB at 4,096 tokens",
+     "2 × 32 layers × 4,096 × 2 bytes"
+    ],
+    [
+     "OPT-13B, 16-bit",
+     "800 KB",
+     "up to 1.6 GB at 2,048 tokens",
+     "2 × 40 layers × 5,120 × 2 bytes"
+    ],
+    [
+     "Llama 3 70B, 8-bit",
+     "160 kB",
+     "5.3 GB at 32,768 tokens",
+     "2 × 8 KV heads × 128 × 80 layers × 1 byte"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Look at the last row. A model ten times bigger has a <em>smaller</em> cache per token, and two choices explain it. It stores the cache in 8-bit numbers instead of 16. And it uses <strong>grouped-query attention</strong>: <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/applied-inference/\">only 8 key-value heads</a>, each shared by several query heads, so the width of the keys is 8 × 128 rather than the full model width."
+  },
+  {
+   "t": "p",
+   "html": "Architecture choices like this show up directly as how many users fit."
+  },
+  {
+   "t": "quiz",
+   "q": "A user's conversation grows from 1,000 tokens to 8,000. Nothing else changes. What happens to that conversation's KV cache?",
+   "opts": [
+    {
+     "html": "It stays the same: the cache is per model, not per conversation",
+     "correct": false
+    },
+    {
+     "html": "It grows 8×: the cache is linear in tokens",
+     "correct": true
+    },
+    {
+     "html": "It grows 64×: attention is quadratic",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each token adds the same fixed amount, so 8× the tokens means 8× the cache. For Llama 2 7B, about 0.5 GB becomes about 4 GB, for that one user.",
+    "The quadratic part of attention is the compute when you process the whole prompt at once. The cache itself grows in a straight line, but it's a steep line, and long-context features and agent loops ride it up fast."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The real limit on users"
+  },
+  {
+   "t": "refresh",
+   "term": "Batching and the ridge point",
+   "from": "m01-why-gpus",
+   "html": "One read of the weights serves every conversation in the batch. On an H100 it takes about 295 tokens per step before math, not memory, becomes the limit."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 250\" role=\"img\" aria-label=\"80 GB: 14 GB of weights, about 30 full-length conversations of KV cache, the rest headroom\" style=\"color:var(--ink)\"><rect x=\"40\" y=\"70\" width=\"680\" height=\"56\" rx=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".3\"/><rect x=\"40\" y=\"70\" width=\"119.0\" height=\"56\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".55\"><title>Weights: 7B × 2 bytes = 14 GB</title></rect><text x=\"99.5\" y=\"103.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"var(--bg)\">WEIGHTS</text><rect x=\"161.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 1: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"178.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 2: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"195.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 3: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"212.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 4: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"229.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 5: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"246.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 6: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"263.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 7: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"280.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 8: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"297.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 9: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"314.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 10: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"331.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 11: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"348.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 12: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"365.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 13: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"382.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 14: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"399.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 15: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"416.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 16: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"433.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 17: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"450.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 18: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"467.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 19: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"484.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 20: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"501.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 21: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"518.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 22: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"535.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 23: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"552.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 24: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"569.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 25: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"586.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 26: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"603.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 27: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"620.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 28: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"637.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.85\"><title>Conversation 29: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><rect x=\"654.0\" y=\"76\" width=\"14.0\" height=\"44\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"0.6\"><title>Conversation 30: 4,096 tokens × 0.5 MB ≈ 2 GB</title></rect><text x=\"159.0\" y=\"56\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\".7\">14 GB</text><text x=\"414.0\" y=\"56\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"var(--acc)\">30 conversations × 2 GB of KV cache</text><text x=\"694.5\" y=\"56\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\" fill-opacity=\".6\">headroom</text><text x=\"40.0\" y=\"150\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">0 GB</text><text x=\"210.0\" y=\"150\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">20 GB</text><text x=\"380.0\" y=\"150\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">40 GB</text><text x=\"550.0\" y=\"150\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">60 GB</text><text x=\"720.0\" y=\"150\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">80 GB</text><text x=\"380.0\" y=\"228\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" letter-spacing=\"1\" fill=\"currentColor\" fill-opacity=\".7\">LLAMA 2 7B · FP16 · 4,096-TOKEN CONVERSATIONS · ONE H100</text></svg>",
+   "caption": "A napkin budget, derived from the numbers above: 14 GB of weights, and the rest of the card holds about 30 full-length conversations. The real engine also needs room for activations and its own overhead, which is why some headroom is left."
+  },
+  {
+   "t": "p",
+   "html": "Batching makes generation cheap because one read of the weights serves every user in the batch. This lesson shows the bill. Every user in that batch brings their own KV cache, and it has to sit in the same 80 GB as the weights. On this napkin, an H100 runs out of memory at about 30 long conversations, while its compute would happily take ten times that."
+  },
+  {
+   "t": "p",
+   "html": "That's why the ideas in the serving part of this path matter so much. Each one attacks this budget:"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Paging",
+     "stops memory being reserved for tokens that never arrive. <a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/2309.06180\">vLLM's PagedAttention</a> stores the cache in small blocks, 16 tokens by default."
+    ],
+    [
+     "Quantizing the cache",
+     "storing it in 8-bit numbers instead of 16 halves it."
+    ],
+    [
+     "Sharing a prefix",
+     "one long system prompt used by every user is stored once instead of once per user."
+    ],
+    [
+     "Shorter contexts",
+     "a product decision that turns directly into users per GPU."
+    ]
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "KV cache per token = 2 × layers × (KV heads × head size) × bytes per number: about 0.5 MB for Llama 2 7B in 16-bit.",
+    "It grows in a straight line with tokens, and every conversation has its own.",
+    "On one H100 with a 7B model, about 30 long conversations fill the memory while the compute could take about ten times that.",
+    "Grouped-query attention, 8-bit caches, paging and shared prefixes all buy more users per GPU."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A product manager wants to raise the context limit from 8k to 128k tokens \"because the model supports it\". What do you say about serving cost?",
+   "points": [
+    "The KV cache is linear in tokens: a conversation that actually uses 128k needs 16× the cache of one at 8k.",
+    "GPU memory is fixed, so long conversations directly cut how many users fit on each GPU, and the cost per user rises to match.",
+    "Ask how many conversations will really go long. Most won't, and paging means short ones don't pay for the limit. The risk is the heavy tail."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next deep dive: attention's bill, why its cost grows with context, and how FlashAttention made it cheaper without changing the math."
+  }
+ ],
+ "line": "\"We're not out of GPU compute, we're out of KV cache. Each long conversation holds gigabytes, so concurrency is a memory budget: weights first, then caches.\"",
+ "miss": [
+  "KV cache bytes per token = 2 × layers × (KV heads × head size) × bytes per number. Use KV heads, not query heads, for models with grouped-query attention.",
+  "It's linear in tokens and per conversation, so long context and many users multiply together.",
+  "On a single GPU, memory for caches usually caps the batch long before compute does.",
+  "Without paging, most reserved cache memory is wasted: only 20.4% to 38.2% held real tokens in the vLLM paper's measurements."
+ ],
+ "sources": [
+  {
+   "title": "Mastering LLM techniques: inference optimization",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+   "note": "The per-token formula; Llama 2 7B, 16-bit, batch 1: 1 × 4096 × 2 × 32 × 4096 × 2 bytes, ~2 GB."
+  },
+  {
+   "title": "Efficient memory management for LLM serving with PagedAttention",
+   "by": "Kwon et al. (vLLM)",
+   "url": "https://ar5iv.labs.arxiv.org/html/2309.06180",
+   "note": "OPT-13B: 800 KB per token, up to 1.6 GB per request; only 20.4%–38.2% of KV memory used in existing systems; default block size 16."
+  },
+  {
+   "title": "Serving LLaMA 3-70B (Scaling book, applied inference)",
+   "by": "Google DeepMind authors",
+   "url": "https://jax-ml.github.io/scaling-book/applied-inference/",
+   "note": "8 KV heads: 2 × 8 × 128 × 80 = 160 kB per token in int8; 5.3 GB per 32k-token sequence."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does a model keep a KV cache at all?",
+   "a": "Each new token attends to every earlier one. Keeping each token's keys and values avoids recomputing the whole conversation on every step."
+  },
+  {
+   "q": "How do you size the KV cache for one token?",
+   "a": "2 × layers × (KV heads × head size) × bytes per number. For Llama 2 7B in 16-bit that's about 0.5 MB."
+  },
+  {
+   "q": "Why does Llama 3 70B hold less cache per token than Llama 2 7B?",
+   "a": "It uses grouped-query attention, with only 8 key-value heads, and stores the cache in 8-bit. Both shrink the width in the formula."
+  },
+  {
+   "q": "A conversation grows from 1,000 to 8,000 tokens. What happens to its KV cache?",
+   "a": "It grows 8×, because the cache is linear in tokens. The quadratic part of attention is compute, not cache size."
+  },
+  {
+   "q": "On one GPU, what usually caps the number of users at once?",
+   "a": "Memory for KV caches, since every conversation needs its own beside the weights. An H100 with a 7B model fills up at about 30 long chats while its compute could take far more."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "attention",
+   "term": "Attention",
+   "def": "The step where each new token looks back at every earlier token to decide what matters.",
+   "aka": [
+    "self-attention"
+   ]
+  },
+  {
+   "slug": "key-value",
+   "term": "Keys, values and queries",
+   "def": "The vectors attention works with: a new token's query is compared against each past token's key, and matching tokens pass on their value.",
+   "aka": [
+    "keys and values",
+    "query, key and value"
+   ]
+  },
+  {
+   "slug": "attention-head",
+   "term": "Attention head",
+   "def": "One of several parallel look-ups attention is split into, each with its own keys and values.",
+   "aka": [
+    "attention heads",
+    "KV heads"
+   ]
+  },
+  {
+   "slug": "grouped-query-attention",
+   "term": "Grouped-query attention",
+   "def": "Sharing each key-value head among several query heads, which shrinks the KV cache per token.",
+   "aka": [
+    "GQA"
+   ]
+  },
+  {
+   "slug": "pagedattention",
+   "term": "PagedAttention",
+   "def": "vLLM's way of storing the KV cache in small fixed blocks, like operating-system pages, so memory isn't reserved for tokens that never come.",
+   "aka": [
+    "paged attention",
+    "paged KV cache"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,392 @@
+{
+ "id": "l02-memory-of-a-model",
+ "part": "llm-math",
+ "title": "How much memory a model needs",
+ "depth": "deep",
+ "verified": true,
+ "promise": "From a parameter count, say in ten seconds whether it fits on one GPU, to serve and to train. The two answers are eight times apart.",
+ "tags": [
+  "llm-math",
+  "gpu-basics",
+  "training-parallelism",
+  "fine-tuning"
+ ],
+ "gut": [
+  {
+   "q": "You want to serve a <strong>70B</strong> model in 16-bit. How much memory do the weights alone need?",
+   "opts": [
+    {
+     "html": "About 70 GB: one byte per parameter",
+     "correct": false
+    },
+    {
+     "html": "About 140 GB: two bytes per parameter, so not one 80 GB GPU",
+     "correct": true
+    },
+    {
+     "html": "About 35 GB",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "16-bit means 2 bytes per number, and every parameter is a number: 70 billion × 2 bytes = 140 GB. That's more than one H100's 80 GB, before a single conversation's KV cache.",
+    "70 GB is the same model in 8-bit, and 35 GB is 4-bit. Picking the number format is the first memory decision you make."
+   ]
+  },
+  {
+   "q": "You train a model with the Adam optimizer (the standard algorithm that updates the weights) in mixed precision: math in 16-bit, with a 32-bit copy of the weights kept on the side. How many bytes per parameter does the model's state take, before anything else?",
+   "opts": [
+    {
+     "html": "2: the same as serving",
+     "correct": false
+    },
+    {
+     "html": "4: weights plus gradients",
+     "correct": false
+    },
+    {
+     "html": "16",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/1910.02054\">The ZeRO paper</a> does the sum: 2 bytes of 16-bit weights, 2 of 16-bit gradients, and 12 of optimizer state (a 32-bit copy of the weights plus Adam's momentum and variance, 4 bytes each). That's 16 bytes per parameter.",
+    "Their example: GPT-2 with 1.5 billion parameters needs at least 24 GB for this state, against 3 GB for the 16-bit weights alone."
+   ]
+  },
+  {
+   "q": "Can you fine-tune a 65B model on a single 48 GB GPU?",
+   "opts": [
+    {
+     "html": "No: at 16 bytes a parameter that's about a terabyte",
+     "correct": false
+    },
+    {
+     "html": "Yes: freeze the base model in 4-bit and train only small adapter matrices",
+     "correct": true
+    },
+    {
+     "html": "Only by streaming the weights from CPU memory",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "That's QLoRA. The base model is frozen and stored in 4-bit numbers, and training only changes small add-on matrices called adapters (LoRA). <a class=\"src\" href=\"https://arxiv.org/abs/2305.14314\">The paper's abstract</a>: it reduces memory enough to fine-tune a 65B model on a single 48 GB GPU.",
+    "The 16-byte rule applies to what you train. Train fewer parameters and the bill shrinks with them."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "\"We have two H100s. Can we fine-tune the 70B model on them?\" Three people answer at once: yes, no, and it depends. All three are right, because they're quoting three different memory bills.",
+    "This lesson gives you all three bills: serving, full training, and cheap fine-tuning. Each one is a single multiplication you can do before the meeting ends."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Bytes per parameter is the whole game"
+  },
+  {
+   "t": "refresh",
+   "term": "Weights",
+   "from": "k01-one-call",
+   "html": "The billions of learned numbers that make up a model; each one is a parameter. In 16-bit each takes 2 bytes, so a 7B model is 14 GB."
+  },
+  {
+   "t": "p",
+   "html": "A model is a long list of numbers: its <strong>parameters</strong>. \"7B\" means seven billion of them. Memory is that count times the bytes each number takes."
+  },
+  {
+   "t": "p",
+   "html": "The <strong>number format</strong> sets the bytes: <strong>32-bit</strong> is 4 bytes, <strong>16-bit</strong> (fp16 or bf16) is 2, <strong>8-bit</strong> is 1, <strong>4-bit</strong> is half a byte. So a 7B model is 14 GB in 16-bit and 3.5 GB in 4-bit. Same model, a quarter of the memory, with some quality cost that gets its own lesson."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Weights only",
+    "16-bit",
+    "8-bit",
+    "4-bit"
+   ],
+   "rows": [
+    [
+     "7B",
+     {
+      "html": "14 GB",
+      "cls": ""
+     },
+     {
+      "html": "7 GB",
+      "cls": ""
+     },
+     {
+      "html": "3.5 GB",
+      "cls": ""
+     }
+    ],
+    [
+     "13B",
+     {
+      "html": "26 GB",
+      "cls": ""
+     },
+     {
+      "html": "13 GB",
+      "cls": ""
+     },
+     {
+      "html": "6.5 GB",
+      "cls": ""
+     }
+    ],
+    [
+     "70B",
+     {
+      "html": "140 GB",
+      "cls": "mute"
+     },
+     {
+      "html": "70 GB",
+      "cls": "mute"
+     },
+     {
+      "html": "35 GB",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Faded cells don't fit on one 80 GB GPU once you add <a class=\"src\" href=\"https://blog.eleuther.ai/transformer-math/\">EleutherAI's rule of thumb</a> for serving: total memory is about <strong>1.2 × the weights</strong>, the extra being working memory while the model runs. That rule leaves out the KV cache, and the next deep dive shows the cache is what decides how many users fit. So \"fits\" here means the model loads. It doesn't mean it serves anyone well."
+  },
+  {
+   "t": "h2",
+   "text": "One real budget: weights plus caches"
+  },
+  {
+   "t": "refresh",
+   "term": "KV cache",
+   "from": "k01-one-call",
+   "html": "The keys and values a model keeps for every past token of every conversation. It grows with each token and sits in GPU memory beside the weights."
+  },
+  {
+   "t": "p",
+   "html": "Here's <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/applied-inference/\">the scaling book's worked example</a>, which puts weights and caches in one budget: <strong>Llama 3 70B</strong>, everything in 8-bit, serving <strong>32 conversations of 8,192 tokens</strong>."
+  },
+  {
+   "t": "p",
+   "html": "The weights are 70 GB (one byte each). The KV cache is 160 kB per token (the next deep dive, The KV cache, shows where that comes from) × 8,192 tokens × 32 conversations ≈ 41.9 GB. Total: about <strong>112 GB</strong>."
+  },
+  {
+   "t": "p",
+   "html": "Two things to notice. First, the caches are already more than half the size of the weights, at a modest 32 users. Second, 112 GB doesn't fit on one 80 GB H100, so even this 8-bit setup has to span two GPUs."
+  },
+  {
+   "t": "p",
+   "html": "Splitting a model across GPUs is its own lesson, and it brings NVLink, the fast link between GPUs in one box, into the bill. When someone quotes you \"the model is 70 GB\", the right reply is: <em>for how many users, at what context length?</em>"
+  },
+  {
+   "t": "h2",
+   "text": "Why training is eight times hungrier"
+  },
+  {
+   "t": "p",
+   "html": "Serving only needs the weights. Training needs everything required to <em>change</em> them, and the optimizer (Adam, the standard algorithm that updates the weights) keeps notes of its own. <a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/1910.02054\">The ZeRO paper</a> counts four things per parameter:"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Weights, 2 bytes",
+     "The model itself in 16-bit, as in serving."
+    ],
+    [
+     "Gradient, 2 bytes",
+     "Which way, and how far, to nudge each weight on this step."
+    ],
+    [
+     "32-bit copy, 4 bytes",
+     "A full-precision copy of every weight, because tiny nudges get lost if you add them to 16-bit numbers. Doing the math in 16-bit while keeping this copy is called <strong>mixed precision</strong>."
+    ],
+    [
+     "Momentum and variance, 4 + 4 bytes",
+     "Adam's running averages of each weight's gradients and of their squares."
+    ]
+   ]
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Serving needs 2 bytes per parameter; training with Adam in mixed precision needs 16\" style=\"color:var(--ink)\"><text x=\"202\" y=\"61.0\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Serving, 16-bit</text><text x=\"202\" y=\"81.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"var(--acc)\" fill-opacity=\"1\">2 bytes · 7B → 14 GB</text><rect x=\"220\" y=\"50\" width=\"26\" height=\"26\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.9\"><title>weights: 2 bytes per parameter</title></rect><rect x=\"249\" y=\"50\" width=\"26\" height=\"26\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.9\"><title>weights: 2 bytes per parameter</title></rect><text x=\"202\" y=\"181.0\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Training, Adam</text><text x=\"202\" y=\"201.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.75\">16 bytes · 7B → 112 GB</text><rect x=\"220\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.9\"><title>weights: 2 bytes per parameter</title></rect><rect x=\"249\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"0.9\"><title>weights: 2 bytes per parameter</title></rect><text x=\"247.5\" y=\"216\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">weights</text><text x=\"247.5\" y=\"232\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">2 B</text><rect x=\"286\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.3\"><title>gradients: 2 bytes per parameter</title></rect><rect x=\"315\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.3\"><title>gradients: 2 bytes per parameter</title></rect><text x=\"313.5\" y=\"216\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">gradients</text><text x=\"313.5\" y=\"232\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">2 B</text><rect x=\"352\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.38\"><title>fp32 copy: 4 bytes per parameter</title></rect><rect x=\"381\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.38\"><title>fp32 copy: 4 bytes per parameter</title></rect><rect x=\"410\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.38\"><title>fp32 copy: 4 bytes per parameter</title></rect><rect x=\"439\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.38\"><title>fp32 copy: 4 bytes per parameter</title></rect><text x=\"408.5\" y=\"216\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">fp32 copy</text><text x=\"408.5\" y=\"232\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">4 B</text><rect x=\"476\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.45999999999999996\"><title>momentum: 4 bytes per parameter</title></rect><rect x=\"505\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.45999999999999996\"><title>momentum: 4 bytes per parameter</title></rect><rect x=\"534\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.45999999999999996\"><title>momentum: 4 bytes per parameter</title></rect><rect x=\"563\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.45999999999999996\"><title>momentum: 4 bytes per parameter</title></rect><text x=\"532.5\" y=\"216\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">momentum</text><text x=\"532.5\" y=\"232\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">4 B</text><rect x=\"600\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.54\"><title>variance: 4 bytes per parameter</title></rect><rect x=\"629\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.54\"><title>variance: 4 bytes per parameter</title></rect><rect x=\"658\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.54\"><title>variance: 4 bytes per parameter</title></rect><rect x=\"687\" y=\"170\" width=\"26\" height=\"26\" rx=\"4\" fill=\"currentColor\" fill-opacity=\"0.54\"><title>variance: 4 bytes per parameter</title></rect><text x=\"656.5\" y=\"216\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">variance</text><text x=\"656.5\" y=\"232\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".45\">4 B</text><text x=\"380.0\" y=\"286\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" letter-spacing=\"1\" fill=\"currentColor\" fill-opacity=\".6\">ONE SQUARE = ONE BYTE PER PARAMETER · ACTIVATIONS AND KV CACHE COME ON TOP</text></svg>",
+   "caption": "Bytes per parameter, from the ZeRO paper's accounting for mixed-precision Adam: 2 + 2 + 12 = 16. Serving in 16-bit needs only the first two."
+  },
+  {
+   "t": "quiz",
+   "q": "Full training of a 70B model with Adam. How many 80 GB GPUs does it take to <em>hold</em> the model state alone, before any activations?",
+   "opts": [
+    {
+     "html": "2: 140 GB of weights",
+     "correct": false
+    },
+    {
+     "html": "At least 14: 70B × 16 bytes = 1.12 TB",
+     "correct": true
+    },
+    {
+     "html": "1, if you use 4-bit",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "70 billion × 16 bytes = 1,120 GB, and 1,120 ÷ 80 = 14 GPUs' worth of memory, only to hold the state. <strong>Activations</strong>, the intermediate results kept for the backward pass that computes the gradients, come on top and grow with batch size and sequence length.",
+    "No single GPU can hold that, so the state has to be split across GPUs. The drawer below shows how."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "How the training state gets split across GPUs",
+   "paras": [
+    "ZeRO and PyTorch's FSDP split the state into pieces, one per GPU: first the optimizer state, then the gradients, then the weights. <a class=\"src\" href=\"https://ar5iv.labs.arxiv.org/html/1910.02054\">Per the ZeRO paper</a>, that cuts each GPU's share by up to 4×, 8×, and the number of GPUs.",
+    "The price is network traffic: GPUs have to swap pieces as they train. The training part of this path is about the cost of that splitting."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Three ways to shrink the bill"
+  },
+  {
+   "t": "take",
+   "title": "Pick by job",
+   "items": [
+    "<strong>Serving: smaller numbers.</strong> 8-bit halves the weights and 4-bit quarters them. You trade a little quality for memory you can spend on more users' KV caches.",
+    "<strong>Full training: split the state.</strong> Spread the 16 bytes per parameter across GPUs (the drawer above shows how), and pay for it in network traffic between them.",
+    "<strong>Fine-tuning: train less.</strong> LoRA trains small adapter matrices instead of the whole model. QLoRA also freezes the base model in 4-bit, which is how a 65B model fine-tunes on one 48 GB GPU."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Back to the meeting: \"We have two H100s. Can we fine-tune the 70B model?\" Give the three-part answer.",
+   "points": [
+    "Full fine-tuning: no. 70B × 16 bytes is about 1.1 TB of state, against 160 GB across two cards.",
+    "LoRA on a 16-bit base: the frozen weights alone are 140 GB, which only fits by sharding across both cards with little room left for activations. Tight at best.",
+    "QLoRA: yes, comfortably. A 4-bit base is about 35 GB, and the paper fits a 65B model on a single 48 GB GPU."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next deep dive: the KV cache, the memory that grows with every word and decides how many people one GPU can serve."
+  }
+ ],
+ "line": "\"Serving costs about 2 bytes a parameter, full training about 16. So a model we can serve on one GPU can still need a small cluster to train, and LoRA is how we avoid that.\"",
+ "miss": [
+  "Mixed-precision Adam training is 16 bytes per parameter of model state (ZeRO's 2 + 2 + 12), before activations.",
+  "The 1.2× inference rule of thumb ignores the KV cache, which decides how many users you can serve.",
+  "\"It fits\" and \"it serves well\" are different questions. Leftover memory is user capacity.",
+  "Fine-tuning memory follows what you train: LoRA and QLoRA cut it by training adapters on a frozen base."
+ ],
+ "sources": [
+  {
+   "title": "ZeRO: memory optimizations toward training trillion parameter models",
+   "by": "Rajbhandari et al.",
+   "url": "https://ar5iv.labs.arxiv.org/html/1910.02054",
+   "note": "Mixed-precision Adam has K = 12; 2Ψ + 2Ψ + KΨ = 16Ψ bytes; GPT-2 1.5B needs at least 24 GB versus 3 GB of fp16 parameters; stages cut model-state memory by up to 4x, 8x and N_d."
+  },
+  {
+   "title": "Transformer math 101",
+   "by": "EleutherAI",
+   "url": "https://blog.eleuther.ai/transformer-math/",
+   "note": "Inference overhead ≤ 20%: Total Memory ≈ 1.2 × Model Memory."
+  },
+  {
+   "title": "Serving LLaMA 3-70B (Scaling book, applied inference)",
+   "by": "Google DeepMind authors",
+   "url": "https://jax-ml.github.io/scaling-book/applied-inference/",
+   "note": "int8, batch 32 at 8,192 tokens: KV 160e3 × 8192 × 32 = 41.9e9 bytes; total 41.9e9 + 70e9 = 112 GB."
+  },
+  {
+   "title": "QLoRA: efficient finetuning of quantized LLMs",
+   "by": "Dettmers et al.",
+   "url": "https://arxiv.org/abs/2305.14314",
+   "note": "Fine-tunes a 65B parameter model on a single 48GB GPU."
+  }
+ ],
+ "cards": [
+  {
+   "q": "How do you size a model's weights in ten seconds?",
+   "a": "Parameters times bytes per number: 2 in 16-bit, 1 in 8-bit, half in 4-bit. A 70B model is 140 GB in 16-bit."
+  },
+  {
+   "q": "Why does training take about 16 bytes per parameter when serving takes 2?",
+   "a": "Training also keeps gradients, a 32-bit copy of the weights and Adam's momentum and variance. ZeRO's sum is 2 + 2 + 12 = 16."
+  },
+  {
+   "q": "Why is \"the model fits\" not the same as \"the model serves well\"?",
+   "a": "Fitting only means the weights load. Every user's KV cache needs memory too, so what's left after the weights is your user capacity."
+  },
+  {
+   "q": "How does QLoRA fine-tune a 65B model on one 48 GB GPU?",
+   "a": "It freezes the base model in 4-bit and trains only small adapter matrices. The 16-byte bill applies only to what you train."
+  },
+  {
+   "q": "Llama 3 70B in 8-bit, 32 conversations of 8,192 tokens: does it fit on one 80 GB GPU?",
+   "a": "No. 70 GB of weights plus about 42 GB of KV cache is about 112 GB, so it needs two GPUs."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "number-format",
+   "term": "Number format",
+   "def": "How many bits each number in a model takes (32, 16, 8 or 4), which sets its bytes per parameter.",
+   "aka": [
+    "fp32",
+    "fp16",
+    "bf16",
+    "int8",
+    "int4"
+   ]
+  },
+  {
+   "slug": "gradient",
+   "term": "Gradient",
+   "def": "For each weight, which way and how far to nudge it on a training step.",
+   "aka": [
+    "gradients"
+   ]
+  },
+  {
+   "slug": "optimizer-state",
+   "term": "Optimizer state",
+   "def": "The notes the optimizer keeps per weight; for Adam, a 32-bit copy plus running averages of gradients (momentum) and their squares (variance).",
+   "aka": [
+    "Adam optimizer state"
+   ]
+  },
+  {
+   "slug": "mixed-precision",
+   "term": "Mixed precision",
+   "def": "Training with the math in 16-bit while keeping a 32-bit copy of the weights so small updates aren't lost.",
+   "aka": [
+    "mixed-precision training"
+   ]
+  },
+  {
+   "slug": "activations",
+   "term": "Activations",
+   "def": "The intermediate results kept during training for the backward pass; they grow with batch size and sequence length.",
+   "aka": [
+    "activation memory"
+   ]
+  },
+  {
+   "slug": "lora",
+   "term": "LoRA",
+   "def": "Fine-tuning by training small adapter matrices on a frozen model instead of all its weights; QLoRA also stores the frozen model in 4-bit.",
+   "aka": [
+    "QLoRA",
+    "low-rank adaptation"
+   ]
+  }
+ ]
+}

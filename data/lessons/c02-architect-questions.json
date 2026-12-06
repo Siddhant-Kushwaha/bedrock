@@ -1,0 +1,404 @@
+{
+ "id": "c02-architect-questions",
+ "part": "capstone",
+ "title": "The questions an AI architect asks",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Ten questions that expose any AI system design in a meeting.",
+ "tags": [
+  "case-studies"
+ ],
+ "gut": [
+  {
+   "q": "A team presents a clean architecture diagram for an AI assistant. Which first question tells you the most?",
+   "opts": [
+    {
+     "html": "Which model are you using?",
+     "correct": false
+    },
+    {
+     "html": "How many tokens go in and out per request, and how much of the input repeats?",
+     "correct": true
+    },
+    {
+     "html": "Which vector database did you pick?",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Token counts drive the bill, the latency, the rate limits and the GPU memory all at once. And the share of input that repeats tells you whether caching can cut most of it. A team that knows these numbers has thought about the rest."
+   ]
+  },
+  {
+   "q": "A team says its offline evals all pass. What's the follow-up?",
+   "opts": [
+    {
+     "html": "None: passing evals mean it works",
+     "correct": false
+    },
+    {
+     "html": "How would you know if production got worse while the evals still passed?",
+     "correct": true
+    },
+    {
+     "html": "Which judge model do you use?",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "In Anthropic's 2025 postmortem, the evaluations it ran didn't capture the degradation users were reporting, partly because the model often recovers well from isolated mistakes. Its fix included running evals continuously on production systems."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a design review. A team shows a tidy diagram: app, gateway, model, vector store, a box labelled \"agent\". It looks finished. Three questions in, it turns out nobody knows how many tokens a request uses, nothing is cached, and no eval runs before a prompt change ships.",
+    "Diagrams show boxes. Problems live in the numbers between them. This lesson is ten questions that bring those numbers out, with why each one matters and where on this path you learned the answer."
+   ]
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 440\" role=\"img\" aria-label=\"The ten questions placed on the layers of an AI system: agent and app, context, retrieval, quality, platform and serving\" style=\"color:var(--ink)\"><rect x=\"150\" y=\"20\" width=\"590\" height=\"50\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.08\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"136\" y=\"51\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">agent &amp; app</text><circle cx=\"180\" cy=\"45\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"50\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">6</text><text x=\"202\" y=\"50\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">side effects, attackers</text><rect x=\"150\" y=\"86\" width=\"590\" height=\"50\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"136\" y=\"117\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">context</text><circle cx=\"180\" cy=\"111\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"116\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">2</text><text x=\"202\" y=\"116\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">what repeats, hit rate</text><rect x=\"150\" y=\"152\" width=\"590\" height=\"50\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.08\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"136\" y=\"183\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">retrieval</text><circle cx=\"180\" cy=\"177\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"182\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">7</text><text x=\"202\" y=\"182\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">right passage found?</text><rect x=\"150\" y=\"218\" width=\"590\" height=\"50\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"136\" y=\"249\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">quality</text><circle cx=\"180\" cy=\"243\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"248\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">8</text><text x=\"202\" y=\"248\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">eval gate, drift</text><circle cx=\"375\" cy=\"243\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"375\" y=\"248\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">9</text><text x=\"397\" y=\"248\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">replay one request</text><rect x=\"150\" y=\"284\" width=\"590\" height=\"50\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\"0.08\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"136\" y=\"315\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">platform</text><circle cx=\"180\" cy=\"309\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"314\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">1</text><text x=\"202\" y=\"314\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">cost per user</text><circle cx=\"375\" cy=\"309\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"375\" y=\"314\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">3</text><text x=\"397\" y=\"314\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">first limit</text><circle cx=\"570\" cy=\"309\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"570\" y=\"314\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">5</text><text x=\"592\" y=\"314\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">the bad day</text><rect x=\"150\" y=\"350\" width=\"590\" height=\"50\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.04\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"136\" y=\"381\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\" fill-opacity=\"0.9\">serving</text><circle cx=\"180\" cy=\"375\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"180\" y=\"380\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">4</text><text x=\"202\" y=\"380\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">p99 latency</text><circle cx=\"375\" cy=\"375\" r=\"15\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"375\" y=\"380\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"13\" fill=\"var(--bg)\" fill-opacity=\"1\" font-weight=\"700\">10</text><text x=\"397\" y=\"380\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.85\">build or buy, 10×</text><text x=\"445\" y=\"428\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.7\">Every layer gets at least one question; the platform gets the most, because the bill lands there.</text></svg>",
+   "caption": "The ten questions placed on the layers of the stack. Ask them in any order; together they cover all of it."
+  },
+  {
+   "t": "h2",
+   "text": "Cost: the questions that find the bill"
+  },
+  {
+   "t": "refresh",
+   "term": "The cost of a token",
+   "from": "p03-cost",
+   "html": "Price per token is a GPU-hour divided by the tokens it makes, so it depends on how busy the GPU is. On an API, it's the price list times tokens in and out."
+  },
+  {
+   "t": "refresh",
+   "term": "Prompt caching",
+   "from": "a01-prompt-caching",
+   "html": "A provider reuses the work for a prefix it has seen recently and bills it at a fraction of the input price. It needs a byte-identical prefix, so stable things go first."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "1. What does one request cost, and one user per month?",
+     "This is the <strong>unit economics</strong>: cost per request and per user, set against what a user brings in. It needs tokens in, tokens out, and the price of each. Agents re-send their context every step, so input is usually most of the bill."
+    ],
+    [
+     "2. How much of each prompt repeats, and what's the cache hit rate?",
+     "System prompts, tools and chat history repeat on every call. Cache hits on Sonnet 5.5 cost <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">0.05× the input price</a>. Character.AI reports a <a class=\"src\" href=\"https://web.archive.org/web/20241221102835/https://research.character.ai/optimizing-inference/\">95% cache rate</a> on chat history; DeepSeek, <a class=\"src\" href=\"https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md\">56.3%</a> of its input. A team that can't say its hit rate is probably paying full price."
+    ],
+    [
+     "3. Which limit bites first?",
+     "On an API: requests, input tokens or output tokens per minute, shared by the whole organisation. On your own GPUs: memory for KV caches, which caps how many users fit. The answer says what to fix when traffic doubles."
+    ]
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Speed: the question that finds the wait"
+  },
+  {
+   "t": "refresh",
+   "term": "TTFT and TPOT",
+   "from": "k01-one-call",
+   "html": "Time to first token grows with the prompt, because prefill reads it all first. Time per output token sets how fast the answer streams, and long answers multiply it."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "4. What's the latency budget, and where does it go?",
+     "A <strong>latency budget</strong> is the time each step may take so the whole stays under the target users feel. Ask for time to first token and time per token at p99 (the time 99% of requests beat), not the average. Long prompts hurt the first; big batches and long answers hurt the second."
+    ]
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Failure: the questions that find the outage"
+  },
+  {
+   "t": "refresh",
+   "term": "Retries and idempotency",
+   "from": "k02-reliable-calls",
+   "html": "Retry rate limits and overloads with backoff and jitter, never a spend cap or a bad request. A retried step that sends an email sends it twice unless the tool is idempotent."
+  },
+  {
+   "t": "refresh",
+   "term": "Prompt injection",
+   "from": "a08-security",
+   "html": "Instructions hidden in content the agent reads, like a web page or an email, can steer it. The defence is limiting what the agent can do, not hoping the model ignores them."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "5. What happens when the provider returns 429s, or goes down?",
+     "Listen for per-team quotas, retries with jitter and a fallback. Then ask if the fallback model has been through the evals, since it's a different model with a cold cache."
+    ],
+    [
+     "6. What can the agent do, twice, or for an attacker?",
+     "Every tool with a side effect needs an answer for retries (idempotency) and for hostile input. Text the agent reads can carry instructions. Ask about the <strong>blast radius</strong>: the most damage one bad step can do."
+    ]
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "To question 5, a team answers: \"We have a fallback to a second provider.\" What's the best follow-up?",
+   "opts": [
+    {
+     "html": "\"Great, that covers it.\"",
+     "correct": false
+    },
+    {
+     "html": "\"Have you run your evals on the fallback model, and what are its rate limits when everyone fails over at once?\"",
+     "correct": true
+    },
+    {
+     "html": "\"Which region is it in?\"",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "An untested fallback is a guess. It's a different model, so behaviour and tool calling can change; it starts with a cold cache; and every app failing over at once can hit its limits too."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Quality: the questions that find the silent failure"
+  },
+  {
+   "t": "refresh",
+   "term": "RAG",
+   "from": "a02-rag-infra",
+   "html": "Retrieval fetches relevant passages and puts them in the prompt. If the right passage isn't found, the model answers from nothing."
+  },
+  {
+   "t": "refresh",
+   "term": "Evals",
+   "from": "a04-evals-infra",
+   "html": "An eval is a fixed set of scored cases, run on every change. A regression gate blocks a change whose score drops."
+  },
+  {
+   "t": "refresh",
+   "term": "Tracing",
+   "from": "a03-observability",
+   "html": "A trace records one request from start to finish, every model call and tool call as a span. With it, a bad run can be replayed step by step."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "7. When an answer is wrong, was the right passage retrieved?",
+     "Retrieval and generation fail differently and are fixed differently. A team should measure retrieval on its own, not only the final answer."
+    ],
+    [
+     "8. What gates a change, and how would you know if production got worse?",
+     "Offline evals catch regressions before shipping. They can miss what users see: in Anthropic's 2025 postmortem, <a class=\"src\" href=\"https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues\">its evaluations didn't capture the degradation users were reporting</a>, partly because the model often recovers well from isolated mistakes. Their fix included evals running continuously on production systems."
+    ],
+    [
+     "9. Can you replay one bad conversation, end to end?",
+     "A trace of every model and tool call turns \"it was weird yesterday\" into a cause. Without one, every incident is an argument."
+    ]
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Scale: the question that finds the next year"
+  },
+  {
+   "t": "refresh",
+   "term": "Cold starts",
+   "from": "i08-serving-at-scale",
+   "html": "A new GPU replica needs minutes to pull its image and load weights. Autoscaling has to act ahead of demand."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "10. Build or buy, and what breaks at ten times the traffic?",
+     "Self-hosting wins only above a break-even utilization, higher once you add spares. At ten times, ask what the fleet looks like at peak, how fast it can grow, and which shared piece fails first. When OpenAI's Kubernetes control plane was overwhelmed in December 2024, <a class=\"src\" href=\"https://status.openai.com/incidents/ctrsv3lwd797\">all OpenAI services</a> were degraded or down for over four hours."
+    ]
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "How to ask them"
+  },
+  {
+   "t": "p",
+   "html": "These aren't a quiz for the presenting team. Ask them as \"help me understand\", and write the answers on the diagram, next to the boxes. A number, even a rough one, is a good answer. \"We haven't measured that yet\" is a fine answer too, as long as it turns into a task."
+  },
+  {
+   "t": "p",
+   "html": "The weak answers have a pattern. They describe a component (\"we use a gateway\", \"we have evals\") instead of a number or a behaviour (\"each team has its own token quota\", \"a prompt change can't ship if the eval score drops\"). When you hear a component, ask what it does on the bad day."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "#",
+    "Ask",
+    "A weak answer"
+   ],
+   "rows": [
+    [
+     "1",
+     "Cost per request and per user?",
+     "\"It's cheap.\""
+    ],
+    [
+     "2",
+     "Repeated share of input, cache hit rate?",
+     "\"We don't cache.\""
+    ],
+    [
+     "3",
+     "Which limit bites first?",
+     "\"We've never hit one.\""
+    ],
+    [
+     "4",
+     "TTFT and per-token latency at p99?",
+     "An average"
+    ],
+    [
+     "5",
+     "Provider down or 429s?",
+     "\"We retry.\""
+    ],
+    [
+     "6",
+     "Side effects and hostile input?",
+     "\"The model won't do that.\""
+    ],
+    [
+     "7",
+     "Was the right passage retrieved?",
+     "Only end-to-end accuracy"
+    ],
+    [
+     "8",
+     "What gates a change; production drift?",
+     "\"We test it by hand.\""
+    ],
+    [
+     "9",
+     "Replay one bad request?",
+     "\"We'd add logging.\""
+    ],
+    [
+     "10",
+     "Build or buy; at 10× traffic?",
+     "\"We'll scale.\""
+    ]
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Ask for numbers, not boxes: tokens per request, cache hit rate, p99 latency, cost per user.",
+    "Cost questions come first, because tokens drive the bill, the limits and the latency together.",
+    "Every failure answer needs a bad-day behaviour: quotas, tested fallbacks, idempotent tools, a known blast radius.",
+    "Quality needs a gate before shipping and a watch in production; evals alone can miss what users see.",
+    "\"We haven't measured it\" is a fine answer if it becomes a task."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "You have five minutes in a review of a new AI feature. Which three questions do you ask, and why?",
+   "points": [
+    "How many tokens go in and out per request, and how much of the input repeats: that's the bill, the rate limits and the latency in one answer, and whether caching can cut it.",
+    "What happens when the provider fails or rate-limits us: quotas, a tested fallback, idempotent tools.",
+    "How we'd know if quality dropped in production, and whether we can replay one bad conversation: evals plus tracing."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "That's the end of the core path. From here, the deep dives and the systems lane fill in whatever the ten questions showed you don't yet know."
+  }
+ ],
+ "line": "\"Before we look at the boxes: how many tokens per request, how much repeats, what's p99, what happens on the bad day, and how would we know quality dropped?\"",
+ "miss": [
+  "Token counts per request drive cost, latency, rate limits and GPU memory at once; ask for them first.",
+  "A fallback that hasn't been through the evals is a guess, not a plan.",
+  "Offline evals can pass while production degrades; ask how drift would be noticed."
+ ],
+ "sources": [
+  {
+   "title": "Pricing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+   "note": "Read 6 Dec 2026. Cache hits on Opus 5.5 and Sonnet 5.5 are 0.05x the base input price."
+  },
+  {
+   "title": "Optimizing AI inference at Character.AI (archived copy)",
+   "by": "Character.AI research blog, 20 Jun 2024",
+   "url": "https://web.archive.org/web/20241221102835/https://research.character.ai/optimizing-inference/",
+   "note": "95% cache rate with sticky sessions and host-memory KV caching."
+  },
+  {
+   "title": "Day 6: DeepSeek-V3/R1 inference system overview",
+   "by": "DeepSeek, Feb 2025",
+   "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+   "note": "56.3% of input tokens hit the on-disk KV cache."
+  },
+  {
+   "title": "A postmortem of three recent issues",
+   "by": "Anthropic engineering, 17 Sep 2025",
+   "url": "https://www.anthropic.com/engineering/a-postmortem-of-three-recent-issues",
+   "note": "Its evaluations did not capture the degradation users were reporting; relied too heavily on noisy evaluations; fix includes continuous evals on production systems."
+  },
+  {
+   "title": "API, ChatGPT & Sora facing issues (11 Dec 2024)",
+   "by": "OpenAI status page postmortem",
+   "url": "https://status.openai.com/incidents/ctrsv3lwd797",
+   "note": "All OpenAI services degraded or unavailable 3:16 to 7:38 PM PST after a telemetry service overwhelmed the Kubernetes control plane."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why is \"how many tokens in and out per request?\" the best first question?",
+   "a": "Tokens drive the bill, the rate limits, the latency and the GPU memory all at once. A team that knows them, and how much input repeats, has usually thought about the rest."
+  },
+  {
+   "q": "What's the follow-up when a team says \"we have a fallback provider\"?",
+   "a": "Has the fallback model been through the evals, and what are its limits when everyone fails over at once? It's a different model with a cold cache."
+  },
+  {
+   "q": "Why ask how production quality is watched, when offline evals pass?",
+   "a": "Offline evals can miss what users see, as Anthropic's 2025 postmortem showed. You need continuous checks on production and traces to replay bad cases."
+  },
+  {
+   "q": "What makes an answer in a design review weak?",
+   "a": "It names a component (\"we have a gateway\") instead of a number or a bad-day behaviour (\"each team has its own token quota\"). Ask what the component does when things go wrong."
+  },
+  {
+   "q": "What is a blast radius, and which question uncovers it?",
+   "a": "The most damage one bad step or failure can do. Question 6, on what the agent can do twice or for an attacker, brings it out."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "unit-economics",
+   "term": "Unit economics",
+   "def": "The cost of one request and one user per month, set against what that user brings in.",
+   "aka": [
+    "cost per user"
+   ]
+  },
+  {
+   "slug": "latency-budget",
+   "term": "Latency budget",
+   "def": "The time each step may take so the whole request stays under the latency users should feel.",
+   "aka": []
+  },
+  {
+   "slug": "blast-radius",
+   "term": "Blast radius",
+   "def": "The most damage one failure or bad step can cause before something stops it.",
+   "aka": []
+  }
+ ]
+}

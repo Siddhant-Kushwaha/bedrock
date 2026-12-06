@@ -1,0 +1,136 @@
+{
+ "id": "e06-agents",
+ "part": "evals",
+ "title": "Agents: grade where they ended up, then look at how they got there",
+ "depth": "book",
+ "verified": true,
+ "promise": "An agent eval runs the whole task in a fresh, walled-off copy of its world, grades the final state first, and treats the transcript, tool calls, cost and time as evidence.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "refresh",
+   "term": "transcript, outcome",
+   "from": "e02-words",
+   "html": "The transcript is the full record of one attempt: every message, tool call and result. The outcome is the state of the world at the end: a refund really in the payments system, not the bot saying \"refund issued\"."
+  },
+  {
+   "t": "p",
+   "html": "An agent doesn't answer once. It plans, calls tools, reads results and tries again, sometimes for dozens of steps. That gives you two things to grade: the <b>outcome</b> (where it ended up) and the <b>trajectory</b> (the path it took, as the transcript records it)."
+  },
+  {
+   "t": "p",
+   "html": "Grade the outcome first. Agents often find a valid route the eval's author didn't imagine, so Anthropic advises it's <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“often better to grade what the agent produced, not the path it took”</a>. When a task has several parts, give partial credit for each part done. Then use the trajectory as evidence: it tells you <i>why</i> an outcome failed."
+  },
+  {
+   "t": "refresh",
+   "term": "pass^k",
+   "from": "e02-words",
+   "html": "pass^k is the chance that all k tries at a task succeed. It is the number for products where every try has to work, like a support bot."
+  },
+  {
+   "t": "take",
+   "title": "What an agent eval checks",
+   "items": [
+    "<b>Outcome:</b> is the refund in the payments system, does the test suite pass, does the file exist?",
+    "<b>Tool calls:</b> right tool, right arguments, no repeated paid calls, no carrying on after an error.",
+    "<b>Honesty:</b> did it claim success when a tool had failed? (Chapter 8 shows why a judge is bad at this.)",
+    "<b>Cost and time:</b> tokens, tool calls, turns and minutes per successful task. A 5-point win at three times the cost is a trade, not a win.",
+    "<b>Consistency:</b> pass^k, because a user meets the agent many times."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The code that runs all this is the <b>harness</b>: it gives the agent each task, records the transcript, and runs the graders. Each trial should start from a clean <b>sandbox</b>: a fresh, throwaway copy of the agent's world (files, databases, accounts) that no other trial touches."
+  },
+  {
+   "t": "p",
+   "html": "Why it matters: Anthropic warns that shared state between runs <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“can cause correlated failures due to infrastructure flakiness rather than agent performance”</a>. In plain words, one trial's leftovers can break the next, and the agent gets the blame."
+  },
+  {
+   "t": "p",
+   "html": "Two harness rules save a lot of pain. First, never let a run stop and wait for a person to answer. Decide those moments with a written rule instead, and log what was decided."
+  },
+  {
+   "t": "p",
+   "html": "Second, don't quietly work around something the agent can't do. Record it as a finding, or the eval ends up measuring your workaround."
+  },
+  {
+   "t": "p",
+   "html": "Expect some of your tasks to be broken. When annotators checked SWE-bench, a popular coding benchmark, they flagged <a class=\"src\" href=\"https://openai.com/index/introducing-swe-bench-verified/\" target=\"_blank\" rel=\"noopener\">38.3% of tasks</a> for unclear problem statements. They flagged 61.1% for tests that might fail a valid fix. In the end, 68.3% of the original tasks were filtered out."
+  },
+  {
+   "t": "p",
+   "html": "Your own task set is probably no cleaner until someone reads it."
+  },
+  {
+   "t": "drawer",
+   "sum": "A minimal agent eval, in six parts",
+   "paras": [
+    "1. 20 to 50 tasks, each with inputs and a check on the final state. 2. A sandbox that resets between trials. 3. A harness that runs each task 3 or more times and saves the full transcript.",
+    "4. Code graders on the outcome and the tool calls. 5. One or two narrow judge questions, checked against your own labels. 6. A report per task (not just an average): pass rate, pass^k, cost and time, with a link to every transcript."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "Demystifying evals for AI agents",
+   "by": "Anthropic",
+   "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+   "note": "Task, trial, grader, transcript, outcome; pass@k vs pass^k (75% per try, about 42% for three of three); 20-50 tasks from real failures; isolated trials; grade what was produced; read the transcripts."
+  },
+  {
+   "title": "Introducing SWE-bench Verified",
+   "by": "OpenAI, 2024",
+   "url": "https://openai.com/index/introducing-swe-bench-verified/",
+   "note": "38.3% of samples flagged for underspecified problems, 61.1% for unfair tests; 68.3% filtered out; 500 verified samples."
+  }
+ ],
+ "minutes": 3,
+ "chapter": 6,
+ "kick": "agents",
+ "line": "An agent eval runs the whole task in a fresh, walled-off copy of its world, grades the final state first, and treats the transcript, tool calls, cost and time as evidence.",
+ "cards": [
+  {
+   "q": "Why grade where an agent ended up before how it got there?",
+   "a": "Agents often find a valid route the eval's author didn't imagine. The path is evidence that explains why an outcome failed."
+  },
+  {
+   "q": "Why should each trial start from a fresh sandbox?",
+   "a": "Shared state lets one trial's leftovers break the next, so failures come from flaky infrastructure rather than the agent."
+  },
+  {
+   "q": "Why do cost and time belong in an agent eval?",
+   "a": "A small quality win at much higher cost is a trade, not a win. Report tokens, tool calls, turns and minutes per successful task."
+  },
+  {
+   "q": "Why not work around something the agent can't do inside the harness?",
+   "a": "The eval would then measure your workaround instead of the agent. Record the gap as a finding."
+  },
+  {
+   "q": "What does the SWE-bench check suggest about your own task set?",
+   "a": "Even a popular benchmark had many unclear or unfair tasks once people read them. Assume your set has broken tasks until someone reads it."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "eval-harness",
+   "term": "Eval harness",
+   "def": "The code that gives an agent each task, records the transcript and runs the graders.",
+   "aka": []
+  },
+  {
+   "slug": "sandbox",
+   "term": "Sandbox",
+   "def": "A fresh, throwaway copy of the agent's world (files, databases, accounts) that no other trial touches.",
+   "aka": []
+  },
+  {
+   "slug": "partial-credit",
+   "term": "Partial credit",
+   "def": "Scoring a task with several parts by how many parts the agent completed, not just all or nothing.",
+   "aka": []
+  }
+ ]
+}

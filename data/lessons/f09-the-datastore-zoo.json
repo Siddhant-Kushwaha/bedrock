@@ -1,0 +1,407 @@
+{
+ "id": "f09-the-datastore-zoo",
+ "part": "foundations",
+ "title": "The Datastore Zoo",
+ "promise": "Turn \"which database?\" from a brand debate into a workload question you can answer on a napkin.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "You're storing 50,000 append-only events a second. One engine updates data pages in place; another buffers writes in memory and flushes sorted files. Which pays more per write, and why?",
+   "opts": [
+    {
+     "html": "The buffering engine: all that background merging rewrites data again and again",
+     "correct": false
+    },
+    {
+     "html": "The in-place engine: every write finds and changes a specific page, maybe splitting it, right then",
+     "correct": true
+    },
+    {
+     "html": "Neither: both write the same bytes to disk eventually",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The in-place engine pays <em>now</em>: each write finds its page (a random disk access), changes it, and may split it, all while the caller waits. The buffering engine defers that work to background merges, so each write is cheap even if the total work is higher."
+   ]
+  },
+  {
+   "q": "Your product needs a typo-tolerant, ranked search box, and you add Elasticsearch. Which store holds the truth, and how does search stay current?",
+   "opts": [
+    {
+     "html": "Elasticsearch is the truth now; sync back to Postgres nightly",
+     "correct": false
+    },
+    {
+     "html": "Postgres holds the truth; search is a copy fed from the database's stream of changes",
+     "correct": true
+    },
+    {
+     "html": "Write both in the same request so they never diverge",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Search is a view, not the record. Postgres owns the data, and changes flow to search through a log, so the index can be rebuilt. Writing both in one request looks safe but drifts: one write succeeds, the other fails, and neither store is right."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "2016. Uber published <a class=\"src\" href=\"https://www.uber.com/blog/postgres-to-mysql-migration/\">\"Why Uber Engineering Switched from Postgres to MySQL\"</a>, and the internet lost its mind, because the crowd had spent a decade moving the other way.",
+    "Their pain was mechanical. In Postgres, every index points at the row's <em>physical location on disk</em>. Update a row and the new version lives somewhere else, so every index on that table has to be updated to chase it. One logical write became many physical writes: <strong>write amplification</strong>. Uber's workload updated rows constantly, and it hurt.",
+    "In MySQL's InnoDB engine, secondary indexes point at the primary key instead: one extra lookup on read, but a cheap write. Neither engine is \"better\". What question were both answering?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Two ways to store writes: B-tree or LSM"
+  },
+  {
+   "t": "p",
+   "html": "The engines under nearly every database differ in one choice: change data where it lives, or append it and sort it out later."
+  },
+  {
+   "t": "p",
+   "html": "A <strong>B-tree</strong> keeps data in a sorted tree of fixed-size pages and updates the right page in place. Each write finds its page (often a random disk access), changes it, and sometimes splits a full page in two. Postgres and MySQL use B-trees."
+  },
+  {
+   "t": "p",
+   "html": "An <strong>LSM tree</strong> (log-structured merge tree) puts each write in a sorted buffer in memory. When the buffer fills, it is written to disk in one go as a sorted file, and a background job merges those files over time. Cassandra and RocksDB work this way."
+  },
+  {
+   "t": "figure",
+   "img": "ch09-0",
+   "caption": "B-tree: change in place, pay on every write. LSM: append and merge later, pay on reads and disk space. Memtable = the in-memory buffer; SSTable = one sorted file on disk."
+  },
+  {
+   "t": "p",
+   "html": "The costs flip on reads. A B-tree answers a lookup from one place. An LSM read may have to check the memory buffer and several files; small summaries called <em>bloom filters</em> let it skip files that definitely don't hold the key."
+  },
+  {
+   "t": "p",
+   "html": "So read-heavy work with lookups by key leans B-tree, and write-heavy ingest leans LSM. You trade which kind of amplification you pay: on writes, on reads, or on disk space."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "The Uber story has no villain engine. The right database flipped on one property of the workload: how often an indexed row is <em>updated</em>.",
+    "\"Which database is best?\" has no answer. \"Which amplification can my workload afford?\" answers itself."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Rows or columns: fetch a thing, or add up a field"
+  },
+  {
+   "t": "p",
+   "html": "A second, separate choice. Store a table row by row and one record's fields sit together. Store it column by column and one field's values sit together across every row."
+  },
+  {
+   "t": "figure",
+   "img": "ch09-1",
+   "caption": "Fetch one record → rows. Add up one field over millions of rows → columns. The query shape picks the layout."
+  },
+  {
+   "t": "p",
+   "html": "The database that serves live user requests (often called <em>OLTP</em>) is row-oriented, built for fetching and changing single records. Analytics wants columns: a <code>SUM(price)</code> over a billion rows reads only the price column instead of every whole row."
+  },
+  {
+   "t": "p",
+   "html": "So <strong>never point your analytics dashboard at your main database.</strong> That big scan competes with live traffic. Read replicas, a column-oriented warehouse, and a feed of changes into it exist for this."
+  },
+  {
+   "t": "refresh",
+   "term": "log",
+   "from": "f08-logs-queues-streams",
+   "html": "A log is an append-only stream kept for a set time; each reader reads at its own position and can replay history."
+  },
+  {
+   "t": "p",
+   "html": "That feed is <strong>change data capture</strong> (CDC): reading every change from the database's own internal log and publishing it as a stream, so other stores can follow along without your app writing to them twice."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: 50,000 sensor writes a second, and the only query is \"average reading per device per hour, last 30 days\". Why is a plain B-tree table the wrong home, and what shape wins?",
+   "points": [
+    "The work is mostly writes; in-place updates pay a random disk access and index upkeep per write, so ingest chokes.",
+    "The read adds up one field in time buckets; a column layout reads just that column, far less data than whole rows.",
+    "Right shape: an LSM or column-oriented time-series store, or pre-computed hourly totals so the dashboard reads thousands of rows, not billions.",
+    "What loses: one plain indexed table used as both firehose and analytics source."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "The specialists, and the boring default"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Redis</strong> keeps everything in memory and runs one command at a time, so each command is atomic and fast. Brilliant for caches and short-lived state; not your source of truth."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Elasticsearch</strong> builds an <em>inverted index</em> (word → documents containing it), unbeatable for ranked full-text search but a poor <strong>system of record</strong>, the store that holds the truth. Feed it <em>from</em> your database; never use it <em>as</em> your database."
+  },
+  {
+   "t": "p",
+   "html": "<strong>DynamoDB and Cassandra</strong> ask you to design tables around known queries, copying data per access pattern. You give up ad-hoc queries and get writes that scale out across machines."
+  },
+  {
+   "t": "p",
+   "html": "Then the anticlimax: <strong>Postgres until a specific number says otherwise.</strong> It can also be a queue (<code>FOR UPDATE SKIP LOCKED</code>), a cache (<code>UNLOGGED</code> tables), a document store (<code>JSONB</code>) and a search box (<code>tsvector</code>), all good enough at moderate scale, with one thing to back up."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Store",
+    "Best at",
+    "Worst at",
+    "How it grows",
+    "Reach for it when"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Postgres",
+      "cls": ""
+     },
+     {
+      "html": "live app data, joins, transactions",
+      "cls": ""
+     },
+     {
+      "html": "a huge write firehose, giant scans",
+      "cls": ""
+     },
+     {
+      "html": "bigger box + replicas; shard late",
+      "cls": ""
+     },
+     {
+      "html": "the default, until a number objects",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "DynamoDB / Cassandra",
+      "cls": ""
+     },
+     {
+      "html": "writes that scale out, known queries",
+      "cls": ""
+     },
+     {
+      "html": "ad-hoc queries, joins",
+      "cls": ""
+     },
+     {
+      "html": "more machines",
+      "cls": ""
+     },
+     {
+      "html": "massive writes, queries known up front",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Redis",
+      "cls": ""
+     },
+     {
+      "html": "sub-millisecond cache, counters, locks",
+      "cls": ""
+     },
+     {
+      "html": "being the source of truth",
+      "cls": ""
+     },
+     {
+      "html": "limited by memory; split for more",
+      "cls": ""
+     },
+     {
+      "html": "hot reads, short-lived state",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Elasticsearch",
+      "cls": ""
+     },
+     {
+      "html": "full-text search and ranking",
+      "cls": ""
+     },
+     {
+      "html": "being the truth",
+      "cls": ""
+     },
+     {
+      "html": "more machines",
+      "cls": ""
+     },
+     {
+      "html": "search, fed from your database",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "ClickHouse",
+      "cls": ""
+     },
+     {
+      "html": "column scans and totals",
+      "cls": ""
+     },
+     {
+      "html": "updating single rows",
+      "cls": ""
+     },
+     {
+      "html": "more machines",
+      "cls": ""
+     },
+     {
+      "html": "analytics and dashboards on big data",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "For most companies the first wall is <em>operational</em>, not throughput. Five datastores mean five backup-and-restore drills, five upgrade paths, five on-call runbooks and five ways to drift out of sync.",
+    "Using many databases is a staffing decision wearing an architecture costume."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks: \"How do I pick a database?\" Answer in three sentences, with no brand names in the first two.",
+   "points": [
+    "Describe the workload first: read/write mix, lookup vs range vs totals vs search, how fresh reads must be, and whether the data fits one machine.",
+    "That maps to two choices: B-tree vs LSM (which amplification you can pay) and rows vs columns (fetch a record vs add up a field).",
+    "Then name a store; the default is Postgres until a number forces a specialist, with one source of truth and every other store fed from it by change data capture."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Describe the workload before naming a brand.",
+    "B-tree for read-heavy lookups; LSM for write-heavy ingest; the amplification just moves.",
+    "Postgres until a number objects; it doubles as queue, cache, document store and search box.",
+    "One source of truth; specialist stores are copies fed by change data capture, never dual writes.",
+    "Budget operations work per datastore; that wall comes before the throughput wall."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "You've picked the stores. Now the services in front of them call each other, and the retry loop you wrote in five minutes to \"make things more reliable\" is the most dangerous code you own. Next: talking between services."
+  }
+ ],
+ "miss": [
+  "Amplification is conserved: an engine that makes writes cheap makes reads or disk space dearer.",
+  "The deciding property can be as narrow as how often an indexed row is updated.",
+  "Dual writes to two stores always drift eventually; put a log between them."
+ ],
+ "sources": [
+  {
+   "title": "Why Uber Engineering Switched from Postgres to MySQL",
+   "by": "Evan Klitzke, Uber, 2016",
+   "url": "https://www.uber.com/blog/postgres-to-mysql-migration/",
+   "note": "Postgres indexes point at on-disk tuple locations; write amplification."
+  }
+ ],
+ "tags": [
+  "datastores"
+ ],
+ "cards": [
+  {
+   "q": "Why did Uber's update-heavy workload suffer on Postgres?",
+   "a": "Postgres indexes point at a row's physical location, so updating a row meant rewriting every index entry: write amplification."
+  },
+  {
+   "q": "Why are writes cheaper per write on an LSM tree than on a B-tree?",
+   "a": "An LSM buffers writes in memory and flushes sorted files in one go, deferring the merge work to the background."
+  },
+  {
+   "q": "Why shouldn't analytics queries run on your main database?",
+   "a": "Row-oriented storage makes big totals read every whole row, and that scan competes with live traffic. A column store reads only the needed columns."
+  },
+  {
+   "q": "Why not write to Postgres and Elasticsearch in the same request?",
+   "a": "One write can succeed while the other fails, and the stores drift. Feed search from the database's change stream instead."
+  },
+  {
+   "q": "What is usually the first limit you hit with many datastores?",
+   "a": "Operations: each store needs backups, upgrades and on-call care, long before throughput runs out."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "write-amplification",
+   "term": "write amplification",
+   "def": "One logical write causing many physical writes, for example updating every index after a row moves.",
+   "aka": []
+  },
+  {
+   "slug": "b-tree",
+   "term": "B-tree",
+   "def": "A storage engine that keeps data in a sorted tree of pages and updates them in place.",
+   "aka": [
+    "B+ tree"
+   ]
+  },
+  {
+   "slug": "lsm-tree",
+   "term": "LSM tree",
+   "def": "A storage engine that buffers writes in memory, flushes them as sorted files and merges those files in the background.",
+   "aka": [
+    "log-structured merge tree"
+   ]
+  },
+  {
+   "slug": "columnar-storage",
+   "term": "column-oriented storage",
+   "def": "Storing each column's values together so totals over one field read only that field.",
+   "aka": [
+    "column store"
+   ]
+  },
+  {
+   "slug": "change-data-capture",
+   "term": "change data capture",
+   "def": "Streaming every change from a database's internal log so other stores can follow it.",
+   "aka": [
+    "CDC"
+   ]
+  },
+  {
+   "slug": "system-of-record",
+   "term": "system of record",
+   "def": "The one store that holds the truth; every other store is a copy derived from it.",
+   "aka": [
+    "source of truth"
+   ]
+  }
+ ],
+ "line": "What does this workload look like, reads vs writes and lookups vs totals, before we name a database?"
+}

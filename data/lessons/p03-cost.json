@@ -1,0 +1,404 @@
+{
+ "id": "p03-cost",
+ "part": "platform",
+ "title": "The cost of a token",
+ "depth": "deep",
+ "verified": true,
+ "promise": "From GPU-hour to price per million tokens, and the levers that move it.",
+ "tags": [
+  "gateways-cost"
+ ],
+ "gut": [
+  {
+   "q": "One rented H100 runs a small open model. Serving <strong>100 conversations at once</strong> instead of one, roughly how does the cost per output token change?",
+   "opts": [
+    {
+     "html": "About the same: the GPU costs what it costs",
+     "correct": false
+    },
+    {
+     "html": "About 40 times cheaper",
+     "correct": true
+    },
+    {
+     "html": "About twice as cheap",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "NVIDIA's benchmark for Llama 3.1 8B on one H100 shows 220 output tokens a second with one user and 9,392 with 100. The hourly price doesn't move, so the cost per token falls by the same factor, about 43 times.",
+    "The price of a token is mostly a question of how many tokens you squeeze out of each paid hour."
+   ]
+  },
+  {
+   "q": "\"Once we rent our own GPU, tokens are nearly free.\" When is that true?",
+   "opts": [
+    {
+     "html": "Always: there is no per-token fee",
+     "correct": false
+    },
+    {
+     "html": "Only when the GPU stays busy: you pay for every hour, including the idle ones",
+     "correct": true
+    },
+    {
+     "html": "Only for small models",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A rented GPU bills by the hour whether it works or not. Half-idle means each useful token carries the cost of the idle time too, so the real price per token doubles."
+   ]
+  },
+  {
+   "q": "An agent call sends <strong>20,000 input tokens</strong> and gets <strong>500 output tokens</strong> back, on a model priced $2 in and $10 out per million. Which part of the bill is bigger?",
+   "opts": [
+    {
+     "html": "Output, because output tokens cost five times more",
+     "correct": false
+    },
+    {
+     "html": "Input, by about eight times",
+     "correct": true
+    },
+    {
+     "html": "They're about equal",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Input: 20,000 × $2 per million = 4 cents. Output: 500 × $10 per million = half a cent. Agents re-send their whole context every step, so input dominates, which is why caching is the first lever to pull."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a planning meeting. The feature runs on a hosted API at a few dollars per million tokens. Someone points out that you can rent an H100 for <a class=\"src\" href=\"https://lambda.ai/pricing\">$4.89 an hour</a> on Lambda's public price list and run an open model on it, \"and then the tokens are basically free\".",
+    "Are they? That H100 can make a million tokens for about fifteen cents, or for more than six dollars. Same GPU, same model, same hour. The difference is how busy you keep it, and that is what this lesson is about."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "A token's price is a GPU-hour divided by the tokens in it"
+  },
+  {
+   "t": "p",
+   "html": "Every price per token, yours or a provider's, starts from one line of arithmetic. Take what an hour of GPU costs, divide by how many tokens it makes in that hour, and scale to a million: <strong>$ per million tokens = hourly price ÷ (tokens per second × 3,600) × 1,000,000</strong>."
+  },
+  {
+   "t": "p",
+   "html": "The bottom of that fraction is <strong>throughput</strong>: the tokens per second a GPU produces across everyone it is serving at once. It is not the speed one user sees. A chat can feel slow while the GPU's throughput is enormous, and the bill follows throughput."
+  },
+  {
+   "t": "refresh",
+   "term": "Continuous batching",
+   "from": "i02-batching",
+   "html": "Decode reads all the weights to make one token per conversation, so a serving engine runs many conversations through each pass. Continuous batching swaps finished requests out and new ones in at every step, keeping that batch full."
+  },
+  {
+   "t": "p",
+   "html": "NVIDIA publishes the numbers. For Llama 3.1 8B in 8-bit on one H100, with 1,000 tokens in and 1,000 out per request, <a class=\"src\" href=\"https://docs.nvidia.com/nim/benchmarking/llm/1.0.0/performance.html\">its benchmark</a> reports these totals. Put the $4.89 Lambda price on top:"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Users served at once",
+    "Output tokens / s (whole GPU)",
+    "$ per million output tokens"
+   ],
+   "rows": [
+    [
+     "1",
+     "220",
+     "$6.17"
+    ],
+    [
+     "100",
+     "9,392",
+     "$0.14"
+    ],
+    [
+     "250",
+     "11,528",
+     {
+      "html": "$0.12",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "From one user to a hundred, the cost per token falls about 43 times. Past that it flattens: 250 users buy only 23% more throughput, and each user waits longer per token. The sweet spot is as full as you can get without breaking your latency target."
+  },
+  {
+   "t": "h2",
+   "text": "You pay for idle hours too"
+  },
+  {
+   "t": "p",
+   "html": "The table assumes the GPU is busy every second you pay for it. Real traffic has nights, weekends and quiet Tuesdays. <strong>Utilization</strong> is the share of the paid hours the GPU spends doing useful work, and it divides straight into the price: at 50% utilization, every useful token carries the cost of an idle one, so the cost per token doubles."
+  },
+  {
+   "t": "p",
+   "html": "A <a class=\"src\" href=\"https://arxiv.org/abs/2606.11690\">June 2026 preprint</a> puts a range on it: on identical H100 hardware, effective cost ran from $0.21 to $15.25 per million output tokens, depending on load. Same chip, seventy times apart."
+  },
+  {
+   "t": "quiz",
+   "q": "You can rent an H100 on demand from <a class=\"src\" href=\"https://www.runpod.io/pricing\">RunPod at $4.39 an hour</a> or from <a class=\"src\" href=\"https://www.coreweave.com/pricing\">CoreWeave at $8.07</a> (its 8-GPU price divided by eight). Your GPU is busy 20% of the time. Which change cuts your cost per token more?",
+   "opts": [
+    {
+     "html": "Moving to the cheaper cloud",
+     "correct": false
+    },
+    {
+     "html": "Getting the GPU from 20% to 80% busy",
+     "correct": true
+    },
+    {
+     "html": "They're about the same",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The cheaper cloud saves about 46%. Going from 20% to 80% busy divides the cost per token by four, a 75% saving. Shop for price, but fill the GPU first."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Busy fleets are cheap: DeepSeek's numbers"
+  },
+  {
+   "t": "p",
+   "html": "One provider has published a full day of its real fleet. In <a class=\"src\" href=\"https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md\">DeepSeek's write-up</a>, each 8-GPU H800 node decoded about 14,800 output tokens a second. At their assumed $2 per GPU-hour, that's $16 a node-hour, or roughly 30 cents per million output tokens, before counting the input work."
+  },
+  {
+   "t": "p",
+   "html": "They ran an average of 226.75 nodes, costing $87,072 for the day, and they handed nodes to research and training at night when load fell. Billed at their own R1 prices, the same day would have earned $562,027. They add that real revenue was lower: much of the use was free, and night prices are discounted."
+  },
+  {
+   "t": "h2",
+   "text": "Build or buy: the break-even is a utilization number"
+  },
+  {
+   "t": "p",
+   "html": "A hosted API bills per token, so its cost rises in a straight line with traffic. A rented GPU bills per hour, so its cost is flat until it is full. Where the two lines cross is the <strong>break-even point</strong>: the load at which self-hosting and the API cost the same."
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "Compare the 8B model on one H100 ($4.89 × 730 hours = about $3,570 a month) with a small hosted model: <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">Anthropic's price list</a> has Haiku 5.5 at $0.10 in and $0.50 out per million. With 1,000 tokens in and out per request, that's $0.60 for every million output tokens, input included.",
+    "At 50 requests a minute, the API costs about $1,300 a month, and the GPU loses. The lines cross when the GPU is about 24% busy. And one GPU is a single point of failure: add a spare, and break-even moves to about 48%.",
+    "The two models aren't equal in quality, so this is the shape of the decision, not a verdict on these two."
+   ]
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Monthly cost against load: the API line rises with traffic, one self-hosted GPU is a flat line, and they cross at about a quarter of the GPU’s capacity; with two GPUs for redundancy they cross at about half\" style=\"color:var(--ink)\"><path d=\"M90 260.0 H720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><text x=\"80\" y=\"264.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">$0</text><path d=\"M90 183.3 H720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><text x=\"80\" y=\"187.33333333333331\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">$5k</text><path d=\"M90 106.7 H720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><text x=\"80\" y=\"110.66666666666666\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">$10k</text><path d=\"M90 30.0 H720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><text x=\"80\" y=\"34.0\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">$15k</text><text x=\"90.0\" y=\"280\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">0%</text><text x=\"247.5\" y=\"280\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">25%</text><text x=\"405.0\" y=\"280\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">50%</text><text x=\"562.5\" y=\"280\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">75%</text><text x=\"720.0\" y=\"280\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\"0.6\">100%</text><text x=\"405.0\" y=\"304\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\"0.75\">how busy one H100 is (share of its 9,392 tokens/s)</text><path d=\"M90.0 260.0 L720.0 32.9\" stroke=\"var(--acc)\" stroke-width=\"3\" fill=\"none\"/><text x=\"617.8\" y=\"58.70568261151996\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"var(--acc)\" fill-opacity=\"1\" font-weight=\"600\">API: pay per token</text><path d=\"M90 205.3 H720\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-opacity=\".7\"/><text x=\"720\" y=\"197.2646\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.85\">one GPU: $3,570/month</text><circle cx=\"241.9\" cy=\"205.3\" r=\"5\" fill=\"var(--acc)\"/><text x=\"241.85101193194947\" y=\"227.2646\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\"0.9\">24% busy</text><path d=\"M90 150.5 H720\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-opacity=\".7\" stroke-dasharray=\"6 5\"/><text x=\"720\" y=\"142.5292\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\"0.85\">two GPUs (one spare): $7,139/month</text><circle cx=\"393.7\" cy=\"150.5\" r=\"5\" fill=\"var(--acc)\"/><text x=\"393.70202386389894\" y=\"172.5292\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\"0.9\">48% busy</text><text x=\"90\" y=\"14\" text-anchor=\"start\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\"0.4\">ILLUSTRATION · BUILT FROM CITED PRICES</text></svg>",
+   "caption": "Built from the cited prices and NVIDIA's throughput at 100 users. The API line rises with traffic; a GPU you rent is flat. Below the dot, the API is cheaper; above it, your own GPU is, if you keep it that busy all month."
+  },
+  {
+   "t": "h2",
+   "text": "Five levers that move the bill"
+  },
+  {
+   "t": "refresh",
+   "term": "Prompt caching",
+   "from": "a01-prompt-caching",
+   "html": "If a request starts with the same tokens as an earlier one, the provider can reuse that work and bills those tokens at a fraction of the input price. It needs a byte-identical prefix."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Lever",
+    "What it does",
+    "Real number"
+   ],
+   "rows": [
+    [
+     "Cache the prefix",
+     "Re-sent context is billed at a fraction",
+     "Sonnet 5.5 cache hits are 0.05× input; DeepSeek hit 56.3% of its input"
+    ],
+    [
+     "Smaller or quantized model",
+     "Fewer bytes per token, more users per GPU",
+     "Haiku 5.5 input is $0.10 vs Sonnet 5.5's $2"
+    ],
+    [
+     "Wait for it",
+     "Work nobody waits on goes to the batch queue",
+     "50% off at <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">Anthropic</a> and <a class=\"src\" href=\"https://developers.openai.com/api/docs/pricing\">OpenAI</a>"
+    ],
+    [
+     "Fill the GPU",
+     "Batch more, scale down when quiet",
+     "1 user to 100: about 43× cheaper per token"
+    ],
+    [
+     "Shop the hour",
+     "Same chip, different price",
+     "H100: $4.39 to $8.07 an hour; <a class=\"src\" href=\"https://aws.amazon.com/blogs/aws/announcing-up-to-45-price-reduction-for-amazon-ec2-nvidia-gpu-accelerated-instances/\">AWS cut P5 on-demand 44%</a> in June 2025"
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "Back to the agent from the gut check: 20,000 tokens in, 500 out, on Sonnet 5.5. Without caching it costs 4.5 cents a call. Read 18,000 of those input tokens from cache at <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/pricing\">$0.10 per million</a> and it drops to about 1.1 cents: a quarter of the bill, from one setting."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "And there's a sixth lever nobody controls: time. <a class=\"src\" href=\"https://epoch.ai/data-insights/llm-inference-price-trends\">Epoch AI</a> found that the price of reaching a fixed level of performance fell between 9 and 900 times a year, depending on the task, with a median of 50. <a class=\"src\" href=\"https://a16z.com/llmflation-llm-inference-cost/\">a16z</a> puts it at about 10 times a year. A cost model you wrote a year ago is probably wrong."
+  },
+  {
+   "t": "take",
+   "items": [
+    "$ per million tokens = hourly price ÷ (tokens per second × 3,600) × 1,000,000. Throughput is the lever, not the hourly price.",
+    "Utilization divides into it: you pay for idle hours, so a half-idle GPU doubles your cost per token.",
+    "API cost rises with traffic; GPU cost is flat. Self-hosting wins only above a break-even utilization, and redundancy pushes that up.",
+    "For agents, input is most of the bill, so caching is the first lever. Then model size, batch discounts, and filling the GPU."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A colleague says self-hosting will make your tokens nearly free. Answer in three sentences.",
+   "points": [
+    "The GPU bills by the hour, so the cost per token is the hourly price divided by how many tokens it makes, and that depends on how busy we keep it.",
+    "At our traffic, the GPU would sit mostly idle; the API is cheaper until the GPU is roughly a quarter busy, or half with a spare for failover.",
+    "Before that, caching, a smaller model and the batch discount cut the API bill without running anything ourselves."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: Kubernetes for GPU workloads, where those expensive hours live, and why GPU pods behave differently from every other pod you run."
+  }
+ ],
+ "line": "\"Price per token is GPU-hour over throughput times utilization. Show me how busy we'd keep the GPU before we compare it with the API price.\"",
+ "miss": [
+  "Cost per token depends far more on how full the GPU is than on its hourly price.",
+  "Idle hours are paid hours: utilization divides straight into the cost per token.",
+  "For agents, re-sent input, not output, is usually most of the bill."
+ ],
+ "sources": [
+  {
+   "title": "Pricing",
+   "by": "Lambda",
+   "url": "https://lambda.ai/pricing",
+   "note": "Read 6 Dec 2026. NVIDIA H100 SXM 80 GB, 1x: $4.89 per GPU-hour."
+  },
+  {
+   "title": "LLM inference benchmarking: performance",
+   "by": "NVIDIA NIM docs",
+   "url": "https://docs.nvidia.com/nim/benchmarking/llm/1.0.0/performance.html",
+   "note": "Llama-3.1-8b-instruct, NIM 1.8.0, 1 x H100 80G, fp8 TP1, 1000 in / 1000 out: total output throughput 220.1 tok/s at concurrency 1, 9,392.43 at 100, 11,527.61 at 250."
+  },
+  {
+   "title": "Pricing",
+   "by": "RunPod",
+   "url": "https://www.runpod.io/pricing",
+   "note": "Read 6 Dec 2026. H100 SXM 80 GB: $4.39/hr."
+  },
+  {
+   "title": "Pricing",
+   "by": "CoreWeave",
+   "url": "https://www.coreweave.com/pricing",
+   "note": "Read 6 Dec 2026. NVIDIA HGX H100 (8 GPUs) on-demand $64.56/hr, i.e. $8.07 per GPU-hour."
+  },
+  {
+   "title": "Announcing up to 45% price reduction for Amazon EC2 NVIDIA GPU-accelerated instances",
+   "by": "AWS News Blog, June 2025",
+   "url": "https://aws.amazon.com/blogs/aws/announcing-up-to-45-price-reduction-for-amazon-ec2-nvidia-gpu-accelerated-instances/",
+   "note": "P5 (H100) On-Demand cut 44% from May 31, 2025 prices, from June 1."
+  },
+  {
+   "title": "Beyond per-token pricing: a concurrency-aware methodology for LLM infrastructure cost estimation",
+   "by": "arXiv preprint 2606.11690, June 2026",
+   "url": "https://arxiv.org/abs/2606.11690",
+   "note": "Abstract: on identical H100 hardware, effective cost spans $0.21 to $15.25 per million output tokens. A preprint, not peer reviewed."
+  },
+  {
+   "title": "Day 6: DeepSeek-V3/R1 inference system overview",
+   "by": "DeepSeek, Feb 2025",
+   "url": "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md",
+   "note": "~14.8k output tok/s per H800 node in decode; 56.3% of input hit the on-disk KV cache; average 226.75 nodes; $2 per H800-hour assumed; $87,072/day cost; $562,027 theoretical revenue; nodes reallocated at night; actual revenue lower (free web/app, V3 cheaper, night discounts)."
+  },
+  {
+   "title": "Pricing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/about-claude/pricing",
+   "note": "Read 6 Dec 2026. Sonnet 5.5 $2 in / $10 out, cache hits $0.10 (0.05x); Haiku 5.5 (prompts up to 100k tokens) $0.10 in / $0.50 out; Batch API 50% off input and output."
+  },
+  {
+   "title": "Pricing",
+   "by": "OpenAI API docs",
+   "url": "https://developers.openai.com/api/docs/pricing",
+   "note": "Read 6 Dec 2026. Batch rows are half of Standard (e.g. gpt-6.2-sol $2/$10 standard, $1/$5 batch)."
+  },
+  {
+   "title": "LLM inference prices have fallen rapidly but unequally across tasks",
+   "by": "Epoch AI, 12 Mar 2025",
+   "url": "https://epoch.ai/data-insights/llm-inference-price-trends",
+   "note": "Declines between 9x and 900x per year, median 50x."
+  },
+  {
+   "title": "Welcome to LLMflation: LLM inference cost is going down fast",
+   "by": "Guido Appenzeller, a16z, 12 Nov 2024",
+   "url": "https://a16z.com/llmflation-llm-inference-cost/",
+   "note": "For an LLM of equivalent performance, cost falls 10x every year."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Write the formula that turns a GPU-hour into a price per million tokens.",
+   "a": "Hourly price ÷ (tokens per second × 3,600) × 1,000,000. Then divide by utilization, because idle hours are paid too."
+  },
+  {
+   "q": "Why does serving 100 users at once make each token far cheaper on the same GPU?",
+   "a": "Decode reads the weights once per step whatever the batch size, so a bigger batch gets many more tokens from the same paid hour. On one H100 with an 8B model, 1 to 100 users is about 43 times more throughput."
+  },
+  {
+   "q": "Why is the break-even between an API and your own GPU a utilization number?",
+   "a": "API cost rises with every token, while a rented GPU costs the same per hour busy or idle. Self-hosting wins only once the GPU is busy enough to beat the per-token price."
+  },
+  {
+   "q": "In an agent, which part of the bill is usually biggest, and what's the first lever?",
+   "a": "Input, because the whole context is re-sent every step. Prompt caching is the first lever, since cached input is billed at a small fraction."
+  },
+  {
+   "q": "What did DeepSeek do with its inference GPUs at night, and why does it matter for cost?",
+   "a": "It shrank the inference fleet and gave the nodes to research and training. Idle hours are the hidden cost of self-hosting, so finding other work for them keeps utilization up."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "throughput",
+   "term": "Throughput",
+   "def": "The tokens per second a GPU or fleet produces across all the requests it is serving at once, as opposed to the speed one user sees.",
+   "aka": [
+    "tokens per second per GPU"
+   ]
+  },
+  {
+   "slug": "utilization",
+   "term": "Utilization",
+   "def": "The share of paid GPU hours spent doing useful work; cost per token divides by it.",
+   "aka": [
+    "GPU utilization"
+   ]
+  },
+  {
+   "slug": "break-even",
+   "term": "Break-even point",
+   "def": "The load at which running your own GPUs costs the same as paying an API per token.",
+   "aka": [
+    "build vs buy break-even"
+   ]
+  }
+ ]
+}

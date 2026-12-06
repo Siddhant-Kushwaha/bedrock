@@ -1,0 +1,373 @@
+{
+ "id": "m01-why-gpus",
+ "part": "machine",
+ "title": "Why GPUs, and what they're bad at",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Two numbers decide almost everything an AI system costs: how fast the chip does math, and how fast it can be fed.",
+ "tags": [
+  "gpu-basics"
+ ],
+ "gut": [
+  {
+   "q": "NVIDIA's H100 page lists <strong>1,979 teraFLOPS</strong> (trillion operations a second) for bf16, its main 16-bit number format. For napkin math about a real model, which number should you use?",
+   "opts": [
+    {
+     "html": "1,979: it's the official spec",
+     "correct": false
+    },
+    {
+     "html": "About 989: the headline figure has an asterisk, and the asterisk means \"with sparsity\"",
+     "correct": true
+    },
+    {
+     "html": "About 3,958: bf16 runs on the fast path",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">The spec table</a> marks that row with a <code>*</code>, and the footnote says <em>with sparsity</em>: a special case that needs the model's weights pruned into a particular sparse pattern, which ordinary dense models don't have. The dense bf16 figure is about 989 TFLOPS, and that's the one engineers use for estimates (it's the 990e12 in <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/gpus/\">the scaling book's H100 math</a>).",
+    "3,958 is the 8-bit (FP8) number, again with sparsity. Reading the asterisk is the first habit of this part."
+   ]
+  },
+  {
+   "q": "One user chats with a 7-billion-parameter model on an H100. To produce each next token the model reads all its weights once. What sets the speed limit?",
+   "opts": [
+    {
+     "html": "The math: 7 billion multiply-adds per token is a lot",
+     "correct": false
+    },
+    {
+     "html": "Memory bandwidth: 14 GB of weights has to stream out of memory for every token, and the math barely registers",
+     "correct": true
+    },
+    {
+     "html": "The PCIe link to the CPU",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "At 16 bits a weight is 2 bytes, so 7B weights are 14 GB. Reading them takes 14 GB ÷ <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">3.35 TB/s</a> ≈ 4.2 ms, so about 240 tokens a second at most for one user. The math is about <a class=\"src\" href=\"https://kipp.ly/transformer-inference-arithmetic/\">2 × 7B</a> = 14 billion FLOPs, which takes this chip about 0.014 ms. The cores spend almost all their time waiting.",
+    "The weights live in the GPU's own memory, so PCIe isn't involved while generating. This one calculation explains most of the inference part of this path."
+   ]
+  },
+  {
+   "q": "Your model also runs small steps that touch each number on its own: normalising, activation functions, adding vectors. How close to peak can an A100 get on those?",
+   "opts": [
+    {
+     "html": "Near peak: it's the same cores",
+     "correct": false
+    },
+    {
+     "html": "A small slice: the headline number comes from the tensor cores, which only do matrix multiply",
+     "correct": true
+    },
+    {
+     "html": "They run on the CPU instead",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://horace.io/brrr_intro.html\">Horace He</a> puts it bluntly for the A100: if you aren't doing matrix multiplication, you get 19.5 teraflops instead of the stated 312. That's about 6%.",
+    "So a GPU isn't a fast computer in general. It's a very fast matrix-multiply machine with a general computer attached. Everything that isn't a matrix multiply is either cheap or a quiet bottleneck."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a team moving a chatbot from an A100 to an H100. The compute figure went from 312 to about 989 TFLOPS, so they expect roughly three times the speed. They get far less. Nothing is broken: their workload was never waiting on compute.",
+    "Every AI cost conversation you'll have comes down to two numbers on the spec sheet, and the ratio between them. This lesson gives you both, then shows you how to tell which one your workload is stuck on, in your head, before anyone opens a profiler."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What's actually on the card"
+  },
+  {
+   "t": "p",
+   "html": "An H100 is two things joined by a very wide road. In the middle is the compute: <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/gpus/\"><strong>132 streaming multiprocessors (SMs)</strong></a>, small processors whose cores run in groups of 32, all doing the same step at once. Inside each SM are <strong>tensor cores</strong>, units built to do one thing, multiply small matrices, extremely fast."
+  },
+  {
+   "t": "p",
+   "html": "Around the middle sit stacks of <strong>HBM</strong> (high-bandwidth memory): <a class=\"src\" href=\"https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/\">80 GB in total</a>. That's where the model's weights live while it runs."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 430\" role=\"img\" aria-label=\"An H100: 132 SMs in the middle, five HBM3 memory stacks around them, 3.35 TB/s between\" style=\"color:var(--ink)\"><rect x=\"20\" y=\"20\" width=\"720\" height=\"360\" rx=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".25\"/><rect x=\"240\" y=\"50\" width=\"272\" height=\"251\" rx=\"10\" fill=\"none\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><rect x=\"250\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"60\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"81\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"102\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"123\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"144\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\"1\"/><rect x=\"397\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"165\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"186\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"207\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"228\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"249\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"250\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"271\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"292\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"313\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"334\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"355\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"376\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"397\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"418\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"439\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"460\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"481\" y=\"270\" width=\"17\" height=\"17\" rx=\"3\" fill=\"currentColor\" fill-opacity=\"0.14\"/><rect x=\"70\" y=\"70\" width=\"100\" height=\"74\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"120\" y=\"103\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".75\">HBM3</text><text x=\"120\" y=\"122\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">16 GB</text><line x1=\"170\" y1=\"107\" x2=\"238\" y2=\"107\" stroke=\"var(--acc)\" stroke-width=\"2\" stroke-opacity=\".6\"/><rect x=\"70\" y=\"170\" width=\"100\" height=\"74\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"120\" y=\"203\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".75\">HBM3</text><text x=\"120\" y=\"222\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">16 GB</text><line x1=\"170\" y1=\"207\" x2=\"238\" y2=\"207\" stroke=\"var(--acc)\" stroke-width=\"2\" stroke-opacity=\".6\"/><rect x=\"70\" y=\"270\" width=\"100\" height=\"74\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"120\" y=\"303\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".75\">HBM3</text><text x=\"120\" y=\"322\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">16 GB</text><line x1=\"170\" y1=\"307\" x2=\"238\" y2=\"307\" stroke=\"var(--acc)\" stroke-width=\"2\" stroke-opacity=\".6\"/><rect x=\"590\" y=\"110\" width=\"100\" height=\"74\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"640\" y=\"143\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".75\">HBM3</text><text x=\"640\" y=\"162\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">16 GB</text><line x1=\"590\" y1=\"147\" x2=\"514\" y2=\"147\" stroke=\"var(--acc)\" stroke-width=\"2\" stroke-opacity=\".6\"/><rect x=\"590\" y=\"220\" width=\"100\" height=\"74\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"640\" y=\"253\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".75\">HBM3</text><text x=\"640\" y=\"272\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">16 GB</text><line x1=\"590\" y1=\"257\" x2=\"514\" y2=\"257\" stroke=\"var(--acc)\" stroke-width=\"2\" stroke-opacity=\".6\"/><text x=\"376.0\" y=\"337\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">132 SMs · each one has tensor cores, the matrix-multiply units</text><text x=\"380.0\" y=\"412\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" letter-spacing=\"1\" fill=\"var(--acc)\">80 GB OF MEMORY · 3.35 TB/s INTO THE CHIP · ~989 TFLOPS OF MATH</text><path d=\"M384.5 165 C 436 20, 562 20, 592 46\" fill=\"none\" stroke=\"var(--acc)\" stroke-opacity=\".7\" stroke-dasharray=\"3 4\"/><text x=\"596\" y=\"52\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".7\">one SM</text></svg>",
+   "caption": "An H100 SXM: the compute in the middle, the memory around it. Each stack is shown as 16 GB, which is 80 GB split over the five stacks NVIDIA describes. The ~989 is the dense bf16 figure."
+  },
+  {
+   "t": "p",
+   "html": "If you build web services, here's the bridge. HBM plays the role the network plays for a web app: it doesn't matter how fast your code is if the data hasn't arrived. The rest of this lesson is about that gap."
+  },
+  {
+   "t": "h2",
+   "text": "The two numbers"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "H100 SXM",
+    "Figure",
+    "Read it as"
+   ],
+   "rows": [
+    [
+     "Memory (HBM3)",
+     "80 GB",
+     "The most weights + cache one GPU can hold"
+    ],
+    [
+     "Memory bandwidth",
+     "3.35 TB/s",
+     "How fast the cores can be fed"
+    ],
+    [
+     "bf16 compute, dense",
+     "~989 TFLOPS",
+     "How fast the cores can do math"
+    ],
+    [
+     {
+      "html": "bf16 on the spec sheet",
+      "cls": "mute"
+     },
+     {
+      "html": "1,979 TFLOPS*",
+      "cls": "mute"
+     },
+     {
+      "html": "*with sparsity; don't use it for estimates",
+      "cls": "mute"
+     }
+    ],
+    [
+     "SMs",
+     "132",
+     "Independent processors on the chip"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Divide one by the other: 989 trillion FLOPs a second over 3.35 trillion bytes a second gives <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/gpus/\">about <strong>295 FLOPs per byte</strong></a>. That's the <strong>ridge point</strong>. Each byte you bring in from memory must take part in roughly 295 operations, or the math units sit idle waiting for the next byte."
+  },
+  {
+   "t": "refresh",
+   "term": "Memory-bound and compute-bound",
+   "from": "k01-one-call",
+   "html": "Memory-bound means the speed is set by how fast data is read from memory, as in decode. Compute-bound means the math is the limit, as in prefill."
+  },
+  {
+   "t": "p",
+   "html": "The amount of math you do per byte you read has a name: <strong>arithmetic intensity</strong>. Below 295, you're memory-bound: a faster chip with the same memory changes nothing. Above it, you're compute-bound: now the TFLOPS are what you're buying. That's the team from the cold open: their workload sat on the memory side, so the tripled compute couldn't help."
+  },
+  {
+   "t": "p",
+   "html": "The other end of the chart is the prompt. Processing a 2,000-token prompt reads the weights once for all 2,000 tokens, so its intensity is around 2,000, well past the ridge. <a class=\"src\" href=\"https://jax-ml.github.io/scaling-book/inference/\">The scaling book</a> puts it flatly: during prefill, all matrix multiplications are basically always compute-bound."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 400\" role=\"img\" aria-label=\"Roofline: below about 295 FLOPs per byte the H100 is limited by memory bandwidth; above it, by compute\" style=\"color:var(--ink)\"><line x1=\"74\" x2=\"74\" y1=\"30\" y2=\"330\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"74\" y=\"350\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">1</text><line x1=\"256\" x2=\"256\" y1=\"30\" y2=\"330\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"256\" y=\"350\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">10</text><line x1=\"438\" x2=\"438\" y1=\"30\" y2=\"330\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"438\" y=\"350\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">100</text><line x1=\"620\" x2=\"620\" y1=\"30\" y2=\"330\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"620\" y=\"350\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">1,000</text><line x1=\"74\" x2=\"730\" y1=\"330\" y2=\"330\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"66\" y=\"334\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">1</text><line x1=\"74\" x2=\"730\" y1=\"239\" y2=\"239\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"66\" y=\"243\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">10</text><line x1=\"74\" x2=\"730\" y1=\"148\" y2=\"148\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"66\" y=\"152\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">100</text><line x1=\"74\" x2=\"730\" y1=\"57\" y2=\"57\" stroke=\"currentColor\" stroke-opacity=\".08\"/><text x=\"66\" y=\"61\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".5\">1,000</text><path d=\"M74.0,282.3 L523.9,57.8 L730.0,57.8\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"3\"/><line x1=\"523.9\" x2=\"523.9\" y1=\"57.8\" y2=\"330\" stroke=\"var(--acc)\" stroke-dasharray=\"4 4\" stroke-opacity=\".6\"/><text x=\"531.9\" y=\"320\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"var(--acc)\">ridge ≈ 295</text><text x=\"303\" y=\"154\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\" fill-opacity=\".8\" transform=\"rotate(-31 303 154)\">waiting on memory</text><text x=\"612\" y=\"46\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\" fill-opacity=\".8\">waiting on math</text><circle cx=\"74.0\" cy=\"282.3\" r=\"6\" fill=\"var(--bg)\" stroke=\"currentColor\" stroke-width=\"2\"><title>decode, 1 user: about 1 FLOPs per byte, ceiling 3 TFLOPS</title></circle><text x=\"84.0\" y=\"304.3\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\">decode, 1 user</text><circle cx=\"402.9\" cy=\"118.1\" r=\"6\" fill=\"var(--bg)\" stroke=\"currentColor\" stroke-width=\"2\"><title>decode, 64 users: about 64 FLOPs per byte, ceiling 214 TFLOPS</title></circle><text x=\"412.9\" y=\"140.1\" text-anchor=\"start\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\">decode, 64 users</text><circle cx=\"675.2\" cy=\"57.8\" r=\"6\" fill=\"var(--bg)\" stroke=\"currentColor\" stroke-width=\"2\"><title>a long prompt: about 2,000 FLOPs per byte, ceiling 989 TFLOPS</title></circle><text x=\"665.2\" y=\"79.8\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"13\" fill=\"currentColor\">a long prompt</text><text x=\"402.0\" y=\"388\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" letter-spacing=\"1\" fill=\"currentColor\" fill-opacity=\".6\">FLOPS DONE PER BYTE READ FROM MEMORY →</text><text x=\"18\" y=\"180.0\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" letter-spacing=\"1\" fill=\"currentColor\" fill-opacity=\".6\" transform=\"rotate(-90 18 180.0)\">TFLOPS YOU CAN GET</text></svg>",
+   "caption": "A <strong>roofline</strong> chart shows the best speed you can get at each arithmetic intensity. This one is for an H100 in bf16, drawn from the two numbers above: your ceiling is whichever is lower, 3.35 TB/s × intensity or 989 TFLOPS. Both axes are log scale. The three dots are napkin estimates worked out in this lesson: 1 and 64 users generating, and one 2,000-token prompt."
+  },
+  {
+   "t": "refresh",
+   "term": "Batching",
+   "from": "k01-one-call",
+   "html": "Running many conversations through the same pass, so one read of the weights makes a token for each of them."
+  },
+  {
+   "t": "quiz",
+   "q": "Same 7B model, but now 64 users are generating at once, batched into one step. The weights are still read once per step. Roughly what happens to the cost of each token?",
+   "opts": [
+    {
+     "html": "Same per token: 64 users, 64 times the work",
+     "correct": false
+    },
+    {
+     "html": "Far cheaper per token: one read of the weights now serves 64 tokens, so intensity rises about 64×",
+     "correct": true
+    },
+    {
+     "html": "More expensive: batching adds overhead",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each step still reads 14 GB of weights, but now that read produces 64 tokens instead of 1. At 2 FLOPs per parameter per token and 2 bytes per parameter, every weight byte now takes part in about 64 FLOPs instead of 1. You've walked 64× up the slope of the roofline. The step takes almost the same time, and the cost per token drops by almost 64×.",
+    "That's why every serving engine fights to batch, and why the KV cache, which limits how many users fit, matters so much. Batching stays almost free until you approach the ridge, roughly 295 tokens per step on this chip; the real cutoff is lower once the KV cache reads count, and the next lessons add them."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "What GPUs are bad at"
+  },
+  {
+   "t": "refresh",
+   "term": "Kernel",
+   "from": "s00-the-map",
+   "html": "One small program the GPU runs, such as one step of the model's math. \"GPU utilization\" only says some kernel was running."
+  },
+  {
+   "t": "take",
+   "title": "Four ways to waste a GPU",
+   "items": [
+    "<strong>Work that isn't a matrix multiply.</strong> The headline speed lives in the tensor cores. Normalising, activation functions and other per-number steps run on the ordinary units, <a class=\"src\" href=\"https://horace.io/brrr_intro.html\">roughly 6% of peak on an A100</a>, so they're cheap only while they stay small.",
+    "<strong>Too little work at once.</strong> One user, one token at a time: intensity near 1, and the chip runs at about a third of a percent of its math ceiling (3.35 of 989 TFLOPS on the roofline).",
+    "<strong>Tiny kernels.</strong> A kernel that occupies one SM out of 132 keeps the \"utilization\" gauge at 100% while 99% of the chip idles. <a class=\"src\" href=\"https://www.trainy.ai/blog/gpu-utilization-misleading-metric\">Trainy's worked example</a>: 100% utilization, 1/132 = 0.7% SM efficiency (the share of SMs doing work).",
+    "<strong>Branchy, irregular code.</strong> Threads in an SM move in lockstep. When they want different paths, they take turns. That's why splitting text into tokens, routing logic and most business code stay on the CPU."
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "A real fix, with numbers",
+   "paras": [
+    "<a class=\"src\" href=\"https://www.trainy.ai/blog/gpu-utilization-misleading-metric\">Trainy</a> found a customer's training run looking busy on the GPU dashboard but slow in reality. By fusing many small operations into fewer, larger kernels, they report a 4× speedup in training time. Model FLOPs utilization (MFU, the share of the chip's peak math the run actually used) went from 20% to 38%.",
+    "The dashboard's GPU-utilization number couldn't have shown that problem. SM efficiency could."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A colleague says: \"Let's upgrade to the next GPU generation, it has twice the TFLOPS.\" What do you ask before agreeing?",
+   "points": [
+    "Is our workload compute-bound or memory-bound? For single-user generation it's almost surely memory-bound, so ask about memory bandwidth, not TFLOPS.",
+    "Is the TFLOPS figure dense or with sparsity? Check the asterisk.",
+    "Does more memory let us batch more users, or fit the model on fewer GPUs? That often matters more than either speed number."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next in the deep dives: the model math on a napkin, from a parameter count to FLOPs and memory."
+  }
+ ],
+ "line": "\"An H100 can do about 300 operations for every byte it reads. Generating one token at a time does about one. So until we batch, we're paying for a math engine and using its memory bus.\"",
+ "miss": [
+  "The spec-sheet TFLOPS usually include sparsity; dense bf16 on an H100 is about 989, not 1,979.",
+  "Single-user generation is memory-bound: tokens per second ≈ bandwidth ÷ bytes read per token, whatever the TFLOPS.",
+  "100% \"GPU utilization\" can mean one SM out of 132 is busy. Look at SM efficiency or model FLOPs utilization (MFU) instead.",
+  "Batching is the lever that turns a memory-bound chip into a compute-bound one, and memory for the KV cache is what caps it."
+ ],
+ "sources": [
+  {
+   "title": "H100 product page and spec table",
+   "by": "NVIDIA",
+   "url": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "80GB, 3.35TB/s, BFLOAT16 1,979 teraFLOPS marked * With sparsity."
+  },
+  {
+   "title": "How to think about GPUs (Scaling book)",
+   "by": "Google DeepMind authors",
+   "url": "https://jax-ml.github.io/scaling-book/gpus/",
+   "note": "\"An H100 has 132 SMs\"; a warp scheduler drives a set of 32 CUDA SIMD cores; critical intensity 990e12 / 3.35e12 = 295."
+  },
+  {
+   "title": "All about transformer inference (Scaling book)",
+   "by": "Google DeepMind authors",
+   "url": "https://jax-ml.github.io/scaling-book/inference/",
+   "note": "\"During prefill, all matrix multiplications are basically always compute-bound.\""
+  },
+  {
+   "title": "NVIDIA Hopper architecture in depth",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/",
+   "note": "80 GB of HBM3 in five stacks."
+  },
+  {
+   "title": "Making deep learning go brrrr from first principles",
+   "by": "Horace He",
+   "url": "https://horace.io/brrr_intro.html",
+   "note": "Non-matmul work: 19.5 teraflops instead of the stated 312 (A100)."
+  },
+  {
+   "title": "Transformer inference arithmetic",
+   "by": "kipply",
+   "url": "https://kipp.ly/transformer-inference-arithmetic/",
+   "note": "About 2·P FLOPs per token: \"we matmul through all the parameters\"."
+  },
+  {
+   "title": "GPU utilization is a misleading metric",
+   "by": "Trainy",
+   "url": "https://www.trainy.ai/blog/gpu-utilization-misleading-metric",
+   "note": "100% utilization at 1/132 = 0.7% SM efficiency; fused kernels: 4× faster, MFU 20% → 38%."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why is 1,979 TFLOPS the wrong H100 figure for napkin math?",
+   "a": "It's the with-sparsity number, which needs specially pruned weights. Use the dense figure, about 989."
+  },
+  {
+   "q": "What is the ridge point, and roughly what is it on an H100?",
+   "a": "Peak math divided by memory bandwidth: the FLOPs each byte must feed to keep the math units busy. On an H100, about 989 ÷ 3.35 ≈ 295 FLOPs per byte."
+  },
+  {
+   "q": "Why didn't moving a single-user chatbot from an A100 to an H100 triple its speed?",
+   "a": "Single-user decode sits far below the ridge, so it's memory-bound. Tripled compute can't help when the cores are waiting on memory."
+  },
+  {
+   "q": "How does batching move a workload on the roofline?",
+   "a": "One read of the weights serves every conversation in the batch, so FLOPs per byte rise with batch size. The workload climbs the memory slope toward the ridge."
+  },
+  {
+   "q": "How can \"100% GPU utilization\" hide 0.7% SM efficiency?",
+   "a": "Utilization only says some kernel was running. A kernel that occupies one SM out of 132 keeps the gauge at 100% while almost the whole chip idles."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "sm",
+   "term": "SM (streaming multiprocessor)",
+   "def": "One of the small processors on a GPU (an H100 has 132), whose cores run in groups doing the same step at once.",
+   "aka": [
+    "SMs",
+    "streaming multiprocessor"
+   ]
+  },
+  {
+   "slug": "tensor-core",
+   "term": "Tensor core",
+   "def": "A unit inside each SM built only to multiply small matrices very fast; the headline TFLOPS come from these.",
+   "aka": [
+    "tensor cores"
+   ]
+  },
+  {
+   "slug": "hbm",
+   "term": "HBM",
+   "def": "High-bandwidth memory: the GPU's own memory stacks, where the weights and caches live while a model runs.",
+   "aka": [
+    "high-bandwidth memory",
+    "HBM3"
+   ]
+  },
+  {
+   "slug": "arithmetic-intensity",
+   "term": "Arithmetic intensity",
+   "def": "How many math operations a workload does for each byte it reads from memory.",
+   "aka": [
+    "FLOPs per byte",
+    "operational intensity"
+   ]
+  },
+  {
+   "slug": "ridge-point",
+   "term": "Ridge point",
+   "def": "The arithmetic intensity where a chip switches from memory-bound to compute-bound: peak FLOPS divided by memory bandwidth.",
+   "aka": [
+    "critical intensity"
+   ]
+  },
+  {
+   "slug": "roofline",
+   "term": "Roofline",
+   "def": "A chart of the best speed a chip allows at each arithmetic intensity: a memory slope, then a flat compute ceiling.",
+   "aka": [
+    "roofline model"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,156 @@
+{
+ "id": "e04-loop",
+ "part": "evals",
+ "title": "The loop: decide what good means, then change one thing at a time",
+ "depth": "book",
+ "verified": true,
+ "promise": "Define success, build a small set from real failures, take a baseline, change one thing, compare with the noise in mind, read the transcripts, ship and keep watching.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "refresh",
+   "term": "task, trial, noise",
+   "from": "e02-words",
+   "html": "A task is one test, and a trial is one attempt at it; you run several trials because outputs vary from run to run. Noise is how far the number moves when you rerun the eval and change nothing."
+  },
+  {
+   "t": "p",
+   "html": "The process has seven steps. The last one feeds back into the first, so it's a loop, not a line."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Define success",
+     "Write down what good means, and the number that would make you ship, before you see any result."
+    ],
+    [
+     "Build a small set",
+     "From real failures, not imagined ones. <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“20-50 simple tasks drawn from real failures is a great start.”</a>"
+    ],
+    [
+     "Take a baseline",
+     "Run today's system on the set, several trials each, and record the number and how much it wobbles. That number is the baseline every change is measured against."
+    ],
+    [
+     "Change one thing",
+     "Two changes at once and you won't know which one did it, or whether one helped while the other hurt."
+    ],
+    [
+     "Compare with noise in mind",
+     "Is the gap bigger than a rerun with nothing changed would give? Chapter 7."
+    ],
+    [
+     "Read the transcripts",
+     "The number says something moved. Reading says what."
+    ],
+    [
+     "Ship, then watch",
+     "Monitor real traffic, and fold every new failure back into the set."
+    ]
+   ],
+   "loop": "Then go round again. The set grows from your failures; the bar stays where you wrote it."
+  },
+  {
+   "t": "p",
+   "html": "The first step is the one people skip. If you choose the bar after seeing the results, you will choose the bar the results happen to clear. Writing it down first is cheap and it's the only defence."
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "A team is testing a new prompt for a news summariser. Before running anything, it writes down the bar: ship only if it misses the main point in fewer than 2 of 40 articles, and never invents a number.",
+    "The new prompt misses the point once, which passes, but invents a number in one summary. It doesn't ship, even though most of its summaries read better. Had the bar been chosen afterwards, \"reads better\" would have won."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Small sets are fine at the start, because early changes are big. Anthropic's reasoning: in early development \"this large effect size means small sample sizes suffice\" (<a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">source</a>). In plain words: when a change makes a big difference, a few tasks are enough to see it."
+  },
+  {
+   "t": "p",
+   "html": "Bigger, harder sets come later, when the changes you're testing get subtler."
+  },
+  {
+   "t": "p",
+   "html": "Reading the transcripts is not optional. Hamel Husain's first rule is <a class=\"src\" href=\"https://hamel.dev/blog/posts/field-guide/\" target=\"_blank\" rel=\"noopener\">“Look at your data”</a>, and Anthropic ends its guide with <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“Read the transcripts!”</a> Reading is how you find out your grader is measuring the wrong thing."
+  },
+  {
+   "t": "drawer",
+   "sum": "Your rubric will change after you read outputs, and that's fine",
+   "paras": [
+    "Researchers watching people build graders found what they call <a class=\"src\" href=\"https://arxiv.org/abs/2404.12272\" target=\"_blank\" rel=\"noopener\">criteria drift</a>: \"users need criteria to grade outputs, but grading outputs helps users define criteria.\"",
+    "So the order is: read a batch of outputs, write the rubric, read more, fix the rubric, then <b>freeze</b> it for the comparison. Changing the rubric halfway through a before-and-after comparison is changing two things at once."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "Demystifying evals for AI agents",
+   "by": "Anthropic",
+   "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+   "note": "Task, trial, grader, transcript, outcome; pass@k vs pass^k (75% per try, about 42% for three of three); 20-50 tasks from real failures; isolated trials; grade what was produced; read the transcripts."
+  },
+  {
+   "title": "Who Validates the Validators?",
+   "by": "Shankar et al., 2024",
+   "url": "https://arxiv.org/abs/2404.12272",
+   "note": "Criteria drift: grading outputs is how people find their criteria."
+  },
+  {
+   "title": "A Field Guide to Rapidly Improving AI Products",
+   "by": "Hamel Husain, 2025",
+   "url": "https://hamel.dev/blog/posts/field-guide/",
+   "note": "Look at your data; error analysis; binary pass/fail with critiques over 1-5 scales."
+  }
+ ],
+ "minutes": 2,
+ "chapter": 4,
+ "kick": "the process",
+ "line": "Define success, build a small set from real failures, take a baseline, change one thing, compare with the noise in mind, read the transcripts, ship and keep watching.",
+ "cards": [
+  {
+   "q": "Why write the shipping bar down before you see any result?",
+   "a": "If you choose the bar afterwards, you will choose one the results happen to clear. Writing it first is cheap and it is the only defence."
+  },
+  {
+   "q": "Why change only one thing at a time?",
+   "a": "With two changes you can't tell which one caused the result, or whether one helped while the other hurt."
+  },
+  {
+   "q": "Why is a small set of tasks enough at the start?",
+   "a": "Early changes tend to make big differences, and a big difference shows up even on a few tasks. Grow the set as the changes you test get subtler."
+  },
+  {
+   "q": "What does reading the transcripts give you that the number can't?",
+   "a": "The number says something moved; reading says what. It is also how you find out your grader is measuring the wrong thing."
+  },
+  {
+   "q": "Where should the first tasks in your set come from?",
+   "a": "From real failures, not imagined ones. Anthropic suggests 20-50 simple tasks drawn from real failures as a great start."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "baseline",
+   "term": "Baseline",
+   "def": "Today's system scored on your set, with several trials per task, as the number every change is measured against.",
+   "aka": []
+  },
+  {
+   "slug": "shipping-bar",
+   "term": "Shipping bar",
+   "def": "The result a change must reach to ship, written down before you see any result.",
+   "aka": []
+  },
+  {
+   "slug": "criteria-drift",
+   "term": "Criteria drift",
+   "def": "Your grading criteria changing as you read outputs, because reading outputs is how you learn what good means.",
+   "aka": []
+  }
+ ]
+}

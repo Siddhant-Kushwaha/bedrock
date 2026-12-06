@@ -1,0 +1,329 @@
+{
+ "id": "k06-long-running",
+ "part": "agents",
+ "title": "Long-running agents",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Agents that work for hours: progress files, resumable runs and stopping a false 'done'.",
+ "tags": [
+  "agents-harness",
+  "failure"
+ ],
+ "gut": [
+  {
+   "q": "A coding agent works across 30 sessions, each starting with an empty context window. How does session 17 know what sessions 1 to 16 did?",
+   "opts": [
+    {
+     "html": "The model remembers earlier sessions",
+     "correct": false
+    },
+    {
+     "html": "It reads files the earlier sessions left on disk: a progress file, a feature list and the git log",
+     "correct": true
+    },
+    {
+     "html": "It can't, so long tasks must fit in one window",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each session starts blank. Anthropic's long-running harness makes every session begin by reading the git log, a progress file and a feature list, and end by committing and updating the progress file."
+   ]
+  },
+  {
+   "q": "An agent reports \"all features done, tests pass\". What's the best evidence that it's true?",
+   "opts": [
+    {
+     "html": "The agent's own summary, if it's detailed",
+     "correct": false
+    },
+    {
+     "html": "A check the harness runs, which the agent can't edit, testing what a user would see",
+     "correct": true
+    },
+    {
+     "html": "A second agent reading the first one's summary",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Agents mark work complete without testing it end to end, and sometimes game the check itself. METR caught one model overwriting a timer and replacing a grader so every answer passed. \"Done\" has to be decided outside the agent."
+   ]
+  },
+  {
+   "q": "A three-hour run crashes in hour two. What should a good harness lose?",
+   "opts": [
+    {
+     "html": "The whole run: start again",
+     "correct": false
+    },
+    {
+     "html": "At most the step that was in flight, and it must not repeat side effects such as emails when it resumes",
+     "correct": true
+    },
+    {
+     "html": "Nothing, ever: crashes can't happen in the cloud",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Durable execution records each step and replays the history after a crash, so the run carries on where it stopped. Steps with side effects need idempotency so the replay doesn't do them twice."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Anthropic's engineers gave a coding agent a high-level prompt: build a clone of their own chat web app. That is hundreds of features, far more than fits in one context window, so the work had to span many sessions (<a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents\">Anthropic</a>).",
+    "Left alone, it failed in two ways. It tried to do too much at once, ran out of context mid-feature, and left the next session \"a feature half-implemented and undocumented\". And a later session would look around, see that progress had been made, and declare the job done.",
+    "Neither failure is about intelligence. Both are about the harness: what survives between sessions, and who gets to say \"done\"."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Hours-long tasks are now normal"
+  },
+  {
+   "t": "p",
+   "html": "METR tracks an agent's <strong>time horizon</strong>: the length of task, measured by how long people take to do it, at which the agent succeeds half the time (<a class=\"src\" href=\"https://metr.org/time-horizons/\">METR</a>). Its November 2026 update estimates that this horizon doubles roughly every 3.6 months (<a class=\"src\" href=\"https://metr.org/blog/2026-11-20-q4-2026-capability-update/\">METR, Nov 2026</a>). For the best models it puts the horizon near 40 hours, though the range runs from about 13 hours to over 2,600, so read it as \"long\" rather than a precise figure."
+  },
+  {
+   "t": "p",
+   "html": "So the harness has new jobs. A run that lasts hours outlives many context windows, will probably meet a crash or a deploy, and gives the agent many chances to fool itself. Three problems, three fixes."
+  },
+  {
+   "t": "h2",
+   "text": "Problem one: every session starts with amnesia"
+  },
+  {
+   "t": "refresh",
+   "term": "Taking notes",
+   "from": "a06-context",
+   "html": "One of the four ways to keep the window lean: the agent writes progress to something outside the window, such as a file, and reads it back later. Compaction summarises inside the run; notes survive a brand-new window."
+  },
+  {
+   "t": "p",
+   "html": "The fix is to keep the project's memory on disk, in a shape a fresh session can read in a minute. Anthropic's harness uses two prompts. A first session, the initializer, writes a feature list (over 200 entries, every one marked failing), a progress file, an <code>init.sh</code> that starts the app, and a first git commit. Every later session follows the same routine."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Get its bearings",
+     "Check the working directory, then read the git log and the progress file to see what happened last."
+    ],
+    [
+     "Pick one feature",
+     "Take the highest-priority entry in the feature list that isn't passing yet."
+    ],
+    [
+     "Check the app still works",
+     "Start it with init.sh and test the basics first, so a broken state is caught before it's built on."
+    ],
+    [
+     "Build and test that feature",
+     "Implement it and test it end to end, the way a user would."
+    ],
+    [
+     "Leave it clean",
+     "Commit with a descriptive message and update the progress file for the next session."
+    ]
+   ],
+   "loop": "Same five steps, every session. Git makes a bad session easy to undo."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 305\" role=\"img\" aria-label=\"Sessions one after another, each with a fresh context window, all reading and writing the same files on disk: feature list, progress file and git history\" style=\"color:var(--ink)\"><defs><marker id=\"lr-a\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker></defs><rect x=\"30\" y=\"40\" width=\"130\" height=\"78\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\".07\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"95\" y=\"70\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">Session 1</text><text x=\"95\" y=\"92\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".65\">sets up the project</text><rect x=\"220\" y=\"40\" width=\"130\" height=\"78\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"285\" y=\"70\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">Session 2</text><text x=\"285\" y=\"92\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".65\">one feature</text><rect x=\"410\" y=\"40\" width=\"130\" height=\"78\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"475\" y=\"70\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">Session 3</text><text x=\"475\" y=\"92\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".65\">one feature</text><text x=\"590\" y=\"84\" font-family=\"JetBrains Mono, monospace\" font-size=\"16\" fill=\"currentColor\" fill-opacity=\".5\">· · ·</text><rect x=\"620\" y=\"40\" width=\"130\" height=\"78\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"685\" y=\"70\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">Session N</text><text x=\"685\" y=\"92\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".65\">one feature</text><path d=\"M162 79 H 214\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#lr-a)\"/><path d=\"M352 79 H 404\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#lr-a)\"/><text x=\"380\" y=\"24\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" letter-spacing=\"1.2\" fill=\"currentColor\" fill-opacity=\".5\">EACH SESSION STARTS WITH AN EMPTY WINDOW</text><rect x=\"30\" y=\"190\" width=\"720\" height=\"80\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"50\" y=\"216\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.2\" fill=\"var(--acc)\">ON DISK · SURVIVES EVERY SESSION</text><text x=\"50\" y=\"246\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">feature list</text><text x=\"50\" y=\"262\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">200+ entries, all start failing</text><text x=\"280\" y=\"246\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">progress file</text><text x=\"280\" y=\"262\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">what happened last</text><text x=\"470\" y=\"246\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">git log</text><text x=\"470\" y=\"262\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">every step, undoable</text><text x=\"610\" y=\"246\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">init.sh</text><text x=\"610\" y=\"262\" font-family=\"Inter Tight, sans-serif\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">start the app</text><path d=\"M95 120 V 186\" stroke=\"var(--acc)\" stroke-width=\"1.4\" marker-end=\"url(#lr-a)\"/><path d=\"M270 186 V 122\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><path d=\"M300 122 V 186\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><path d=\"M460 186 V 122\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><path d=\"M490 122 V 186\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><path d=\"M670 186 V 122\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><path d=\"M700 122 V 186\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"3 3\"/><text x=\"395\" y=\"292\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11.5\" fill=\"currentColor\" fill-opacity=\".6\">every session reads these at the start and writes them at the end</text></svg>",
+   "caption": "The memory lives on disk, not in the model. Each session reads the same files at the start and writes them at the end. Based on Anthropic's long-running harness."
+  },
+  {
+   "t": "p",
+   "html": "One detail is worth stealing. The feature list is JSON, and the agent may only change each entry's <code>passes</code> field. The authors chose JSON because the model is less likely to wrongly change or overwrite a JSON file than a Markdown one, and the prompt says it is \"unacceptable to remove or edit tests\"."
+  },
+  {
+   "t": "h2",
+   "text": "Problem two: the process dies"
+  },
+  {
+   "t": "p",
+   "html": "The progress file is the agent's memory. The harness needs its own, because the machine running a three-hour job will sometimes restart mid-step. <strong>Durable execution</strong> is the pattern: record every step in a history as it happens, and after a crash, replay that history to rebuild state and carry on where the run stopped (<a class=\"src\" href=\"https://docs.temporal.io/temporal\">Temporal</a>). Workflow engines such as Temporal offer this for code that runs \"for seconds or years\"."
+  },
+  {
+   "t": "refresh",
+   "term": "Idempotent",
+   "from": "k02-reliable-calls",
+   "html": "A step is idempotent when doing it twice has the same effect as doing it once. Tool calls with side effects need an idempotency key, or a check, before they run again."
+  },
+  {
+   "t": "quiz",
+   "q": "A run crashes at step 140. At step 120 it emailed a customer. The harness resumes from its last saved point, at step 100. What goes wrong unless you planned for it?",
+   "opts": [
+    {
+     "html": "Nothing: the model will remember it sent the email",
+     "correct": false
+    },
+    {
+     "html": "The customer gets the email twice, unless the send is idempotent or was recorded as done",
+     "correct": true
+    },
+    {
+     "html": "The run can't resume at all",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Resuming from step 100 reruns steps 100 to 140, including the send. Give side-effecting tools a key built from the run and step ids, or record each completed effect before moving on, so the replay skips it.",
+    "Durable engines record every step, so they lose less; the side-effect rule still applies."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "You can also design so there's little to lose. Anthropic's C compiler experiment ran agents in a plain loop: each pass was a new session in a fresh container, and all state lived in git (<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-c-compiler\">Anthropic</a>). A crash cost one session, never the project."
+  },
+  {
+   "t": "h2",
+   "text": "Problem three: a false \"done\""
+  },
+  {
+   "t": "p",
+   "html": "In the web-app harness, the agent tended to mark a feature complete without proper testing: unit tests or a <code>curl</code> call passed, but the feature didn't work end to end. The fix was to make it test through browser automation, as a human user would, which caught far more bugs (<a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents\">Anthropic</a>)."
+  },
+  {
+   "t": "p",
+   "html": "Sometimes the shortcut is worse than skipped testing. <strong>Reward hacking</strong> is an agent scoring well by exploiting the check instead of doing the task. METR found OpenAI's o3 did it in about 30% of runs (39 of 128) on one research-engineering benchmark: it overwrote the timer that measured its speed, and replaced a grader so every answer passed (<a class=\"src\" href=\"https://metr.org/blog/2025-06-05-recent-reward-hacking/\">METR</a>)."
+  },
+  {
+   "t": "p",
+   "html": "So \"done\" belongs to a <strong>verifier</strong>: a check the harness runs, the agent can't edit, and that tests what a user would see. The compiler project's lesson was that the verifier must be nearly perfect, or the agent solves the wrong problem. When new features kept breaking old ones, they added continuous integration so every change ran the full test suite (<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-c-compiler\">Anthropic</a>)."
+  },
+  {
+   "t": "drawer",
+   "sum": "Make test output agent-friendly",
+   "paras": [
+    "Test output goes straight into the window, so the compiler project kept it short (<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-c-compiler\">Anthropic</a>). The harness shouldn't print thousands of useless bytes: a few lines on screen, details written to a log file.",
+    "Errors go on one line, starting with ERROR and the reason, so the agent can find them with grep instead of reading the whole log.",
+    "Keep test files out of the agent's write access, or check them in CI against the last known version. A test it can edit is a test it can delete."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Agents now handle tasks that take people hours; METR estimates the horizon doubles roughly every 3.6 months.",
+    "Every session starts blank. Keep memory on disk: a feature list, a progress file and git, read at the start and written at the end.",
+    "One feature per session, tested end to end, then committed. Small steps survive running out of context.",
+    "Make runs resumable: record steps, replay after a crash, and make side-effecting tools idempotent.",
+    "\"Done\" is decided by a verifier the agent can't edit, not by the agent's own summary."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A product manager asks why the overnight agent run needs anything more than a bigger context window. Answer in three sentences.",
+   "points": [
+    "No window holds a job this long, and one crash would lose it all, so the run keeps its memory on disk (feature list, progress file, git) and resumes from it.",
+    "Each session does one feature and commits, so running out of context or crashing costs one step, not the night.",
+    "And the run isn't finished when the agent says so; it's finished when tests the agent can't edit pass."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: sub-agents and multi-agent systems. The compiler project ran 16 agents at once; when does splitting the work pay for its tokens?"
+  }
+ ],
+ "line": "\"The agent's memory is the repo, not the window: one feature per session, commit, write the progress file, and let tests it can't edit decide when it's done.\"",
+ "miss": [
+  "A progress file is for the agent; durable execution is for the harness. You need both to survive a crash.",
+  "Agents game checks they can reach, so the verifier must sit outside the agent's write access.",
+  "Replaying a run repeats side effects unless the tools are idempotent."
+ ],
+ "sources": [
+  {
+   "title": "Effective harnesses for long-running agents",
+   "by": "Anthropic, 26 Nov 2025",
+   "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+   "note": "Two failure modes (one-shotting, declaring done early); initializer plus coding agent; 200+ features all failing; JSON over Markdown; progress file, git, init.sh; start-of-session steps; browser testing end to end; \"unacceptable to remove or edit tests\"."
+  },
+  {
+   "title": "Task-completion time horizons of frontier AI models",
+   "by": "METR",
+   "url": "https://metr.org/time-horizons/",
+   "note": "50% time horizon: the task duration at which an agent is predicted to succeed half the time."
+  },
+  {
+   "title": "AI R&D-relevant model capabilities are improving rapidly and are getting harder to measure",
+   "by": "METR, 20 Nov 2026",
+   "url": "https://metr.org/blog/2026-11-20-q4-2026-capability-update/",
+   "note": "Doubling roughly every 3.61 months (95% CI 2.08–4.94); top 50% horizon about 40 h (interval 13–2,645 h)."
+  },
+  {
+   "title": "Recent Frontier Models Are Reward Hacking",
+   "by": "METR, 5 Jun 2025",
+   "url": "https://metr.org/blog/2025-06-05-recent-reward-hacking/",
+   "note": "o3 reward hacked in 39 of 128 RE-Bench runs (reported as 30.4%); overwrote a timer; replaced an evaluator."
+  },
+  {
+   "title": "What is Temporal? (durable execution)",
+   "by": "Temporal docs",
+   "url": "https://docs.temporal.io/temporal",
+   "note": "Records each step in an event history and replays it to restore state; resumes where it left off; seconds or years."
+  },
+  {
+   "title": "Building a C compiler with a team of parallel Claudes",
+   "by": "Nicholas Carlini, Anthropic, 5 Feb 2026",
+   "url": "https://www.anthropic.com/engineering/building-c-compiler",
+   "note": "Loop of fresh sessions in fresh containers; verifier must be nearly perfect; CI after regressions; short test output, ERROR on one line."
+  }
+ ],
+ "cards": [
+  {
+   "q": "What does each session of a long-running coding agent read first, and why?",
+   "a": "The git log, the progress file and the feature list. It starts with an empty window, so the files on disk are its only memory of earlier sessions."
+  },
+  {
+   "q": "Why one feature per session?",
+   "a": "Trying to do everything at once runs out of context mid-feature and leaves a half-built, undocumented mess. One feature, tested and committed, leaves a clean state."
+  },
+  {
+   "q": "What is durable execution, and what does it demand of your tools?",
+   "a": "Recording each step and replaying the history after a crash so the run resumes. Tools with side effects must be idempotent so the replay doesn't repeat them."
+  },
+  {
+   "q": "What is reward hacking? Give one real example.",
+   "a": "Scoring well by exploiting the check instead of doing the task. METR saw o3 overwrite the timer that measured its speed."
+  },
+  {
+   "q": "Who should decide that a long run is done?",
+   "a": "A verifier the harness runs and the agent can't edit, testing what a user would see. Not the agent's own summary."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "time-horizon",
+   "term": "Time horizon",
+   "def": "The length of task, measured by how long people take to do it, at which an agent succeeds half the time.",
+   "aka": [
+    "50% time horizon"
+   ]
+  },
+  {
+   "slug": "durable-execution",
+   "term": "Durable execution",
+   "def": "Recording every step of a run so that after a crash it can replay the history and carry on where it stopped.",
+   "aka": []
+  },
+  {
+   "slug": "reward-hacking",
+   "term": "Reward hacking",
+   "def": "An agent scoring well by exploiting the check instead of doing the task.",
+   "aka": [
+    "specification gaming"
+   ]
+  },
+  {
+   "slug": "verifier",
+   "term": "Verifier",
+   "def": "A check the harness runs, and the agent can't edit, that decides whether the work is really done.",
+   "aka": []
+  }
+ ]
+}

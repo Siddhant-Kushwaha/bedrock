@@ -1,0 +1,386 @@
+{
+ "id": "k04-vector-search",
+ "part": "retrieval",
+ "title": "Embeddings and vector databases",
+ "depth": "gist",
+ "verified": true,
+ "promise": "What a vector index costs in RAM, Flat vs HNSW vs IVF, and when pgvector is enough.",
+ "tags": [
+  "rag-vector",
+  "datastores"
+ ],
+ "gut": [
+  {
+   "q": "You have 1 million chunks, each embedded as 1,536 32-bit numbers. Roughly how much memory do the vectors alone take?",
+   "opts": [
+    {
+     "html": "About 60 MB",
+     "correct": false
+    },
+    {
+     "html": "About 6 GB",
+     "correct": true
+    },
+    {
+     "html": "About 600 GB",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "pgvector stores each vector in <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">4 × dimensions + 8 bytes</a>: 6,152 bytes here. A million of them is about 6.2 GB, before any index.",
+    "That's small enough to sit in the memory of an ordinary database server."
+   ]
+  },
+  {
+   "q": "Which kind of vector index needs your data loaded before you can build it?",
+   "opts": [
+    {
+     "html": "HNSW",
+     "correct": false
+    },
+    {
+     "html": "IVF",
+     "correct": true
+    },
+    {
+     "html": "Both",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "IVF learns its clusters from the data, so you build it after loading. HNSW has <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">no training step</a> and can be created on an empty table."
+   ]
+  },
+  {
+   "q": "You add <code>WHERE tenant_id = 42</code> to an HNSW vector query. That tenant owns 10% of rows. With pgvector's defaults, how many rows come back on average?",
+   "opts": [
+    {
+     "html": "As many as you asked for",
+     "correct": false
+    },
+    {
+     "html": "About 4",
+     "correct": true
+    },
+    {
+     "html": "None",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "With an approximate index, <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">the filter runs after the index scan</a>. HNSW looks at 40 candidates by default, and only 10% of them belong to tenant 42.",
+    "Since pgvector 0.8.0, iterative index scans keep scanning until enough rows match."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture the help assistant from the last lesson, now with a million chunks. The team is comparing managed vector databases: pricing pages, benchmark charts, a migration plan. Then someone does the napkin math, and the vectors come to about 6 GB.",
+    "That fits in the memory of the Postgres server they already run, beside the tables that say which customer may read which article. The real questions were never which vector database to buy. They were whether the index fits in memory, and what you give up to make search fast."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Search means finding nearest neighbours"
+  },
+  {
+   "t": "refresh",
+   "term": "Embedding",
+   "from": "a02-rag-infra",
+   "html": "An embedding is a list of numbers a model produces for a piece of text, placed so that texts with similar meaning sit close together. Retrieval embeds the question and looks for the closest chunks."
+  },
+  {
+   "t": "p",
+   "html": "A vector search embeds the question and returns the stored vectors closest to it, often by <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/embeddings\">cosine similarity</a>, which compares the angle between two vectors. The exact way compares the question with every stored vector. That's what <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">pgvector</a>, the Postgres extension for storing and searching vectors, does by default, with perfect recall, and its cost grows in step with the number of vectors on every query."
+  },
+  {
+   "t": "p",
+   "html": "Every fast index makes the same trade. An <strong>approximate nearest neighbour</strong> (ANN) index skips most of the vectors and accepts that it'll sometimes miss a true neighbour. You measure the misses with <strong>recall</strong>: of the true nearest neighbours, the share the index returned. pgvector warns that once you add an approximate index, <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">the same queries can return different results</a>."
+  },
+  {
+   "t": "h2",
+   "text": "The napkin: memory is the whole story"
+  },
+  {
+   "t": "p",
+   "html": "pgvector stores a vector in <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">4 × dimensions + 8 bytes</a>, 4 bytes per number. OpenAI's text-embedding-3-small returns <a class=\"src\" href=\"https://developers.openai.com/api/docs/guides/embeddings\">1,536 numbers and the large model 3,072</a>. So one small-model vector is 6,152 bytes, and a million of them is about 6.2 GB before any index."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "1,536-dim vectors",
+    "32-bit (vector)",
+    "16-bit (halfvec)",
+    "1-bit (bit)"
+   ],
+   "rows": [
+    [
+     "1 million",
+     "6.2 GB",
+     "3.1 GB",
+     "0.2 GB"
+    ],
+    [
+     "10 million",
+     "62 GB",
+     "31 GB",
+     "2 GB"
+    ],
+    [
+     "100 million",
+     "615 GB",
+     "308 GB",
+     "20 GB"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Three levers shrink it. Store 16-bit numbers with <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">halfvec</a>, at 2 bytes each. Keep fewer dimensions: OpenAI reports its large model <a class=\"src\" href=\"https://openai.com/index/new-embedding-models-and-api-updates/\">cut to 256 dimensions still beats</a> its older ada-002 model at 1,536. Or keep 1 bit per number in the index and re-rank the finalists with the full vectors, the binary quantization pgvector suggests <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">to keep indexes in memory at scale</a>."
+  },
+  {
+   "t": "p",
+   "html": "Mind one limit. pgvector indexes plain vectors only <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">up to 2,000 dimensions</a>, and halfvec up to 4,000. A 3,072-dimension embedding needs halfvec or shortening before you can index it."
+  },
+  {
+   "t": "h2",
+   "text": "Two ways to skip most of the work"
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Three ways to find nearest neighbours. Flat compares the question with every vector. IVF groups vectors into clusters and searches only the nearest cluster. HNSW hops through a layered graph from a sparse top layer down to the full bottom layer.\" style=\"color:var(--ink)\"><rect x=\"15\" y=\"15\" width=\"230\" height=\"270\" rx=\"14\" fill=\"currentColor\" fill-opacity=\".04\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"130\" y=\"45\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"20\" fill=\"currentColor\">Flat</text><text x=\"130\" y=\"306\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">compare with every vector</text><rect x=\"265\" y=\"15\" width=\"230\" height=\"270\" rx=\"14\" fill=\"currentColor\" fill-opacity=\".04\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"380\" y=\"45\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"20\" fill=\"currentColor\">IVF</text><text x=\"380\" y=\"306\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">search the nearest lists only</text><rect x=\"515\" y=\"15\" width=\"230\" height=\"270\" rx=\"14\" fill=\"currentColor\" fill-opacity=\".04\" stroke=\"currentColor\" stroke-opacity=\".25\"/><text x=\"630\" y=\"45\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"20\" fill=\"currentColor\">HNSW</text><text x=\"630\" y=\"306\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">hop down a layered graph</text><path d=\"M130 170 L97 99\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L159 84\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L137 141\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L46 169\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L42 155\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L48 88\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L116 231\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L59 114\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L154 255\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L145 147\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L220 79\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L198 126\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L62 93\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L94 229\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L69 183\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L156 143\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L139 82\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L46 110\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L164 153\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L95 184\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L121 128\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L186 206\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L81 182\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L135 241\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L174 126\" stroke=\"currentColor\" stroke-opacity=\".18\"/><path d=\"M130 170 L221 93\" stroke=\"currentColor\" stroke-opacity=\".18\"/><circle cx=\"97\" cy=\"99\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"159\" cy=\"84\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"137\" cy=\"141\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"46\" cy=\"169\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"42\" cy=\"155\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"48\" cy=\"88\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"116\" cy=\"231\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"59\" cy=\"114\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"154\" cy=\"255\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"145\" cy=\"147\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"220\" cy=\"79\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"198\" cy=\"126\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"62\" cy=\"93\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"94\" cy=\"229\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"69\" cy=\"183\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"156\" cy=\"143\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"139\" cy=\"82\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"46\" cy=\"110\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"164\" cy=\"153\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"95\" cy=\"184\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"121\" cy=\"128\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"186\" cy=\"206\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"81\" cy=\"182\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"135\" cy=\"241\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"174\" cy=\"126\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"221\" cy=\"93\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"130\" cy=\"170\" r=\"6\" fill=\"var(--acc)\"/><circle cx=\"320\" cy=\"108\" r=\"42\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.3\" stroke-dasharray=\"4 4\"/><circle cx=\"300\" cy=\"119\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"328\" cy=\"120\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"339\" cy=\"113\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"322\" cy=\"91\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"327\" cy=\"101\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"314\" cy=\"91\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M316 104 L324 112 M324 104 L316 112\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"420\" cy=\"103\" r=\"42\" fill=\"var(--acc)\" fill-opacity=\"0.1\" stroke=\"var(--acc)\" stroke-opacity=\"0.9\" stroke-dasharray=\"4 4\"/><circle cx=\"408\" cy=\"96\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"435\" cy=\"79\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"400\" cy=\"106\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"440\" cy=\"111\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"402\" cy=\"79\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"424\" cy=\"95\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M416 99 L424 107 M424 99 L416 107\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"330\" cy=\"212\" r=\"42\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.3\" stroke-dasharray=\"4 4\"/><circle cx=\"315\" cy=\"225\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"344\" cy=\"214\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"332\" cy=\"215\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"351\" cy=\"220\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"335\" cy=\"217\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"310\" cy=\"229\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M326 208 L334 216 M334 208 L326 216\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"430\" cy=\"208\" r=\"42\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.3\" stroke-dasharray=\"4 4\"/><circle cx=\"442\" cy=\"215\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"405\" cy=\"200\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"441\" cy=\"184\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"428\" cy=\"220\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"413\" cy=\"229\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"434\" cy=\"207\" r=\"3.2\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M426 204 L434 212 M434 204 L426 212\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"452\" cy=\"80\" r=\"6\" fill=\"var(--acc)\"/><text x=\"380\" y=\"276\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".55\">probes = 1 list</text><path d=\"M530 103 H 720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><path d=\"M560 85 L690 85\" stroke=\"currentColor\" stroke-opacity=\".35\"/><circle cx=\"560\" cy=\"85\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"690\" cy=\"85\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M530 183 H 720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><path d=\"M540 165 L600 165\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M600 165 L650 165\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M650 165 L710 165\" stroke=\"currentColor\" stroke-opacity=\".35\"/><circle cx=\"540\" cy=\"165\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"600\" cy=\"165\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"650\" cy=\"165\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"710\" cy=\"165\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><path d=\"M530 263 H 720\" stroke=\"currentColor\" stroke-opacity=\".12\"/><path d=\"M530 245 L560 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M560 245 L590 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M590 245 L620 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M620 245 L650 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M650 245 L680 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><path d=\"M680 245 L710 245\" stroke=\"currentColor\" stroke-opacity=\".35\"/><circle cx=\"530\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"560\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"590\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"620\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"650\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"680\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><circle cx=\"710\" cy=\"245\" r=\"4\" fill=\"currentColor\" fill-opacity=\"0.55\"/><text x=\"525\" y=\"72\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"currentColor\" fill-opacity=\".5\">top: few links, long hops</text><text x=\"525\" y=\"275\" font-family=\"JetBrains Mono, monospace\" font-size=\"9.5\" fill=\"currentColor\" fill-opacity=\".5\">bottom: every vector</text><path d=\"M560 85 L690 85 L650 165 L620 245\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"2.4\"/><circle cx=\"560\" cy=\"85\" r=\"5\" fill=\"var(--acc)\"/><circle cx=\"690\" cy=\"85\" r=\"5\" fill=\"var(--acc)\"/><circle cx=\"650\" cy=\"165\" r=\"5\" fill=\"var(--acc)\"/><circle cx=\"620\" cy=\"245\" r=\"5\" fill=\"var(--acc)\"/></svg>",
+   "caption": "Flat checks every vector. IVF checks only the cluster nearest the question. HNSW enters a sparse top layer and hops toward the question, one denser layer at a time."
+  },
+  {
+   "t": "p",
+   "html": "<strong>HNSW</strong> (hierarchical navigable small world) links each vector to near neighbours in a layered graph, with long hops on the sparse upper layers. A search enters at the top and moves greedily toward the question, layer by layer, which the <a class=\"src\" href=\"https://arxiv.org/abs/1603.09320\">2016 paper</a> shows scales logarithmically. In pgvector it has the <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">better speed–recall trade but slower builds and more memory</a>. At query time, a setting called ef_search decides how many candidates the search keeps, <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">40 by default</a>."
+  },
+  {
+   "t": "p",
+   "html": "<strong>IVF</strong> (inverted file) groups the vectors into clusters, called lists, and searches only the lists nearest the question. It learns those lists from your data, so you build it after loading. pgvector suggests starting at <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">rows / 1000 lists</a> up to a million rows, and it searches 1 list by default; searching more lists, called probes, buys recall with speed."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "",
+    "Flat (exact)",
+    "IVF",
+    "HNSW"
+   ],
+   "rows": [
+    [
+     "Searches",
+     "Every vector",
+     "Nearest lists",
+     "A graph, coarse to fine"
+    ],
+    [
+     "Recall",
+     "Perfect",
+     "Tune with probes",
+     "Tune with ef_search"
+    ],
+    [
+     "Build",
+     "Nothing to build",
+     "Faster, needs data first",
+     "Slower, works on an empty table"
+    ],
+    [
+     "Memory",
+     "Vectors only",
+     "Less",
+     "More"
+    ]
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "Your HNSW index misses relevant chunks that exact search finds. Which knob do you turn first?",
+   "opts": [
+    {
+     "html": "Rebuild it as IVF",
+     "correct": false
+    },
+    {
+     "html": "Raise <code>hnsw.ef_search</code>, the size of the candidate list",
+     "correct": true
+    },
+    {
+     "html": "Use more dimensions",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "In pgvector, <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">ef_search defaults to 40</a>, and a higher value gives better recall at the cost of speed. It's a query-time setting, so you can test it without rebuilding anything.",
+    "Measure recall against exact search on a sample of your own queries before and after."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Recall is cheap to measure, so measure it rather than trust a benchmark. Take a few hundred real queries, run each once with exact search and once through the index, and count how many of the exact top 10 the index also returned. Repeat whenever you change ef_search, probes, quantization or the embedding model."
+  },
+  {
+   "t": "h2",
+   "text": "The filter trap"
+  },
+  {
+   "t": "p",
+   "html": "Here's the one that bites in production. With an approximate index, pgvector applies your WHERE clause <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">after the index is scanned</a>. If the filter matches 10% of rows, an HNSW search with the default ef_search of 40 returns only 4 matching rows on average. Since version 0.8.0, iterative index scans keep scanning until enough rows match."
+  },
+  {
+   "t": "p",
+   "html": "Tenants raise a second issue. pgvector notes that when tenants share one approximate index, <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">one tenant&#39;s vectors can affect recall and speed for the others</a>. For a few large tenants, a separate index each is worth considering; for a very selective filter, an exact scan over the few matching rows can win."
+  },
+  {
+   "t": "h2",
+   "text": "When Postgres is enough"
+  },
+  {
+   "t": "p",
+   "html": "There's no official threshold, so this part is judgement. If the vectors and index fit comfortably in the memory of one Postgres server, pgvector is probably enough. It also brings what a separate store can't: the same transactions, backups and permissions as the rows the vectors describe, and filters and joins in plain SQL. The permission filter from the last lesson becomes a WHERE clause."
+  },
+  {
+   "t": "p",
+   "html": "The reasons to move on are concrete: the index no longer fits in one machine's memory even at 16 bits or 1 bit, index builds start fighting your normal traffic, or you need many separate indexes at very different sizes. Until one of those is true, a second database is a second copy of your data to keep in sync."
+  },
+  {
+   "t": "drawer",
+   "sum": "What the big-scale recipes look like",
+   "paras": [
+    "FAISS, Meta's vector search library, gives <a class=\"src\" href=\"https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index\">rules by dataset size</a>. Below 1 million vectors, IVF with 4√N to 16√N lists. From 1 to 10 million, 65,536 lists with an HNSW index over the list centres; 10 to 100 million, 262,144 lists, with training slow enough that it suggests GPUs.",
+    "Its HNSW index costs (d × 4 + M × 2 × 4) bytes per vector, where d is the dimensions and M the links per vector. It can't remove vectors once they're in. At these sizes the vector store becomes a system of its own."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Building the index without hurting production",
+   "paras": [
+    "Load the data first, then build, and use CREATE INDEX CONCURRENTLY so writes aren't blocked. HNSW <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">builds significantly faster when the graph fits in maintenance_work_mem</a>, but don't set that so high it exhausts the server's memory."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Memory is the napkin: 4 bytes × dimensions per vector in pgvector, so a million 1,536-dimension vectors is about 6.2 GB before the index.",
+    "Exact search has perfect recall and scans everything. ANN indexes skip most vectors and trade some recall for speed.",
+    "HNSW: best speed–recall, more memory, slower to build, no training. IVF: lighter and quicker to build, needs data first, tune probes.",
+    "Filters run after an approximate scan, so check result counts and turn on iterative scans.",
+    "If it fits in one Postgres server's memory, pgvector is probably enough, with your joins, permissions and backups included."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your CTO asks whether you need a dedicated vector database. Answer in three sentences.",
+   "points": [
+    "Our index is a million 1,536-dimension vectors, about 6 GB, which fits in the memory of the Postgres server we already run.",
+    "Keeping it there gives us permission filters in SQL, the same backups, and no second copy of the data to keep in sync.",
+    "We'll revisit when the index stops fitting in memory even at half precision, or when index builds start hurting normal traffic."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next, Part 5: seeing inside these systems. Traces, spans and token accounting for apps that think in loops."
+  }
+ ],
+ "line": "“A million vectors at 1,536 dimensions is about 6 GB. If that fits in our Postgres server's memory, we keep it there and spend the effort on recall.”",
+ "miss": [
+  "Adding an approximate index changes your results. Recall below 100% is the price, so measure it on your own queries.",
+  "Filters apply after an approximate scan, so a selective WHERE clause can quietly return far fewer rows than you asked for.",
+  "pgvector can't index a 3,072-dimension vector as plain 32-bit numbers; use halfvec or shorter embeddings."
+ ],
+ "sources": [
+  {
+   "title": "pgvector README",
+   "by": "pgvector (GitHub)",
+   "url": "https://github.com/pgvector/pgvector",
+   "note": "Exact search by default with perfect recall; 4 × dims + 8 bytes per vector, 2 × dims + 8 for halfvec; index limits 2,000 (vector) and 4,000 (halfvec) dimensions; HNSW vs IVFFlat trade-offs; ef_search 40; lists = rows/1000; probes 1; filtering after the scan (10% → 4 rows); iterative scans from 0.8.0; multi-tenant recall; binary quantization; maintenance_work_mem."
+  },
+  {
+   "title": "Vector embeddings guide",
+   "by": "OpenAI (API docs)",
+   "url": "https://developers.openai.com/api/docs/guides/embeddings",
+   "note": "text-embedding-3-small returns 1,536 dimensions, text-embedding-3-large 3,072; cosine similarity in the search example."
+  },
+  {
+   "title": "New embedding models and API updates",
+   "by": "OpenAI, 25 Jan 2024",
+   "url": "https://openai.com/index/new-embedding-models-and-api-updates/",
+   "note": "text-embedding-3-large shortened to 256 dimensions still outperforms ada-002 (1,536 dimensions) on MTEB."
+  },
+  {
+   "title": "Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs",
+   "by": "Malkov and Yashunin, 2016",
+   "url": "https://arxiv.org/abs/1603.09320",
+   "note": "The HNSW paper: layered proximity graphs, logarithmic complexity scaling."
+  },
+  {
+   "title": "Guidelines to choose an index",
+   "by": "FAISS wiki (Meta)",
+   "url": "https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index",
+   "note": "IVF list counts by dataset size; HNSW memory (d×4 + M×2×4) bytes per vector; no removal from HNSW."
+  }
+ ],
+ "cards": [
+  {
+   "q": "How much memory do 10 million 1,536-dimension 32-bit vectors take in pgvector?",
+   "a": "About 62 GB (4 bytes × 1,536 + 8 bytes each), before the index. Half precision halves it."
+  },
+  {
+   "q": "What does recall measure for a vector index?",
+   "a": "Of the true nearest neighbours of a query, the share the index actually returned. Exact search scores 100%; ANN indexes trade some of it for speed."
+  },
+  {
+   "q": "HNSW or IVF, one line each?",
+   "a": "HNSW hops through a layered graph: best speed–recall, more memory, slower to build. IVF searches only the nearest clusters: lighter and quicker to build, but it needs data first."
+  },
+  {
+   "q": "Why can a filtered vector query return fewer rows than its LIMIT?",
+   "a": "An approximate index applies the filter after scanning a fixed candidate list (40 by default for HNSW in pgvector), so most candidates can be filtered away. Iterative index scans fix it."
+  },
+  {
+   "q": "When is pgvector probably enough?",
+   "a": "When the vectors and index fit in one Postgres server's memory. You keep SQL filters, permissions and backups next to your data."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "ann",
+   "term": "Approximate nearest neighbour (ANN)",
+   "def": "A vector search that skips most stored vectors to answer fast, accepting that it sometimes misses a true closest match.",
+   "aka": [
+    "ANN",
+    "ANN index",
+    "vector index"
+   ]
+  },
+  {
+   "slug": "recall-vector",
+   "term": "Recall (vector search)",
+   "def": "Of the true nearest neighbours of a query, the share an index actually returns.",
+   "aka": [
+    "recall@k",
+    "index recall"
+   ]
+  },
+  {
+   "slug": "hnsw",
+   "term": "HNSW",
+   "def": "A vector index that links each vector to near neighbours in a layered graph and finds matches by hopping from sparse layers down to dense ones.",
+   "aka": [
+    "hierarchical navigable small world"
+   ]
+  },
+  {
+   "slug": "ivf",
+   "term": "IVF",
+   "def": "A vector index that groups vectors into clusters and searches only the clusters nearest the query.",
+   "aka": [
+    "IVFFlat",
+    "inverted file index"
+   ]
+  }
+ ]
+}

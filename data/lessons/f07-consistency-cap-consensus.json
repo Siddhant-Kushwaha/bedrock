@@ -1,0 +1,433 @@
+{
+ "id": "f07-consistency-cap-consensus",
+ "part": "foundations",
+ "title": "Consistency, CAP & Consensus",
+ "promise": "Trade the CAP bar-trivia for the real daily dial — latency vs staleness — plus quorum math you can do on your fingers.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "You keep 3 copies of the data. A write goes to just 1 copy and a read asks just 1 copy, for speed. A user changes their photo and refreshes. What do they see?",
+   "opts": [
+    {
+     "html": "The new photo: that's what copies are for",
+     "correct": false
+    },
+    {
+     "html": "Possibly the old photo: the read may hit a copy the write never reached",
+     "correct": true
+    },
+    {
+     "html": "An error: the stale copy knows it's behind and refuses",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The write touched one copy and the read touched one copy, and nothing forces them to be the same. The other copy may not have the change yet, and it has no idea it's behind."
+   ]
+  },
+  {
+   "q": "You need exactly one copy of a scheduled job running across 3 servers. A Redis lock that expires after a while is one line of code. What does it fail to guarantee?",
+   "opts": [
+    {
+     "html": "Nothing: the expiry guarantees one holder at a time",
+     "correct": false
+    },
+    {
+     "html": "A paused holder whose lock expired can wake up and keep acting while a new holder runs too",
+     "correct": true
+    },
+    {
+     "html": "Speed: Redis is slower than other lock services",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "If server A takes the lock, then pauses past the expiry, Redis gives the lock to B. A wakes up still believing it holds the lock. Without a fencing token that storage checks, the lock is only advisory."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "In 2013, Kyle Kingsbury began publishing a series called <a class=\"src\" href=\"https://aphyr.com/posts/281-call-me-maybe-carly-rae-jepsen-and-the-perils-of-network-partitions\">\"Call me maybe\"</a>. The method was crude and devastating: send a stream of writes to a distributed database, cut the network between its machines with a few firewall rules, heal it, then count how many confirmed writes survived.",
+    "Not all of them did. MongoDB, Riak and Redis (with its Sentinel failover) were among the early systems that lost writes the client had been told were safe. <a class=\"src\" href=\"https://jepsen.io/analyses\">A decade of Jepsen reports later</a>, mature systems still turn up sharp edges under the same test.",
+    "The vendors weren't lying, exactly. So what were their words actually promising?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "\"Consistent\" is four different promises"
+  },
+  {
+   "t": "p",
+   "html": "\"Consistent\" isn't yes or no; it's a ladder of promises, each cheaper and weaker than the one above. The word on a datasheet means nothing until you know which rung it names."
+  },
+  {
+   "t": "figure",
+   "img": "ch07-0",
+   "caption": "Stronger promises cost more coordination. The daily decision is almost always the top rung versus the bottom."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Linearizable</strong> means the system behaves like one single copy: once a write is confirmed, every later read anywhere sees it. <strong>Eventual consistency</strong> means the copies agree <em>if</em> writes stop for a while; until then a read may be stale and two readers may disagree."
+  },
+  {
+   "t": "drawer",
+   "sum": "The two rungs in between",
+   "paras": [
+    "<strong>Sequential</strong>: every client sees writes in the same order, but not necessarily in real time. <strong>Causal</strong>: if one write caused another (a reply to a post), everyone sees the cause first; unrelated writes may appear in different orders to different readers.",
+    "Most real arguments are linearizable versus eventual with extra syllables."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "CAP is the wrong daily question"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>network partition</strong> is when machines are running but can't reach each other. <strong>CAP</strong> says that during a partition you must choose: keep answering (availability) and risk stale answers, or refuse until the halves reconnect (consistency)."
+  },
+  {
+   "t": "p",
+   "html": "True, and mostly beside the point day to day, because partitions are usually rare and short. <a class=\"src\" href=\"https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf\">PACELC</a> adds the choice you make on <em>every</em> request: if Partitioned, choose Availability or Consistency; Else, choose lower Latency or stronger Consistency."
+  },
+  {
+   "t": "refresh",
+   "term": "round trip time",
+   "from": "f01-speed-limits-napkin-math",
+   "html": "A round trip is the time to send a request and get the reply. Between US East and Europe it's tens of milliseconds, and no code change shortens it."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Partitions are a tiny slice of a system's life; the \"else\" covers the rest. A linearizable write that must reach copies in several regions pays a cross-region round trip on <em>every</em> write, partition or not.",
+    "That steady latency bill, not the rare partition, is what strong consistency actually costs."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Quorum math on your fingers"
+  },
+  {
+   "t": "p",
+   "html": "Here's the setup. You keep <code>N</code> copies. Each write waits for <code>W</code> of them to confirm; each read asks <code>R</code> of them and takes the newest answer. These counts are your <strong>quorum</strong> settings."
+  },
+  {
+   "t": "p",
+   "html": "With N = 3, W = 1, R = 1, a write can land on copy A while the next read asks copy B, which hasn't heard about it. That's the stale photo from the top of this lesson."
+  },
+  {
+   "t": "p",
+   "html": "The rule is one inequality: if <strong><code>R + W &gt; N</code></strong>, every read set overlaps every write set by at least one copy, so at least one copy you ask has the latest write. Below that line, stale reads aren't a bug; they're the arithmetic."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "N / W / R",
+    "Read speed",
+    "Write speed",
+    "Stale reads?",
+    "Copies that can be down"
+   ],
+   "rows": [
+    [
+     {
+      "html": "3 / 1 / 1",
+      "cls": ""
+     },
+     {
+      "html": "fastest",
+      "cls": ""
+     },
+     {
+      "html": "fastest",
+      "cls": ""
+     },
+     {
+      "html": "yes (1+1 ≤ 3)",
+      "cls": ""
+     },
+     {
+      "html": "2, for both reads and writes",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "3 / 2 / 2",
+      "cls": ""
+     },
+     {
+      "html": "medium",
+      "cls": ""
+     },
+     {
+      "html": "medium",
+      "cls": ""
+     },
+     {
+      "html": "no (overlap)",
+      "cls": ""
+     },
+     {
+      "html": "1",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "3 / 3 / 1",
+      "cls": ""
+     },
+     {
+      "html": "fastest",
+      "cls": ""
+     },
+     {
+      "html": "slowest",
+      "cls": ""
+     },
+     {
+      "html": "no (overlap)",
+      "cls": ""
+     },
+     {
+      "html": "writes stop if any copy is down",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "5 / 3 / 3",
+      "cls": ""
+     },
+     {
+      "html": "medium",
+      "cls": ""
+     },
+     {
+      "html": "medium",
+      "cls": ""
+     },
+     {
+      "html": "no (overlap)",
+      "cls": ""
+     },
+     {
+      "html": "2",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Why R + W &gt; N still isn't the whole guarantee",
+   "paras": [
+    "Some systems use <em>sloppy quorums</em>: during a partition they accept writes on whichever machines are reachable, so the count is met without the sets truly overlapping.",
+    "And when two writes race, many quorum systems keep the one with the later timestamp (last-write-wins). Clocks on different machines drift, so the genuinely later write can lose; <a class=\"src\" href=\"https://aphyr.com/posts/294-call-me-maybe-cassandra\">Jepsen showed Cassandra silently losing confirmed writes this way</a> when timestamps collided. Quorums like these give tunable staleness, not linearizability."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: at N = 3, W = 2, R = 2 every read overlaps every write. Why is that still not the same as linearizable?",
+   "points": [
+    "Overlap guarantees a read <em>touches</em> a copy with the latest write, but it still has to pick the right version from the answers.",
+    "That pick is often by timestamp, and timestamps come from clocks that drift, so the \"latest\" can be wrong.",
+    "Two concurrent writes have no agreed order without a coordinator; quorums sort out conflicts after the fact.",
+    "Linearizability needs agreement on one order in real time, which takes consensus, not counting."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Why consensus exists"
+  },
+  {
+   "t": "p",
+   "html": "Some values must have exactly one answer every machine agrees on, even while machines die: who the leader is, which machines are in the cluster, which config is live. Counting copies isn't enough."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Consensus</strong> protocols, Raft and Paxos, solve this. Machines vote in numbered rounds, a majority elects one leader, and every decision carries a number that only goes up."
+  },
+  {
+   "t": "figure",
+   "img": "ch07-1",
+   "caption": "A 5-machine cluster keeps working through 2 failures, because 3 is still a majority, and a minority can never elect a rival leader."
+  },
+  {
+   "t": "refresh",
+   "term": "fencing token",
+   "from": "f04-replication",
+   "html": "A fencing token is a number that rises with each new leader or lock holder, so storage can reject writes from an old one."
+  },
+  {
+   "t": "p",
+   "html": "You don't build this; you rent it: etcd or ZooKeeper (small databases built for coordination), or your managed database's control plane. Its output is exactly the fencing token the Replication lesson needed: when a new leader is elected the number jumps, and the old holder's writes are rejected on sight. <a class=\"src\" href=\"https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html\">That's what a plain expiring lock is missing.</a>"
+  },
+  {
+   "t": "h2",
+   "text": "The shape of a sane system"
+  },
+  {
+   "t": "p",
+   "html": "For most systems the answer is boring and correct: one strongly consistent core (a single-region Postgres) surrounded by eventually consistent edges (caches, read replicas, search indexes). Strong where it matters; eventual wherever staleness is a product choice."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "A 5-machine consensus cluster doesn't give you 5× the writes. It still has <em>one</em> leader, and every write goes through it; you bought survival of 2 failures, not throughput.",
+    "Globally strong databases exist, but you pay for them in cross-region latency and money, so save them for data that earns the bill."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks: \"We run 3 copies with R = W = 1 because it's fastest. Why do users keep seeing their own edits vanish?\" Answer in three sentences, then compare.",
+   "points": [
+    "1 + 1 is not more than 3, so the copy you read needn't be one the write reached: stale reads are the arithmetic, not bad luck.",
+    "Move to W = 2, R = 2 so reads and writes always overlap, or send a user's own reads to the copy that took their write.",
+    "Even then, timestamp-based conflict resolution can drop a concurrent write, so overlap is necessary but not sufficient."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Default to one strongly consistent core with eventually consistent edges.",
+    "Skip the CAP debate; ask how much latency you'll pay for how little staleness.",
+    "R + W &gt; N is necessary, never sufficient; read the fine print on timestamps and sloppy quorums.",
+    "Rent consensus (etcd, ZooKeeper, managed control planes); never build it.",
+    "Every distributed lock needs a fencing token that storage checks; an expiry alone is advisory.",
+    "Pay for linearizability only on the data that deserves it."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "So far every machine answers the moment you ask. The next lesson lets services stop waiting on each other, and drops you into the queue-versus-log argument every architecture review eventually has."
+  }
+ ],
+ "miss": [
+  "The daily cost of strong consistency is latency on every write, not the rare partition.",
+  "Quorum overlap is necessary but not sufficient; clock-based conflict resolution can still drop writes.",
+  "Consensus buys agreement that survives failures, never a second writer."
+ ],
+ "sources": [
+  {
+   "title": "Jepsen: On the perils of network partitions",
+   "by": "Kyle Kingsbury, 2013",
+   "url": "https://aphyr.com/posts/281-call-me-maybe-carly-rae-jepsen-and-the-perils-of-network-partitions",
+   "note": "First of the series; follow-ups on Redis, MongoDB and Riak lost acknowledged writes."
+  },
+  {
+   "title": "Jepsen analyses",
+   "by": "Jepsen",
+   "url": "https://jepsen.io/analyses",
+   "note": ""
+  },
+  {
+   "title": "Consistency Tradeoffs in Modern Distributed Database System Design",
+   "by": "Daniel Abadi, IEEE Computer 2012",
+   "url": "https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf",
+   "note": ""
+  },
+  {
+   "title": "Call me maybe: Cassandra",
+   "by": "Kyle Kingsbury",
+   "url": "https://aphyr.com/posts/294-call-me-maybe-cassandra",
+   "note": "Acknowledged writes lost to timestamp-based conflict resolution."
+  },
+  {
+   "title": "How to do distributed locking",
+   "by": "Martin Kleppmann",
+   "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html",
+   "note": "Fencing tokens; why an expiring lock isn't enough."
+  }
+ ],
+ "tags": [
+  "consensus"
+ ],
+ "cards": [
+  {
+   "q": "With N = 3, W = 1, R = 1, why can a user miss their own edit?",
+   "a": "The write reached one copy and the read asked one copy, and nothing forces them to be the same copy."
+  },
+  {
+   "q": "What does PACELC add to CAP?",
+   "a": "Even without a partition, you trade latency against consistency on every request, which is the choice you make daily."
+  },
+  {
+   "q": "Why isn't R + W > N enough for linearizability?",
+   "a": "Overlap only means a read touches the latest write; conflicts are still settled by drifting clocks or sloppy quorums. One agreed order needs consensus."
+  },
+  {
+   "q": "What does an expiring Redis lock lack that an etcd lease gives you?",
+   "a": "A fencing token: a rising number storage can check, so a paused old holder can't keep writing."
+  },
+  {
+   "q": "Why doesn't a 5-node consensus cluster raise write throughput?",
+   "a": "It still has one leader handling every write; the extra nodes buy survival of failures, not capacity."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "linearizable",
+   "term": "linearizable",
+   "def": "Behaving like one single copy: once a write is confirmed, every later read anywhere sees it.",
+   "aka": [
+    "linearizability",
+    "strong consistency"
+   ]
+  },
+  {
+   "slug": "eventual-consistency",
+   "term": "eventual consistency",
+   "def": "Copies agree only once writes stop for a while; until then reads may be stale.",
+   "aka": [
+    "eventually consistent"
+   ]
+  },
+  {
+   "slug": "network-partition",
+   "term": "network partition",
+   "def": "Machines that are running but can't reach each other.",
+   "aka": []
+  },
+  {
+   "slug": "cap-pacelc",
+   "term": "CAP and PACELC",
+   "def": "During a partition, choose availability or consistency; otherwise, choose lower latency or stronger consistency.",
+   "aka": [
+    "CAP theorem",
+    "PACELC"
+   ]
+  },
+  {
+   "slug": "quorum",
+   "term": "quorum",
+   "def": "Waiting for W of N copies on writes and asking R on reads; R + W > N makes them overlap.",
+   "aka": []
+  },
+  {
+   "slug": "consensus",
+   "term": "consensus",
+   "def": "A protocol, like Raft or Paxos, that gets machines to agree on one value even while some fail.",
+   "aka": [
+    "Raft",
+    "Paxos"
+   ]
+  }
+ ],
+ "line": "Which data here truly needs linearizable reads? Everything else can be eventual and skip the latency bill."
+}

@@ -1,0 +1,171 @@
+{
+ "id": "e03-graders",
+ "part": "evals",
+ "title": "Four kinds of grader, from cheap and certain to rich and noisy",
+ "depth": "book",
+ "verified": true,
+ "promise": "Check with code everything code can check, use a model judge for what only reading can tell, and spend people on checking the judge.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "refresh",
+   "term": "grader",
+   "from": "e02-words",
+   "html": "A grader is whatever scores one attempt at a task: a few lines of code, a model, or a person. A grader that is a model is called a judge."
+  },
+  {
+   "t": "p",
+   "html": "Graders come in four kinds. The table runs from the cheapest and most certain at the top to the richest and noisiest at the bottom."
+  },
+  {
+   "t": "table",
+   "stack": true,
+   "headers": [
+    "Grader",
+    "Good for",
+    "Weak at",
+    "Cost"
+   ],
+   "rows": [
+    [
+     "<b>Code check</b>",
+     "The JSON parses, the test passes, the right tool was called with the right arguments, the answer is under 200 words",
+     "Anything that needs reading for meaning",
+     "Almost free, instant, never moody"
+    ],
+    [
+     "<b>Reference answer</b>",
+     "One right answer you wrote down in advance: a date, a number, the rows a query should return",
+     "Tasks where many different answers are fine",
+     "Cheap once the answers exist"
+    ],
+    [
+     "<b>Model judge</b>",
+     "Tone, whether every claim in an answer is backed by its sources, whether a summary kept the main point",
+     "Consistency; it has habits (chapter 5)",
+     "Money per call, and noisy"
+    ],
+    [
+     "<b>People</b>",
+     "The final word on taste and usefulness",
+     "Speed, cost, and agreeing with each other",
+     "The most expensive, the slowest"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Start at the top of the table and only move down when you have to. A code check that catches a broken tool call is worth more than a paragraph of judge prose about it. It is right every time, and it costs nothing to run on every change."
+  },
+  {
+   "t": "p",
+   "html": "Two more choices cut across all four kinds. The first is <b>absolute or pairwise</b>: \"score this out of 10\", or \"which of these two is better?\" Comparing two things side by side is usually easier than placing one on an imaginary scale."
+  },
+  {
+   "t": "p",
+   "html": "The second is <b>binary or a scale</b>. In his field guide to improving AI products, Hamel Husain argues for pass/fail over 1-to-5 ratings, because graders <a class=\"src\" href=\"https://hamel.dev/blog/posts/field-guide/\" target=\"_blank\" rel=\"noopener\">struggle with the difference between a 3 and a 4</a>. A pass rate going up 10% means something; a 3.4 becoming a 3.6 rarely does."
+  },
+  {
+   "t": "p",
+   "html": "Last, <b>offline or online</b>. Offline evals run before you ship, on your fixed set. Online evals read what real users did after you shipped (chapter 8)."
+  },
+  {
+   "t": "p",
+   "html": "You need both. Offline stops you shipping a <b>regression</b>, something that used to work and now doesn't. Online tells you what your set forgot to include."
+  },
+  {
+   "t": "drawer",
+   "sum": "Binary verdicts still need words",
+   "paras": [
+    "A pass/fail verdict on its own hides why. The fix Hamel describes is to pair each verdict with a short written critique: the verdict is what you count, the critique is what you read when the count moves (<a class=\"src\" href=\"https://hamel.dev/blog/posts/field-guide/\" target=\"_blank\" rel=\"noopener\">source</a>).",
+    "In practice: one yes/no question per failure you care about (\"did it claim success after a tool failed?\"), each with a one-sentence reason. Counting is easy; the reasons tell you what to fix."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "A Field Guide to Rapidly Improving AI Products",
+   "by": "Hamel Husain, 2025",
+   "url": "https://hamel.dev/blog/posts/field-guide/",
+   "note": "Look at your data; error analysis; binary pass/fail with critiques over 1-5 scales."
+  }
+ ],
+ "minutes": 2,
+ "chapter": 3,
+ "kick": "the kinds",
+ "line": "Check with code everything code can check, use a model judge for what only reading can tell, and spend people on checking the judge.",
+ "cards": [
+  {
+   "q": "Why start with code checks before model judges?",
+   "a": "A code check is right every time and costs almost nothing, so it can run on every change. Save judges for what only reading for meaning can tell."
+  },
+  {
+   "q": "When does a reference answer work, and when does it fail?",
+   "a": "It works when there is one right answer you can write down in advance, like a date or a number. It fails when many different answers are fine."
+  },
+  {
+   "q": "Why ask \"which of these two is better?\" instead of \"score this out of 10\"?",
+   "a": "Comparing two things side by side is usually easier than placing one on an imaginary scale."
+  },
+  {
+   "q": "Why prefer pass/fail over a 1-to-5 rating?",
+   "a": "Graders struggle to tell a 3 from a 4, so small moves in an average rarely mean anything. A pass rate that moves is easy to read."
+  },
+  {
+   "q": "Why do you need both offline and online evals?",
+   "a": "Offline runs your fixed set before you ship and stops regressions. Online scores real use afterwards and shows what your set forgot."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "code-check",
+   "term": "Code check",
+   "def": "A grader written as code, such as \"the JSON parses\" or \"the right tool was called\": almost free and right every time.",
+   "aka": [
+    "code grader"
+   ]
+  },
+  {
+   "slug": "reference-answer",
+   "term": "Reference answer",
+   "def": "A grader that compares the output with one right answer written down in advance.",
+   "aka": []
+  },
+  {
+   "slug": "pairwise-comparison",
+   "term": "Pairwise comparison",
+   "def": "Grading by asking which of two outputs is better, instead of scoring one on its own.",
+   "aka": [
+    "side by side"
+   ]
+  },
+  {
+   "slug": "binary-grading",
+   "term": "Binary grading",
+   "def": "Grading with a yes-or-no verdict instead of a 1-to-5 or 1-to-10 scale.",
+   "aka": [
+    "pass/fail"
+   ]
+  },
+  {
+   "slug": "offline-eval",
+   "term": "Offline eval",
+   "def": "An eval run before you ship, on your fixed set of tasks.",
+   "aka": []
+  },
+  {
+   "slug": "online-eval",
+   "term": "Online eval",
+   "def": "An eval that scores what real users did after you shipped, from the traces your system records.",
+   "aka": []
+  },
+  {
+   "slug": "regression",
+   "term": "Regression",
+   "def": "Something that used to work and now doesn't.",
+   "aka": []
+  }
+ ]
+}

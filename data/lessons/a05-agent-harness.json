@@ -1,0 +1,360 @@
+{
+ "id": "a05-agent-harness",
+ "part": "agents",
+ "title": "Anatomy of an agent harness",
+ "depth": "gist",
+ "verified": true,
+ "promise": "The loop, the tools, the context window: what a harness really manages.",
+ "tags": [
+  "agents-harness",
+  "rpc-reliability"
+ ],
+ "gut": [
+  {
+   "q": "The model decides to call a tool you defined, say <code>get_order(id)</code>. Who actually runs it?",
+   "opts": [
+    {
+     "html": "The model provider runs it on their servers",
+     "correct": false
+    },
+    {
+     "html": "Your code: the model returns a tool_use request and stops; your harness runs it and sends back a tool_result",
+     "correct": true
+    },
+    {
+     "html": "The model runs it inside its own reasoning",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "For tools you define (client tools), <a class=\"src\" href=\"https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview\">the API</a> answers with <code>stop_reason: \"tool_use\"</code> and the call it wants. Your code runs the operation and returns a <code>tool_result</code>. The model never touches your systems directly.",
+    "Server tools such as web search or code execution are the exception: they run on the provider's infrastructure."
+   ]
+  },
+  {
+   "q": "A task is always the same three steps: extract fields from an invoice, check them against the order, file a ticket if they differ. What should you build first?",
+   "opts": [
+    {
+     "html": "An autonomous agent with all three tools, to stay flexible",
+     "correct": false
+    },
+    {
+     "html": "A workflow: fixed code calling the model at each step",
+     "correct": true
+    },
+    {
+     "html": "A multi-agent system, one agent per step",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-effective-agents\">Anthropic</a> separates <strong>workflows</strong> (LLMs and tools orchestrated through predefined code paths) from <strong>agents</strong> (the LLM directs its own process). When you know the steps, a workflow is cheaper, faster and easier to test.",
+    "Their advice: find the simplest solution possible and add multi-step agentic systems only when simpler solutions fall short."
+   ]
+  },
+  {
+   "q": "Your agent keeps breaking a file tool by passing relative paths after it has changed directory. What fixed this in Anthropic's own agent?",
+   "opts": [
+    {
+     "html": "A stronger instruction in the system prompt",
+     "correct": false
+    },
+    {
+     "html": "Changing the tool to require absolute paths, so the mistake can't be made",
+     "correct": true
+    },
+    {
+     "html": "A bigger model",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-effective-agents\">Anthropic</a>: \"we changed the tool to always require absolute filepaths, and we found that the model used this method flawlessly.\" They call it poka-yoke: change the arguments so mistakes are harder to make.",
+    "They also report spending more time optimising their tools than the overall prompt."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture two teams with the same model and the same tools. One agent finishes tasks; the other loops, calls the wrong tool, fills its window with junk and stops halfway with a confident summary.",
+    "The difference is everything around the model: the code that runs the loop, executes the tools, decides what the model sees next, and knows when to stop. That code is the <strong>harness</strong>, and it's infrastructure you own."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The loop"
+  },
+  {
+   "t": "p",
+   "html": "Strip an <strong>agent</strong> down and <a class=\"src\" href=\"https://www.anthropic.com/engineering/building-effective-agents\">Anthropic's description</a> is about all there is: \"LLMs using tools based on environmental feedback in a loop.\" On the wire it's simple. You send messages plus tool definitions."
+  },
+  {
+   "t": "p",
+   "html": "If the model wants a tool, <a class=\"src\" href=\"https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview\">the response</a> ends with <code>stop_reason: \"tool_use\"</code> and one or more <code>tool_use</code> blocks, each naming a tool and its arguments. Your code runs them and sends back <code>tool_result</code> blocks. Repeat until the model answers without asking for a tool."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"The agent loop: the model asks for a tool, the harness runs it and returns the result, until the model ends its turn\" style=\"color:var(--ink)\"><defs><marker id=\"ah\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker><marker id=\"aa\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"var(--acc)\"/></marker></defs><rect x=\"40\" y=\"90\" width=\"200\" height=\"110\" rx=\"14\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"140\" y=\"138\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"22\" fill=\"currentColor\">The model</text><text x=\"140\" y=\"162\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">decides the next step</text><rect x=\"470\" y=\"60\" width=\"250\" height=\"170\" rx=\"14\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"595\" y=\"92\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"22\" fill=\"currentColor\">The harness</text><text x=\"490\" y=\"122\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">· runs the tool (or refuses it)</text><text x=\"490\" y=\"146\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">· decides what goes in the window</text><text x=\"490\" y=\"170\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">· retries, limits, budgets, stops</text><text x=\"490\" y=\"194\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">· logs every step as a trace</text><path d=\"M240 115 C 330 60, 390 60, 466 95\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".6\" stroke-width=\"1.6\" marker-end=\"url(#ah)\"/><text x=\"352\" y=\"30\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">tool_use</text><text x=\"352\" y=\"46\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".55\">stop_reason: \"tool_use\"</text><path d=\"M466 190 C 390 240, 330 240, 244 180\" fill=\"none\" stroke=\"var(--acc)\" stroke-width=\"1.6\" marker-end=\"url(#aa)\"/><text x=\"352\" y=\"244\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--acc)\">tool_result</text><path d=\"M140 200 V 280\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-dasharray=\"4 4\" marker-end=\"url(#ah)\"/><text x=\"156\" y=\"270\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".7\">no tool call → answer, loop ends</text><text x=\"740\" y=\"318\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">REPEATS UNTIL THE MODEL STOPS ASKING, OR THE HARNESS STOPS IT</text></svg>",
+   "caption": "The model only ever proposes. The harness runs the tool, chooses what goes back into the window, and decides whether the loop goes on."
+  },
+  {
+   "t": "p",
+   "html": "Tools come in two kinds, split by where the code runs. <strong>Client tools</strong> run in your application: the ones you define, and some the provider defines for you, such as bash or a text editor. <strong>Server tools</strong>, such as web search, web fetch and code execution, run on the provider's infrastructure, with no handler code on your side."
+  },
+  {
+   "t": "h2",
+   "text": "What the harness owns"
+  },
+  {
+   "t": "refresh",
+   "term": "Idempotent",
+   "from": "k02-reliable-calls",
+   "html": "Safe to repeat: doing it twice has the same effect as once. A retried step that sends an email isn't, unless it carries an idempotency key."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Job",
+    "Why it's the harness's, not the model's"
+   ],
+   "rows": [
+    [
+     "Running tools",
+     "The model only names a call; your code executes it, with your credentials and your permissions."
+    ],
+    [
+     "The window",
+     "What goes back in after each step (full result, a trimmed one, a pointer) is your choice: Context engineering."
+    ],
+    [
+     "Safety",
+     "Which tools exist, which need approval, what runs in a sandbox: the next lesson."
+    ],
+    [
+     "Failure",
+     "Timeouts, retries and idempotent tools: the lesson on calling models reliably applies to every tool call too."
+    ],
+    [
+     "Stopping",
+     "A maximum number of steps, a token or money budget, and a check that \"done\" really is done."
+    ],
+    [
+     "Evidence",
+     "Every model call and tool call recorded as a trace, a step-by-step record, so a bad run can be replayed: Part 5."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "That's why the same model behaves so differently in different products. The model is the engine; the harness is the rest of the car."
+  },
+  {
+   "t": "h2",
+   "text": "Workflow or agent?"
+  },
+  {
+   "t": "p",
+   "html": "Not everything needs a loop that decides for itself. <a class=\"src\" href=\"https://www.anthropic.com/engineering/building-effective-agents\">Anthropic's split</a>: <strong>workflows</strong> orchestrate the model and tools through predefined code paths; agents let the model dynamically direct its own process and tool use. Workflows are predictable and testable; agents handle open-ended tasks where you can't list the steps. Their advice is to start with the simplest thing that works and add agency only when simpler solutions fall short."
+  },
+  {
+   "t": "quiz",
+   "q": "Which of these is the strongest reason to make something an agent rather than a workflow?",
+   "opts": [
+    {
+     "html": "It sounds more advanced",
+     "correct": false
+    },
+    {
+     "html": "You can't predict the number or order of steps in advance",
+     "correct": true
+    },
+    {
+     "html": "It uses more than one tool",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Workflows use tools too. The real line is whether the path is known. If you can write the steps down, write them as code; if each case needs a different path, let the model choose, and pay for it in tokens, latency and testing effort."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Tools are an interface for the model"
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-effective-agents\">Anthropic</a> has a name for the tools as the model sees them, the <strong>agent-computer interface</strong>, and argues it deserves as much care as a human interface. A good tool definition includes example usage, edge cases, input format requirements and clear boundaries from other tools. \"Put yourself in the model's shoes.\" And where a mistake is common, change the tool so the mistake can't happen, like requiring absolute paths."
+  },
+  {
+   "t": "h2",
+   "text": "Where MCP fits"
+  },
+  {
+   "t": "p",
+   "html": "The <a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25\"><strong>Model Context Protocol</strong></a> (MCP) is an open protocol for connecting LLM applications to external data and tools. It has three roles: a <strong>host</strong> (the LLM application, such as your harness), <strong>clients</strong> (connectors inside the host, one per server connection) and <strong>servers</strong> (services that provide context and capabilities)."
+  },
+  {
+   "t": "drawer",
+   "sum": "What a server offers, and how they talk",
+   "paras": [
+    "Servers offer three kinds of thing: <strong>tools</strong> for the model to execute, <strong>resources</strong> (context and data) and <strong>prompts</strong> (templated messages for users).",
+    "Messages between clients and servers are <a class=\"src\" href=\"https://modelcontextprotocol.io/specification/2025-11-25\">JSON-RPC 2.0</a>, a small standard for remote calls written in JSON."
+   ]
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 250\" role=\"img\" aria-label=\"MCP: a host application holds one client per server; servers offer tools, resources and prompts\" style=\"color:var(--ink)\"><rect x=\"30\" y=\"40\" width=\"300\" height=\"170\" rx=\"14\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"50\" y=\"70\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Host</text><text x=\"50\" y=\"90\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".6\">the LLM app, e.g. your harness</text><rect x=\"50\" y=\"108\" width=\"120\" height=\"24\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"110\" y=\"124\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">client 1</text><path d=\"M170 120 H 440\" stroke=\"currentColor\" stroke-opacity=\".35\" stroke-dasharray=\"3 4\"/><rect x=\"440\" y=\"104\" width=\"290\" height=\"30\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"452\" y=\"123\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">server 1: tools · resources · prompts</text><rect x=\"50\" y=\"140\" width=\"120\" height=\"24\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"110\" y=\"156\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">client 2</text><path d=\"M170 152 H 440\" stroke=\"currentColor\" stroke-opacity=\".35\" stroke-dasharray=\"3 4\"/><rect x=\"440\" y=\"136\" width=\"290\" height=\"30\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"452\" y=\"155\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">server 2: tools · resources · prompts</text><rect x=\"50\" y=\"172\" width=\"120\" height=\"24\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"110\" y=\"188\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">client 3</text><path d=\"M170 184 H 440\" stroke=\"currentColor\" stroke-opacity=\".35\" stroke-dasharray=\"3 4\"/><rect x=\"440\" y=\"168\" width=\"290\" height=\"30\" rx=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"452\" y=\"187\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">server 3: tools · resources · prompts</text><text x=\"305\" y=\"236\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".5\">JSON-RPC 2.0 · one client per server connection</text></svg>",
+   "caption": "MCP's roles from the 2025-11-25 specification. MCP standardises how a harness gets tools; it doesn't change the loop. For the tools you connect, the model still proposes and the host still executes."
+  },
+  {
+   "t": "refresh",
+   "term": "Tool definitions cost context",
+   "from": "a06-context",
+   "html": "Every tool's name, description and schema counts as input tokens on every call. Most MCP clients load them all upfront, used or not."
+  },
+  {
+   "t": "p",
+   "html": "For infra, MCP's value is reuse: one server for your ticketing system works in every MCP host. Its cost is the one from Context engineering: every connected server's tools land in the window. Connect what the task needs, not everything you have."
+  },
+  {
+   "t": "take",
+   "items": [
+    "An agent is a model using tools in a loop. The model proposes tool calls; the harness executes them and returns results.",
+    "The harness owns the tools, the window, safety, failure handling, stopping and the trace. That's where most quality differences between products come from.",
+    "Use a workflow when you know the steps; use an agent when you can't.",
+    "Design tools for the model: clear boundaries, examples, and arguments that make mistakes impossible.",
+    "MCP standardises tool supply: a host, one client per server, and servers that offer tools and data. Every connected tool still costs context."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A leader asks why your agent beats a competitor's when you both use the same model. Answer in three sentences.",
+   "points": [
+    "The model proposes the steps, but the harness decides what tools exist, what the model sees after each step, and when to stop.",
+    "We spent our effort on the tools (fewer, clearer, mistake-proof) and on the context (results trimmed, history compacted), the part Anthropic's own team says it spent more time on than the prompt.",
+    "And we trace every step, so when a run goes wrong we can see which tool or which piece of context caused it."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: tools, MCP and sandboxes, or how to give an agent hands without giving it the keys."
+  }
+ ],
+ "line": "\"The model proposes, the harness disposes. If the agent misbehaves, look at the tools, the window and the stopping rule before blaming the model.\"",
+ "miss": [
+  "The model never executes your tools; your code does, so permissions and side effects are yours.",
+  "Most of what makes one agent better than another with the same model lives in the harness: tool design, context handling and stopping.",
+  "Many \"agents\" should be workflows: if you can write the steps down, do.",
+  "MCP standardises where tools come from, not how the loop runs, and every connected tool costs context on every call."
+ ],
+ "sources": [
+  {
+   "title": "Building effective AI agents",
+   "by": "Anthropic, 19 Dec 2024",
+   "url": "https://www.anthropic.com/engineering/building-effective-agents",
+   "note": "Workflows vs agents; \"LLMs using tools based on environmental feedback in a loop\"; start simple; agent-computer interface; poka-yoke; absolute filepaths; more time on tools than the prompt."
+  },
+  {
+   "title": "Tool use overview",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+   "note": "stop_reason \"tool_use\", tool_use and tool_result blocks; client tools run in your application, server tools on Anthropic's infrastructure."
+  },
+  {
+   "title": "Model Context Protocol specification (2025-11-25)",
+   "by": "modelcontextprotocol.io",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25",
+   "note": "Hosts, clients, servers; tools, resources, prompts; JSON-RPC 2.0."
+  },
+  {
+   "title": "Effective context engineering for AI agents",
+   "by": "Anthropic, 29 Sep 2025",
+   "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+   "note": "\"do the simplest thing that works\"; bloated tool sets."
+  },
+  {
+   "title": "Code execution with MCP",
+   "by": "Anthropic, 4 Nov 2025",
+   "url": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+   "note": "Most MCP clients load all tool definitions upfront."
+  }
+ ],
+ "cards": [
+  {
+   "q": "The model asks for a tool you defined. Who runs it?",
+   "a": "Your harness: the model returns a tool_use request and stops, and your code runs it with your credentials. The result goes back as a tool_result."
+  },
+  {
+   "q": "When should you build a workflow instead of an agent?",
+   "a": "When you can write the steps down in advance. Workflows are cheaper, faster and easier to test; agents are for paths you can't predict."
+  },
+  {
+   "q": "Why do two products on the same model behave so differently?",
+   "a": "Their harnesses differ: which tools exist, what goes back into the window after each step, and when to stop. The model is the engine; the harness is the rest of the car."
+  },
+  {
+   "q": "The model keeps making the same mistake with a tool. What's the strongest fix?",
+   "a": "Change the tool so the mistake can't be made, as Anthropic did by requiring absolute paths. A stronger instruction is weaker than an argument that rules the error out."
+  },
+  {
+   "q": "What does MCP standardise, and what does it leave unchanged?",
+   "a": "It standardises how a harness gets tools and data from servers. The loop is unchanged, and every connected tool still costs context on every call."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "agent",
+   "term": "Agent",
+   "def": "A model using tools in a loop, deciding its own next step from what each tool returns.",
+   "aka": [
+    "AI agent",
+    "agent loop"
+   ]
+  },
+  {
+   "slug": "harness",
+   "term": "Harness",
+   "def": "The code around the model that runs the loop, executes tools, decides what the model sees next and knows when to stop.",
+   "aka": [
+    "agent harness"
+   ]
+  },
+  {
+   "slug": "workflow",
+   "term": "Workflow",
+   "def": "Fixed code that calls the model and tools in a known order, as opposed to an agent choosing its own path.",
+   "aka": [
+    "LLM workflow"
+   ]
+  },
+  {
+   "slug": "tool-call",
+   "term": "Tool call",
+   "def": "The model's request to run a named tool with arguments (tool_use), answered by your code with a tool_result.",
+   "aka": [
+    "tool_use",
+    "tool_result",
+    "function calling"
+   ]
+  },
+  {
+   "slug": "agent-computer-interface",
+   "term": "Agent-computer interface",
+   "def": "The tools as the model sees them: names, descriptions and arguments, designed with the care of a human interface.",
+   "aka": [
+    "ACI"
+   ]
+  },
+  {
+   "slug": "mcp",
+   "term": "MCP",
+   "def": "The Model Context Protocol, an open standard for connecting an agent's host to servers that offer tools, resources and prompts.",
+   "aka": [
+    "Model Context Protocol",
+    "MCP server"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,551 @@
+{
+ "id": "f12-the-architect-s-playbook",
+ "part": "foundations",
+ "title": "The Architect's Playbook",
+ "promise": "The whole lane as one evolution path, three decision trees, and five questions you can defend.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Growth arrives. p99 is still fine, but Postgres CPU is at 85% and climbing, on a single machine whose work is 70% reads. What's your next move?",
+   "opts": [
+    {
+     "html": "Shard the database now: CPU is saturating",
+     "correct": false
+    },
+    {
+     "html": "Add a cache and read replicas to take the reads off it first",
+     "correct": true
+    },
+    {
+     "html": "Break into microservices so each piece scales on its own",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The load is mostly reads, and reads are relieved by cheap, reversible moves: a cache and read replicas. Sharding is for when writes or data size outgrow one machine, which isn't happening here. Microservices don't lower database CPU; they add hops."
+   ]
+  },
+  {
+   "q": "A team of 4 wants to break their app into 8 microservices \"so it scales\". Which question kills the plan fastest?",
+   "opts": [
+    {
+     "html": "What number forces this? (none does)",
+     "correct": true
+    },
+    {
+     "html": "Who gets paged for 8 services with 4 people?",
+     "correct": false
+    },
+    {
+     "html": "What breaks first across 8 network boundaries?",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "All three are real objections, but \"what number forces this?\" is the first gate and it fails hardest: \"so it scales\" names no metric. With no number pushing, the move is complexity they can't staff, bought for scale they don't have."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "You made tech lead on Tuesday. The system you inherited: one app server, one Postgres, 2,000 users, p99 comfortably under 100 ms. On Wednesday the founder says the line every tech lead eventually hears: \"we're going viral in Q4, make it scale.\"",
+    "Your hands already know the moves: microservices, Kafka, Kubernetes, three databases, a rewrite. Every one is a real tool from this lane. Every one is also a bill: latency, new ways to fail, and an on-call rota you don't have the people for.",
+    "Good architects reach for these <em>later</em> than average engineers do; seniority shows up as restraint. So before the whiteboard fills with boxes: what's the cheapest change that survives 10× growth?"
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "The startup, its numbers and the founder are invented; the moves below are the real pattern."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The evolution path"
+  },
+  {
+   "t": "p",
+   "html": "There's a well-worn staircase from one machine to a very large system, and it's a <em>sequence</em>. Each step removes the bottleneck the previous step created, and buys exactly one new failure mode. You climb a step when a number forces you, not on a schedule and not on fashion."
+  },
+  {
+   "t": "figure",
+   "img": "ch12-0",
+   "caption": "S0 is one machine running both app and database. Each step is a forced move, not a milestone. Skipping ahead buys cost with no matching benefit."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Stage",
+    "The number that triggers it",
+    "The move",
+    "The new failure mode you bought"
+   ],
+   "rows": [
+    [
+     {
+      "html": "S1",
+      "cls": ""
+     },
+     {
+      "html": "app and database fight over memory and disk",
+      "cls": ""
+     },
+     {
+      "html": "database on its own machine",
+      "cls": ""
+     },
+     {
+      "html": "a network hop inside every query",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "S2",
+      "cls": ""
+     },
+     {
+      "html": "one app server is CPU-bound, or can't be allowed to fail",
+      "cls": ""
+     },
+     {
+      "html": "a load balancer and several app servers; sessions moved to Redis",
+      "cls": ""
+     },
+     {
+      "html": "anything the app kept in memory must now live elsewhere",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "S3",
+      "cls": ""
+     },
+     {
+      "html": "database CPU high, mostly reads",
+      "cls": ""
+     },
+     {
+      "html": "cache + read replicas",
+      "cls": ""
+     },
+     {
+      "html": "stale data and replication lag (Caching, Replication)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "S4",
+      "cls": ""
+     },
+     {
+      "html": "requests wait on slow work",
+      "cls": ""
+     },
+     {
+      "html": "a queue for background jobs; files to an object store and CDN",
+      "cls": ""
+     },
+     {
+      "html": "eventual consistency, consumer lag (Logs, Queues & Streams)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "S5",
+      "cls": ""
+     },
+     {
+      "html": "writes or data size outgrow one machine",
+      "cls": ""
+     },
+     {
+      "html": "shard the writes; add specialist stores",
+      "cls": ""
+     },
+     {
+      "html": "hot partitions, no cross-shard transactions (Sharding, Datastore Zoo)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "S6",
+      "cls": ""
+     },
+     {
+      "html": "laws on where data lives, or users too far away",
+      "cls": ""
+     },
+     {
+      "html": "more than one region, standby first",
+      "cls": ""
+     },
+     {
+      "html": "every hard problem from the Consistency lesson at once",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: why is this a forced sequence? Why not jump to S5 (sharding) early and get it over with?",
+   "points": [
+    "Each stage removes the <em>current</em> bottleneck; sharding solves a write or size problem you don't have yet, so early it's pure cost.",
+    "Sharding is hard to undo: it changes the data model, kills cross-shard queries and hands you the hot-partition problem for good.",
+    "The earlier steps are cheap and reversible, and following the numbers almost always reaches them first.",
+    "The trigger moves you, not the calendar: you reach a stage when the previous stage's failure mode actually bites."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Three decisions that come up in every review"
+  },
+  {
+   "t": "p",
+   "html": "Three forks recur. In each, the default is the boring branch, and you leave it only when a specific, named need pushes you off."
+  },
+  {
+   "t": "figure",
+   "img": "ch12-1",
+   "caption": "Queue: replay vs loss-OK vs jobs. Datastore: the main query decides. Split a service: only for a real seam, such as team scaling, independent deploys or compliance isolation."
+  },
+  {
+   "t": "h2",
+   "text": "The five questions"
+  },
+  {
+   "t": "p",
+   "html": "One framework outlives every hype cycle. Run any proposal (a shard, a cache, a new database, a service split) through these five."
+  },
+  {
+   "t": "p",
+   "html": "Question 3 borrows an idea from <a class=\"src\" href=\"https://www.sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm\">Amazon's 2015 shareholder letter</a>. A <strong>one-way door</strong> is a decision that's expensive or impossible to reverse. A <strong>two-way door</strong> is one you can walk back through if it's wrong."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "#",
+    "Ask",
+    "If the answer is empty or weak…"
+   ],
+   "rows": [
+    [
+     {
+      "html": "1",
+      "cls": ""
+     },
+     {
+      "html": "What number forces this?",
+      "cls": ""
+     },
+     {
+      "html": "None? Stop. This is résumé-driven, not load-driven.",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "2",
+      "cls": ""
+     },
+     {
+      "html": "What breaks first if it's wrong?",
+      "cls": ""
+     },
+     {
+      "html": "Can't name the blast radius? You don't understand it yet.",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "3",
+      "cls": ""
+     },
+     {
+      "html": "One-way door or two-way?",
+      "cls": ""
+     },
+     {
+      "html": "One-way (sharding, splitting services): decide slowly. Two-way (cache, replica): try it.",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "4",
+      "cls": ""
+     },
+     {
+      "html": "What's the operations bill: who gets paged?",
+      "cls": ""
+     },
+     {
+      "html": "No named owner, no upgrade plan? You can't afford it.",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "5",
+      "cls": ""
+     },
+     {
+      "html": "What's the boring alternative, and what exactly does it fail at?",
+      "cls": ""
+     },
+     {
+      "html": "Can't name a concrete failure? Boring wins.",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Walk through two-way doors <em>fast</em> and one-way doors <em>slowly</em>, and many teams do the opposite. They'll debate a read replica for a sprint, then adopt Kafka or shard the database on a hallway whim.",
+    "Match your deliberation to the cost of being wrong, not to how exciting the technology is."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Anti-patterns hall of fame"
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Anti-pattern",
+    "The number (or lesson) that should have stopped it"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Résumé-driven architecture",
+      "cls": ""
+     },
+     {
+      "html": "question 1: no number forces it (Speed Limits)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Sharding too early",
+      "cls": ""
+     },
+     {
+      "html": "a bigger machine still had headroom (Sharding)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Cache as the source of truth",
+      "cls": ""
+     },
+     {
+      "html": "the miss path can't rebuild the truth (Caching)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Unlimited retries",
+      "cls": ""
+     },
+     {
+      "html": "3 layers × 3 tries = 27× at the worst moment (Talking Between Services)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Writing two stores with no log between them",
+      "cls": ""
+     },
+     {
+      "html": "the two stores quietly drift (Logs, Datastore Zoo)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Microservices before modules",
+      "cls": ""
+     },
+     {
+      "html": "no team-scaling or isolation seam forces it (Case Files)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Five datastores, one team",
+      "cls": ""
+     },
+     {
+      "html": "operations, not throughput, is the first ceiling (Datastore Zoo)",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Automatic failover nobody rehearsed",
+      "cls": ""
+     },
+     {
+      "html": "promotion loses confirmed writes or causes split brain (Replication, Consistency)",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A peer says \"we're getting big, we should adopt Kafka and shard the database\". In three sentences, redirect them without reflexively saying no.",
+   "points": [
+    "First ask what number forces each move: database writes past one machine? A stream that several systems must replay? If nothing is pushing, we're buying complexity we don't need yet.",
+    "Kafka and sharding are close to one-way doors with real operations bills; the two-way doors (a cache, read replicas, a Postgres jobs table with <code>SKIP LOCKED</code>) can plausibly absorb a lot more growth on a read-heavy app.",
+    "For each move, name the failure it buys (hot partitions, consumer lag, resharding) and who gets paged; if we can't staff that, the boring option wins until a number objects."
+   ],
+   "para": ""
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Where to go deeper",
+   "paras": [
+    "<a class=\"src\" href=\"https://dataintensive.net/\"><em>Designing Data-Intensive Applications</em></a> (Kleppmann): the book-length version of Replication through the Datastore Zoo. <a class=\"src\" href=\"https://sre.google/sre-book/table-of-contents/\">Google's SRE book</a>: Where Systems Break and Talking Between Services at very large scale. <a class=\"src\" href=\"https://jepsen.io/analyses\">jepsen.io</a>: consistency claims tested with receipts.",
+    "<a class=\"src\" href=\"https://brooker.co.za/blog/\">Marc Brooker's blog</a> and <a class=\"src\" href=\"https://martin.kleppmann.com/\">Martin Kleppmann's blog</a>: the arguments behind the arguments. Read these to go deep on any one lesson; the playbook above ties them together."
+   ]
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Move when a number forces you, never before and never on fashion.",
+    "Walk two-way doors fast (cache, replica, queue); walk one-way doors slowly (sharding, splitting services, multi-region).",
+    "Keep the core boring and strongly consistent; push the exotic to the edges.",
+    "Every addition names who gets paged, or it doesn't ship.",
+    "Re-derive, don't memorize: napkin math settles most of these arguments before they start.",
+    "Open your dashboard, find the number that's growing: that's your next move."
+   ]
+  }
+ ],
+ "miss": [
+  "Seniority shows up as restraint: the best architects add distribution later, not sooner.",
+  "Teams often deliberate hardest over reversible choices and rush the irreversible ones.",
+  "The operations bill, not throughput, is usually the first real ceiling."
+ ],
+ "sources": [
+  {
+   "title": "2015 Letter to Shareholders",
+   "by": "Jeff Bezos, Amazon (SEC filing)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm",
+   "note": "One-way and two-way doors: Type 1 and Type 2 decisions."
+  },
+  {
+   "title": "Designing Data-Intensive Applications",
+   "by": "Martin Kleppmann",
+   "url": "https://dataintensive.net/",
+   "note": ""
+  },
+  {
+   "title": "Site Reliability Engineering",
+   "by": "Google",
+   "url": "https://sre.google/sre-book/table-of-contents/",
+   "note": ""
+  },
+  {
+   "title": "Jepsen analyses",
+   "by": "Jepsen",
+   "url": "https://jepsen.io/analyses",
+   "note": ""
+  },
+  {
+   "title": "Marc Brooker's blog",
+   "by": "Marc Brooker",
+   "url": "https://brooker.co.za/blog/",
+   "note": ""
+  },
+  {
+   "title": "Martin Kleppmann's blog",
+   "by": "Martin Kleppmann",
+   "url": "https://martin.kleppmann.com/",
+   "note": ""
+  }
+ ],
+ "tags": [
+  "case-studies"
+ ],
+ "cards": [
+  {
+   "q": "Postgres is at 85% CPU on a mostly-read workload. Why add a cache and replicas before sharding?",
+   "a": "They take the reads off cheaply and reversibly; sharding is for writes or data size outgrowing one machine, and it's hard to undo."
+  },
+  {
+   "q": "What's the difference between a one-way and a two-way door?",
+   "a": "A one-way door is costly or impossible to reverse, so decide slowly; a two-way door can be walked back, so try it fast."
+  },
+  {
+   "q": "Why is \"what number forces this?\" the first question for any proposal?",
+   "a": "Without a number pushing, the move buys complexity and an operations bill for scale you don't have."
+  },
+  {
+   "q": "Why do the stages of the evolution path come in order?",
+   "a": "Each one fixes the bottleneck the last one created; jumping ahead pays for a problem you don't have yet."
+  },
+  {
+   "q": "What does every addition to the system need before it ships?",
+   "a": "A named owner who gets paged and an upgrade plan, because operations is usually the first ceiling."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "one-way-door",
+   "term": "one-way door",
+   "def": "A decision that is costly or impossible to reverse, so it deserves slow deliberation; a two-way door can be undone cheaply.",
+   "aka": [
+    "two-way door",
+    "Type 1 decision",
+    "Type 2 decision"
+   ]
+  },
+  {
+   "slug": "evolution-path",
+   "term": "evolution path",
+   "def": "The usual order of scaling moves, each taken only when a number forces it.",
+   "aka": [
+    "scaling staircase"
+   ]
+  },
+  {
+   "slug": "resume-driven-architecture",
+   "term": "résumé-driven architecture",
+   "def": "Choosing a technology because it's exciting rather than because a number requires it.",
+   "aka": [
+    "resume-driven development",
+    "hype-driven architecture"
+   ]
+  }
+ ],
+ "line": "What number forces this, and is it a one-way or a two-way door?"
+}

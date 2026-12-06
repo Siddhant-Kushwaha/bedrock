@@ -1,0 +1,402 @@
+{
+ "id": "i07-engines",
+ "part": "serving",
+ "title": "vLLM, SGLang, TensorRT-LLM",
+ "depth": "gist",
+ "verified": true,
+ "promise": "What the engines share, where they differ, and how to pick one.",
+ "tags": [
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "vLLM, SGLang and TensorRT-LLM: which of these do all three have?",
+   "opts": [
+    {
+     "html": "Continuous batching, a KV cache kept in blocks, prefix reuse and an OpenAI-compatible server",
+     "correct": true
+    },
+    {
+     "html": "Only vLLM keeps the KV cache in blocks; the others reserve it per request",
+     "correct": false
+    },
+    {
+     "html": "Only TensorRT-LLM supports FP8",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The big ideas spread fast, so the engines share most features. They differ in what they were built around, what hardware they run on and how much tuning they ask of you.",
+    "That's good news for your app code: it calls the same OpenAI-style endpoint whichever engine sits behind it."
+   ]
+  },
+  {
+   "q": "Which of the three runs only on NVIDIA GPUs?",
+   "opts": [
+    {
+     "html": "vLLM",
+     "correct": false
+    },
+    {
+     "html": "SGLang",
+     "correct": false
+    },
+    {
+     "html": "TensorRT-LLM",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "TensorRT-LLM is NVIDIA's engine, built to get the most out of NVIDIA GPUs. vLLM and SGLang also run on AMD, Intel and Google TPUs, among others.",
+    "If you might change hardware, that alone can decide the choice."
+   ]
+  },
+  {
+   "q": "A chart shows engine X with 5× the throughput of engine Y. What do you ask first?",
+   "opts": [
+    {
+     "html": "Which engine has more GitHub stars",
+     "correct": false
+    },
+    {
+     "html": "On what workload, which versions, and at what latency target",
+     "correct": true
+    },
+    {
+     "html": "Nothing; 5× is too big to be noise",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Engine benchmarks depend on prompt and answer lengths, how much prefix is shared, the GPU, the versions and the latency allowed. A chart from one engine's team usually shows the workload it's best at.",
+    "The engines also copy each other's ideas within months, so an old gap may be gone."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture three browser tabs: vLLM, SGLang, TensorRT-LLM. Each README says fast. Each has a chart with itself in front. You have to pick one for a model your team will serve, and the charts don't agree.",
+    "The way through is to see that the three are far more alike than their charts suggest. They share one anatomy and most features. The real differences are a short list, and most of them are about your hardware and your traffic, not raw speed."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Every engine is the same four parts behind an HTTP API"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>serving engine</strong> is the program that loads a model onto GPUs and turns a stream of requests into batched GPU work. Inside every one you'll find an API server, a scheduler, a KV cache manager and a model runner, the tuned GPU code that does the math."
+  },
+  {
+   "t": "refresh",
+   "term": "Continuous batching",
+   "from": "i02-batching",
+   "html": "The scheduler re-decides which requests are in the batch at every token step, so finished answers leave and new requests join at once. With slots kept full, KV cache memory becomes the limit on how many chats run together."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Every engine has an API server, a scheduler, a KV cache manager and a model runner; vLLM and SGLang are known for their cache managers, TensorRT-LLM for its kernels\" style=\"color:var(--ink)\"><rect x=\"40\" y=\"30\" width=\"420\" height=\"52\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"58\" y=\"52\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" letter-spacing=\"1.2\" fill=\"currentColor\">API SERVER</text><text x=\"58\" y=\"70\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">OpenAI-compatible HTTP: /v1/chat/completions</text><path d=\"M250 82 V96\" stroke=\"currentColor\" stroke-opacity=\".4\"/><rect x=\"40\" y=\"96\" width=\"420\" height=\"52\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"58\" y=\"118\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" letter-spacing=\"1.2\" fill=\"currentColor\">SCHEDULER</text><text x=\"58\" y=\"136\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">continuous batching, chunked prefill</text><path d=\"M250 148 V162\" stroke=\"currentColor\" stroke-opacity=\".4\"/><rect x=\"40\" y=\"162\" width=\"420\" height=\"52\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"58\" y=\"184\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" letter-spacing=\"1.2\" fill=\"currentColor\">KV CACHE MANAGER</text><text x=\"58\" y=\"202\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">blocks of cache, prefix reuse, eviction</text><path d=\"M250 214 V228\" stroke=\"currentColor\" stroke-opacity=\".4\"/><rect x=\"40\" y=\"228\" width=\"420\" height=\"52\" rx=\"8\" fill=\"currentColor\" fill-opacity=\".08\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"58\" y=\"250\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" letter-spacing=\"1.2\" fill=\"currentColor\">MODEL RUNNER</text><text x=\"58\" y=\"268\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".65\">GPU kernels, quantized weights</text><rect x=\"40\" y=\"296\" width=\"420\" height=\"22\" rx=\"5\" fill=\"currentColor\" fill-opacity=\".5\"/><text x=\"250\" y=\"311\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">GPU</text><path d=\"M250 278 V296\" stroke=\"currentColor\" stroke-opacity=\".4\"/><path d=\"M462 172 H520\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><circle cx=\"462\" cy=\"172\" r=\"3\" fill=\"var(--acc)\"/><text x=\"528\" y=\"176\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"var(--acc)\">vLLM</text><text x=\"528\" y=\"191\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">PagedAttention</text><path d=\"M462 208 H520\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><circle cx=\"462\" cy=\"208\" r=\"3\" fill=\"var(--acc)\"/><text x=\"528\" y=\"212\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"var(--acc)\">SGLang</text><text x=\"528\" y=\"227\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">RadixAttention</text><path d=\"M462 254 H520\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><circle cx=\"462\" cy=\"254\" r=\"3\" fill=\"var(--acc)\"/><text x=\"528\" y=\"258\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"var(--acc)\">TensorRT-LLM</text><text x=\"528\" y=\"273\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".6\">NVIDIA-tuned kernels</text><text x=\"528\" y=\"52\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".7\">All three have every layer.</text><text x=\"528\" y=\"70\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".7\">Each is known for one of them.</text></svg>",
+   "caption": "One anatomy, three engines. All three have every layer; each became known for one of them."
+  },
+  {
+   "t": "p",
+   "html": "On top, all three speak an <strong>OpenAI-compatible API</strong>: the same request and response format as OpenAI's, so client code written for it works unchanged. vLLM ships one (<a class=\"src\" href=\"https://github.com/vllm-project/vllm\">plus Anthropic Messages API and gRPC</a>), SGLang <a class=\"src\" href=\"https://docs.sglang.io/\">lists OpenAI API compatibility</a>, and TensorRT-LLM's <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html\"><code>trtllm-serve</code></a> starts one. Switching engines is mostly a deployment change, not an app change."
+  },
+  {
+   "t": "h2",
+   "text": "They share most features, because good ideas spread"
+  },
+  {
+   "t": "p",
+   "html": "vLLM's README lists <a class=\"src\" href=\"https://github.com/vllm-project/vllm\">continuous batching, chunked prefill, prefix caching, speculative decoding and a long list of quantization formats</a>. TensorRT-LLM's overview lists <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">in-flight batching, a paged KV cache with block reuse, FP8 and FP4, and speculative decoding</a>. SGLang's cache works with <a class=\"src\" href=\"https://arxiv.org/abs/2312.07104\">continuous batching and paged attention</a>, and it supports <a class=\"src\" href=\"https://docs.sglang.io/docs/advanced_features/quantization\">FP8, FP4, AWQ and GPTQ</a>."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "",
+    "vLLM",
+    "SGLang",
+    "TensorRT-LLM"
+   ],
+   "rows": [
+    [
+     "Built around",
+     "PagedAttention: the cache in small blocks",
+     "RadixAttention: reuse any shared prefix",
+     "NVIDIA's tuned kernels"
+    ],
+    [
+     "Runs on",
+     "NVIDIA, AMD, Intel, CPUs, TPU and more via plugins",
+     "NVIDIA, AMD, TPU, Intel, Ascend and more",
+     "NVIDIA only"
+    ],
+    [
+     "Home",
+     "PyTorch Foundation, from UC Berkeley",
+     "LMSYS, a non-profit",
+     "NVIDIA"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "So the real differences are a short list: what each engine was built around, which hardware it runs on, and who looks after it. The next three sections take the engines one at a time."
+  },
+  {
+   "t": "h2",
+   "text": "vLLM: the broad default"
+  },
+  {
+   "t": "p",
+   "html": "vLLM began at <a class=\"src\" href=\"https://github.com/vllm-project/vllm\">UC Berkeley's Sky Computing Lab</a> around <strong>PagedAttention</strong>: storing each request's KV cache in small fixed-size blocks, the way an operating system pages memory, so no memory sits reserved for tokens that never arrive. The <a class=\"src\" href=\"https://arxiv.org/abs/2309.06180\">paper</a> has its own deep dive. Since May 2025 vLLM has been <a class=\"src\" href=\"https://pytorch.org/blog/pytorch-foundation-welcomes-vllm/\">a PyTorch Foundation project</a>."
+  },
+  {
+   "t": "p",
+   "html": "Its strength is breadth: the foundation's announcement lists <a class=\"src\" href=\"https://pytorch.org/blog/pytorch-foundation-welcomes-vllm/\">over 100 model architectures</a> and hardware from NVIDIA, AMD, Google, AWS and Intel. A sign of where things stand: Hugging Face put its own engine, TGI, <a class=\"src\" href=\"https://huggingface.co/docs/text-generation-inference/index\">into maintenance mode</a> and now recommends vLLM and SGLang."
+  },
+  {
+   "t": "h2",
+   "text": "SGLang: built around reusing shared prefixes"
+  },
+  {
+   "t": "p",
+   "html": "SGLang, hosted by LMSYS, is built around <strong>RadixAttention</strong>: it <a class=\"src\" href=\"https://lmsys.org/blog/2024-01-17-sglang/\">keeps the KV cache of prompts and answers in a radix tree</a>, a prefix tree keyed by tokens, and evicts the least recently used branches. Any new request that shares a beginning with an old one reuses that work automatically: few-shot examples, a chat's earlier turns, an agent's growing transcript."
+  },
+  {
+   "t": "p",
+   "html": "Its <a class=\"src\" href=\"https://arxiv.org/abs/2312.07104\">paper</a> reported up to 6.4× higher throughput than the leading systems of the time; read that as a 2023–24 result against older versions, since vLLM has since added its own prefix caching. Today SGLang describes itself as <a class=\"src\" href=\"https://github.com/sgl-project/sglang\">optimized for agentic workloads, large-scale serving and RL rollouts</a>, and its docs say it <a class=\"src\" href=\"https://docs.sglang.io/\">generates trillions of tokens a day on over 400,000 GPUs</a>, its own figure."
+  },
+  {
+   "t": "h2",
+   "text": "TensorRT-LLM: NVIDIA's own, for NVIDIA hardware"
+  },
+  {
+   "t": "p",
+   "html": "TensorRT-LLM is NVIDIA's engine: <a class=\"src\" href=\"https://github.com/NVIDIA/TensorRT-LLM\">specialized kernels</a> for its GPUs, <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">FP8 on H100 and FP4 on B200</a>, and a PyTorch-native design that is now <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html\">its default backend</a>. It plugs into NVIDIA's serving stack, <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">Dynamo and Triton Inference Server</a>. The catch is in its name: it runs <a class=\"src\" href=\"https://github.com/NVIDIA/TensorRT-LLM\">on NVIDIA GPUs</a>."
+  },
+  {
+   "t": "quiz",
+   "q": "Made-up example: your team runs agents whose every call starts with the same 8,000-token system prompt and grows a long shared transcript. Which feature matters most when you compare engines?",
+   "opts": [
+    {
+     "html": "How well it reuses cached prefixes, and how it routes to keep them warm",
+     "correct": true
+    },
+    {
+     "html": "Peak FP4 throughput",
+     "correct": false
+    },
+    {
+     "html": "How many model architectures it supports",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each call repeats a long beginning, so the win is skipping that prefill: SGLang's RadixAttention and vLLM's prefix caching both do it. Benchmark both on your real transcripts.",
+    "With more than one copy of the model, the router decides whether a request lands where its prefix is cached. That's the next lesson."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Pick on hardware and traffic, then test on your own"
+  },
+  {
+   "t": "callout",
+   "tag": "A rule of thumb, not a ranking",
+   "kind": "note",
+   "paras": [
+    "Start with vLLM for its broad model and hardware support. Try SGLang next to it when your traffic shares long prefixes, like agents and multi-turn chat. Reach for TensorRT-LLM when you're committed to NVIDIA and have time to tune for the last stretch of speed."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "So you would benchmark on your own traffic, with your prompt and answer lengths, your GPU and your latency target. Engine teams ship load generators for this; SGLang's team used <a class=\"src\" href=\"https://lmsys.org/blog/2024-12-04-sglang-v0-4/\"><code>bench_serving.py</code></a> for their own numbers. Rerun it when versions change, because these engines copy each other's best ideas within months."
+  },
+  {
+   "t": "p",
+   "html": "Measure what your users feel, not one headline number: time to first token and time per output token at the number of users you expect at once, and tokens per second per GPU at that load. An engine that wins on throughput at a huge batch can still lose on time to first token at yours."
+  },
+  {
+   "t": "drawer",
+   "sum": "Speculative decoding, at gist level",
+   "paras": [
+    "A small, fast draft model (or a cheap trick such as matching n-grams) guesses the next few tokens, and the big model checks all of them in one pass. When the guesses are right, you get several tokens for the price of one decode step; when wrong, the big model's answer wins, so the output doesn't change.",
+    "All three engines offer it: vLLM lists <a class=\"src\" href=\"https://github.com/vllm-project/vllm\">n-gram, suffix, EAGLE and DFlash</a>, TensorRT-LLM <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">EAGLE, MTP and n-gram</a>, and the SGLang team ships <a class=\"src\" href=\"https://github.com/sgl-project/sglang\">SpecForge</a> to train draft models. It has its own deep dive."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Splitting prefill from decode, at gist level",
+   "paras": [
+    "Prefill is compute-heavy and decode is memory-heavy, so the biggest deployments run them on different GPUs and pass the KV cache between them. TensorRT-LLM calls this <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">disaggregated serving (beta)</a>; vLLM's foundation announcement lists <a class=\"src\" href=\"https://pytorch.org/blog/pytorch-foundation-welcomes-vllm/\">prefill-decode disaggregation</a> too.",
+    "You rarely need it on a few GPUs. It has its own deep dive."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "A serving engine is an API server, a scheduler, a KV cache manager and a model runner; all three engines have all four.",
+    "All three do continuous batching, a block-based KV cache, prefix reuse, quantization and speculative decoding, behind an OpenAI-compatible API.",
+    "vLLM is the broad default; SGLang is built around reusing shared prefixes; TensorRT-LLM is NVIDIA-only and tuned for it.",
+    "Benchmark claims are workload- and version-specific: test on your own traffic and latency target."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A colleague asks which engine is \"the fastest\". Answer in three sentences.",
+   "points": [
+    "It depends on the workload: prompt and answer lengths, how much prefix is shared, the GPU and the latency target.",
+    "The three share most features, so differences are usually smaller than the charts suggest, and they move with each release.",
+    "Our default is vLLM for breadth, with SGLang tested next to it for prefix-heavy agent traffic, and we decide on our own benchmark."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: once you run several copies of an engine, which copy should each request go to? Routing, prefix caching across replicas, and serving many fine-tunes on one GPU."
+  }
+ ],
+ "line": "\"The engines share most of their features. We pick on hardware and traffic shape, start with vLLM, try SGLang for prefix-heavy agents, and decide on a benchmark of our own traffic, not a vendor chart.\"",
+ "miss": [
+  "Engines converge fast: an idea one introduces (paging, prefix reuse, chunked prefill) usually appears in the others within months, so year-old comparisons mislead.",
+  "Because all three expose an OpenAI-compatible API, the switching cost sits in deployment and tuning, not in application code.",
+  "Hardware lock-in matters more than a benchmark gap: TensorRT-LLM ties you to NVIDIA, while vLLM and SGLang run on several vendors."
+ ],
+ "sources": [
+  {
+   "title": "vLLM README",
+   "by": "vLLM project",
+   "url": "https://github.com/vllm-project/vllm",
+   "note": "Origin at UC Berkeley's Sky Computing Lab; features; quantization formats; hardware; OpenAI-compatible, Anthropic Messages and gRPC APIs; speculative decoding methods."
+  },
+  {
+   "title": "PyTorch Foundation welcomes vLLM as a hosted project",
+   "by": "PyTorch Foundation, May 2025",
+   "url": "https://pytorch.org/blog/pytorch-foundation-welcomes-vllm/",
+   "note": "Hosted project; 100+ architectures; prefill-decode disaggregation listed."
+  },
+  {
+   "title": "Efficient memory management for LLM serving with PagedAttention",
+   "by": "Kwon et al., SOSP 2023",
+   "url": "https://arxiv.org/abs/2309.06180",
+   "note": "The paper behind vLLM."
+  },
+  {
+   "title": "SGLang: efficient execution of structured language model programs",
+   "by": "Zheng et al.",
+   "url": "https://arxiv.org/abs/2312.07104",
+   "note": "RadixAttention; compatible with continuous batching and paged attention; up to 6.4× throughput versus the systems of the time."
+  },
+  {
+   "title": "Fast and expressive LLM inference with RadixAttention and SGLang",
+   "by": "LMSYS, Jan 2024",
+   "url": "https://lmsys.org/blog/2024-01-17-sglang/",
+   "note": "Radix tree of prompt and answer caches, LRU eviction, workloads that share prefixes."
+  },
+  {
+   "title": "SGLang documentation",
+   "by": "SGLang project",
+   "url": "https://docs.sglang.io/",
+   "note": "OpenAI API compatibility; hosted by LMSYS; its own figure of trillions of tokens a day on 400,000+ GPUs."
+  },
+  {
+   "title": "SGLang README",
+   "by": "SGLang project",
+   "url": "https://github.com/sgl-project/sglang",
+   "note": "Optimized for agentic workloads, large-scale serving and RL rollouts; hardware table; SpecForge."
+  },
+  {
+   "title": "SGLang quantization",
+   "by": "SGLang docs",
+   "url": "https://docs.sglang.io/docs/advanced_features/quantization",
+   "note": "FP8, FP4 (MXFP4, NVFP4), AWQ, GPTQ."
+  },
+  {
+   "title": "SGLang v0.4",
+   "by": "LMSYS, Dec 2024",
+   "url": "https://lmsys.org/blog/2024-12-04-sglang-v0-4/",
+   "note": "Benchmarks run with bench_serving.py."
+  },
+  {
+   "title": "TensorRT-LLM overview",
+   "by": "NVIDIA",
+   "url": "https://nvidia.github.io/TensorRT-LLM/overview.html",
+   "note": "PyTorch-native; in-flight batching; paged KV cache with block reuse; FP8 on H100, FP4 on B200; EAGLE, MTP, n-gram; disaggregated serving (beta); Dynamo and Triton."
+  },
+  {
+   "title": "TensorRT-LLM README",
+   "by": "NVIDIA",
+   "url": "https://github.com/NVIDIA/TensorRT-LLM",
+   "note": "Specialized kernels; runs on NVIDIA GPUs."
+  },
+  {
+   "title": "trtllm-serve",
+   "by": "TensorRT-LLM docs",
+   "url": "https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html",
+   "note": "Starts an OpenAI-compatible server; PyTorch is the default backend."
+  },
+  {
+   "title": "Text Generation Inference",
+   "by": "Hugging Face docs",
+   "url": "https://huggingface.co/docs/text-generation-inference/index",
+   "note": "Maintenance mode; recommends vLLM and SGLang."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Name the four parts every serving engine has.",
+   "a": "An API server, a scheduler that batches requests, a KV cache manager, and a model runner with the GPU kernels."
+  },
+  {
+   "q": "What is each of the three engines best known for?",
+   "a": "vLLM for PagedAttention and breadth of support, SGLang for RadixAttention's prefix reuse, TensorRT-LLM for NVIDIA-tuned kernels."
+  },
+  {
+   "q": "Why is switching engines usually cheap for application code?",
+   "a": "All three expose an OpenAI-compatible API, so clients keep calling the same endpoint; the work is in deployment and tuning."
+  },
+  {
+   "q": "What makes a 5× engine benchmark untrustworthy for your decision?",
+   "a": "It was run on someone else's workload, versions and latency target; you rerun it on your own traffic."
+  },
+  {
+   "q": "When does hardware decide the engine for you?",
+   "a": "If you might run on anything but NVIDIA, TensorRT-LLM is out, because it runs only on NVIDIA GPUs."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "serving-engine",
+   "term": "Serving engine",
+   "def": "The program that loads a model onto GPUs and turns incoming requests into batched GPU work, such as vLLM, SGLang or TensorRT-LLM.",
+   "aka": [
+    "inference engine",
+    "inference server"
+   ]
+  },
+  {
+   "slug": "openai-compatible-api",
+   "term": "OpenAI-compatible API",
+   "def": "An HTTP API that accepts and returns the same request format as OpenAI's, so client code written for OpenAI works unchanged.",
+   "aka": [
+    "/v1/chat/completions"
+   ]
+  },
+  {
+   "slug": "pagedattention",
+   "term": "PagedAttention",
+   "def": "Storing each request's KV cache in small fixed-size blocks, like an operating system pages memory, so no memory sits reserved for tokens that never come.",
+   "aka": [
+    "paged KV cache"
+   ]
+  },
+  {
+   "slug": "radixattention",
+   "term": "RadixAttention",
+   "def": "SGLang's way of keeping past KV caches in a prefix tree so any request that starts the same way reuses that work automatically.",
+   "aka": []
+  }
+ ]
+}

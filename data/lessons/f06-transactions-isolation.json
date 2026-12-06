@@ -1,0 +1,440 @@
+{
+ "id": "f06-transactions-isolation",
+ "part": "foundations",
+ "title": "Transactions & Isolation",
+ "promise": "What the database actually promises when ten requests touch the same rows — which is less than you think.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Two people open a room-booking app at the same instant. Both see the 2 p.m. slot free; both click Book. The database runs at snapshot isolation (repeatable read). What happens?",
+   "opts": [
+    {
+     "html": "The second booking sees the first and is rejected: no double booking",
+     "correct": false
+    },
+    {
+     "html": "Both succeed and the room is double-booked: each wrote a <em>different</em> row, so nothing collided",
+     "correct": true
+    },
+    {
+     "html": "The database makes the second wait, then cancels it",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "This is <strong>write skew</strong>. Snapshot isolation only catches two transactions writing the <em>same</em> row. Each inserted its own booking row, so there was nothing to catch. Only <code>SERIALIZABLE</code>, an explicit lock, or a unique constraint on (room, slot) stops it."
+   ]
+  },
+  {
+   "q": "Two withdrawal requests hit the same account at once. Which change actually closes the race?",
+   "opts": [
+    {
+     "html": "Wrap \"read balance, then update it\" in a transaction at the default level",
+     "correct": false
+    },
+    {
+     "html": "One atomic <code>UPDATE … SET balance = balance - :amt WHERE balance &gt;= :amt</code>, then check that one row changed",
+     "correct": true
+    },
+    {
+     "html": "Keep the read-then-write but retry it in a loop",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The race is read-then-write, and only merging the check and the change into one statement (or locking the row) removes the gap. A transaction at the default level still lets both reads see the same balance. A retry loop re-runs the same racy logic."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "Flexcoin, 2014, a small Bitcoin bank. An attacker sent thousands of simultaneous requests to move coins out of one account. Each request checked the balance, saw enough funds, and moved them.",
+    "The checks all ran before the balance was updated, so the account kept paying out until it was overdrawn. Flexcoin <a class=\"src\" href=\"https://web.archive.org/web/20210220131735/https://hackingdistributed.com/2014/04/06/another-one-bites-the-dust-flexcoin/\">lost 896 BTC and shut down</a>.",
+    "Code like this usually runs inside database transactions. So why don't transactions save you?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "ACID, decoded honestly"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Atomicity</strong> means all or nothing: a half-finished transaction never survives a crash. <strong>Consistency</strong> is the letter that oversells. The database enforces your rules only if you declare them as constraints; otherwise it's your app's job."
+  },
+  {
+   "t": "refresh",
+   "term": "sync vs async replication",
+   "from": "f04-replication",
+   "html": "Synchronous replication confirms a write only after a second machine has it; async confirms first and copies later, so a crash can lose the lag window."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Durability</strong> means a confirmed write survives: it has been forced to disk (<code>fsync</code>) and, often, copied to another machine. The sync-vs-async dial from the Replication lesson is the D dial."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Isolation</strong> is the interesting one. It promises transactions behave as if each ran alone, except at the default settings they don't. That gap is this lesson."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "\"We use transactions\" does not mean \"we have no races\". A transaction gives you all-or-nothing and an isolation level, not one-at-a-time access.",
+    "At the default level in most databases, two concurrent read-then-write transactions on the same row can still overwrite each other, exactly the race that emptied Flexcoin."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Isolation levels: a menu of allowed races"
+  },
+  {
+   "t": "p",
+   "html": "An <strong>isolation level</strong> is a contract listing which concurrency bugs the database promises to prevent, and by omission which ones it lets through. Weaker levels are faster because they lock and check less; you inherit the races they skip."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Read committed</strong> (<a class=\"src\" href=\"https://www.postgresql.org/docs/current/transaction-iso.html\">the Postgres default</a>) never shows you uncommitted data, but two reads in one transaction can disagree. <strong>Repeatable read</strong>, often built as a <em>snapshot</em>, freezes your view of the data when the transaction starts (<a class=\"src\" href=\"https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html\">the MySQL InnoDB default</a>). <strong>Serializable</strong> behaves as if transactions ran one at a time, and charges you in aborted transactions."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "Snapshots are built with <strong>MVCC</strong> (multi-version concurrency control): a write creates a new version of the row instead of overwriting it, and readers keep seeing the version that existed when they started. That's why readers don't block writers in Postgres. It's also why a snapshot can be consistent and already out of date by the time you commit."
+   ]
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Level",
+    "Dirty read",
+    "Non-repeatable read",
+    "Phantom",
+    "Lost update",
+    "Write skew"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Read committed",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "allowed",
+      "cls": ""
+     },
+     {
+      "html": "allowed",
+      "cls": ""
+     },
+     {
+      "html": "allowed",
+      "cls": ""
+     },
+     {
+      "html": "allowed",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Snapshot / repeatable read",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked*",
+      "cls": ""
+     },
+     {
+      "html": "allowed",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Serializable",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     },
+     {
+      "html": "blocked",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "What the first three columns mean, and the * on lost update",
+   "paras": [
+    "<strong>Dirty read</strong>: seeing another transaction's uncommitted change. <strong>Non-repeatable read</strong>: reading the same row twice in one transaction and getting different values. <strong>Phantom</strong>: re-running a query and finding new rows that match.",
+    "*The \"blocked\" for lost update holds in snapshot implementations that abort the loser, like <a class=\"src\" href=\"https://www.postgresql.org/docs/current/transaction-iso.html\">Postgres repeatable read</a>. MySQL InnoDB's repeatable read <a class=\"src\" href=\"https://jepsen.io/analyses/mysql-8.0.34\">does not detect lost updates</a>, so a plain read-then-write can still overwrite unless you lock the read with <code>SELECT … FOR UPDATE</code>."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Look at the last two columns. Snapshot isolation, the level most engineers assume is \"basically safe\", still allows <strong>write skew</strong>, and read committed allows <strong>lost update</strong> too. Those two columns are where balances vanish and rooms get double-booked."
+  },
+  {
+   "t": "h2",
+   "text": "The two races that actually bite"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Lost update</strong> is the Flexcoin race. Two transactions read the same value, each computes a new one from it, each writes it back, and the second write silently erases the first. Say both requests read a balance of 100 and each moves out 100: both write 0, and the account has paid out 200."
+  },
+  {
+   "t": "figure",
+   "img": "ch06-0",
+   "caption": "Lost update: the second write overwrites the first because both read the same stale value."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Write skew</strong> is subtler. Two people book the same room at 2 p.m. Each transaction checks that no booking exists for that slot, sees none, and inserts its <em>own</em> booking row."
+  },
+  {
+   "t": "p",
+   "html": "No row was written twice, so snapshot isolation lets both through, and the rule they both checked (one booking per slot) is now broken."
+  },
+  {
+   "t": "figure",
+   "img": "ch06-1",
+   "caption": "Write skew: each decision was valid against its own snapshot, but together they break the rule."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud, before revealing: why does snapshot isolation stop lost update but not write skew?",
+   "points": [
+    "Lost update means two transactions write the <em>same</em> row; snapshot isolation sees the clash and aborts one.",
+    "Write skew means two transactions write <em>different</em> rows based on the same read; there is no clash to see.",
+    "Snapshot isolation checks writes against writes, never writes against the reads that justified them.",
+    "Only serializable isolation, an explicit lock, or a unique constraint tracks that dependency and stops the second one."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Closing the races in practice"
+  },
+  {
+   "t": "p",
+   "html": "For lost update, stop reading then writing. Make the check and the change one atomic statement: <code>UPDATE accounts SET balance = balance - :amt WHERE id = :id AND balance &gt;= :amt</code>, then check that exactly one row changed."
+  },
+  {
+   "t": "p",
+   "html": "When contention is low, a version column works: read <code>version</code>, then <code>UPDATE … WHERE version = :v</code>, and retry if zero rows changed. This is called compare-and-set. When contention is high, <code>SELECT … FOR UPDATE</code> locks the row so requests take turns."
+  },
+  {
+   "t": "p",
+   "html": "Write skew has no single-statement trick, because the writes go to different rows. You need to lock the rows you read, add a real constraint (a unique index on room and slot), or use <code>SERIALIZABLE</code>. A unique constraint is the one bouncer that can't be raced: the database rejects the second insert however the reads interleaved."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "SERIALIZABLE's cost isn't slowness, it's <em>aborts</em>. Postgres runs serializable transactions side by side and <a class=\"src\" href=\"https://www.postgresql.org/docs/current/transaction-iso.html\">cancels the losers with a serialization error</a>.",
+    "Your code must catch that error and retry the whole transaction. Many ORMs don't, so turning it on without a retry loop trades silent corruption for loud 500 errors."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "shard",
+   "from": "f05-sharding",
+   "html": "A shard is one piece of a dataset split across machines; the shard key decides which machine a row lives on."
+  },
+  {
+   "t": "h2",
+   "text": "When the rows live on different machines"
+  },
+  {
+   "t": "p",
+   "html": "Inside one database, who wins a race is at least well defined. Put the order, stock and payment rows on three different shards and \"all or nothing\" needs a protocol."
+  },
+  {
+   "t": "p",
+   "html": "The classic one is <strong>two-phase commit</strong> (2PC). A coordinator asks every machine to <em>prepare</em>: lock the rows and vote yes or no. Only if all vote yes does it tell them to <em>commit</em>."
+  },
+  {
+   "t": "figure",
+   "img": "ch06-2",
+   "caption": "2PC's failure mode: if the coordinator crashes between prepare and commit, the participants hold their locks with nobody to tell them the verdict."
+  },
+  {
+   "t": "p",
+   "html": "2PC is correct but fragile. While a machine waits for the verdict it holds its locks, so one coordinator crash can freeze rows on every shard."
+  },
+  {
+   "t": "p",
+   "html": "That's why many systems use <strong>sagas</strong> instead: commit each step locally, and if a later step fails, run an undo step (a <em>compensating action</em>) for the earlier ones. You trade all-or-nothing for \"eventually right\", and every step must be safe to run twice; the Talking Between Services lesson shows how."
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior says: \"We wrapped the withdrawal in a transaction, so it's safe.\" Explain in three sentences why that isn't enough.",
+   "points": [
+    "A transaction gives all-or-nothing and an isolation level, not one-at-a-time access between concurrent requests.",
+    "At the default level (read committed in Postgres), both requests can read the same balance and both writes stick: a lost update.",
+    "Safety comes from the shape of the write (an atomic conditional update, <code>FOR UPDATE</code>, a version check or a unique constraint), or from serializable plus a retry loop."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Know your database's default isolation level; it's weaker than you assume (Postgres: read committed; MySQL: repeatable read).",
+    "Use atomic conditional updates, never read-then-write, for money and stock.",
+    "Version-column checks for low contention; <code>FOR UPDATE</code> for high contention.",
+    "Reserve serializable for invariants that matter, and always wrap it in a retry loop.",
+    "A unique constraint beats a code-level check every time.",
+    "Across shards, prefer sagas with safe-to-repeat steps over 2PC."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Inside one Postgres, \"who won the race\" is at least well defined. Across five machines with no shared clock, even that stops being true. Next, consistency itself becomes a dial."
+  }
+ ],
+ "miss": [
+  "Snapshot isolation still allows write skew; only serializable, a lock or a constraint stops it.",
+  "MySQL InnoDB's repeatable read does not detect lost updates the way Postgres's does.",
+  "Turning on serializable without a retry loop just converts silent corruption into user-facing errors."
+ ],
+ "sources": [
+  {
+   "title": "NoSQL Meets Bitcoin and Brings Down Two Exchanges: The Story of Flexcoin and Poloniex",
+   "by": "Emin Gün Sirer, Hacking, Distributed, 2014",
+   "url": "https://web.archive.org/web/20210220131735/https://hackingdistributed.com/2014/04/06/another-one-bites-the-dust-flexcoin/",
+   "note": "896 BTC; thousands of simultaneous transfer requests before balances updated. Archived copy."
+  },
+  {
+   "title": "Transaction Isolation",
+   "by": "PostgreSQL documentation",
+   "url": "https://www.postgresql.org/docs/current/transaction-iso.html",
+   "note": ""
+  },
+  {
+   "title": "Transaction Isolation Levels",
+   "by": "MySQL documentation",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html",
+   "note": ""
+  },
+  {
+   "title": "Jepsen: MySQL 8.0.34",
+   "by": "Peter Alvaro and Kyle Kingsbury, 2023",
+   "url": "https://jepsen.io/analyses/mysql-8.0.34",
+   "note": "Repeatable Read exhibits lost update."
+  }
+ ],
+ "tags": [
+  "transactions"
+ ],
+ "cards": [
+  {
+   "q": "Why doesn't wrapping read-then-write in a transaction stop a double withdrawal?",
+   "a": "At the default level both transactions can read the same balance before either writes. A transaction isn't a lock."
+  },
+  {
+   "q": "Why does snapshot isolation stop lost updates but allow write skew?",
+   "a": "It only detects two writes to the same row. Write skew writes different rows based on the same read, so there's no clash to see."
+  },
+  {
+   "q": "What reliably fixes a lost update on a balance?",
+   "a": "One atomic conditional UPDATE that checks and changes in a single statement, then confirming one row changed."
+  },
+  {
+   "q": "Why is a unique constraint the best guard against double booking?",
+   "a": "The database rejects the second insert no matter how the reads interleaved, so it can't be raced."
+  },
+  {
+   "q": "What is 2PC's main weakness, and what do sagas trade instead?",
+   "a": "A coordinator crash leaves participants holding locks. Sagas commit each step and undo on failure, trading all-or-nothing for eventual correctness."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "isolation-level",
+   "term": "isolation level",
+   "def": "A database's contract about which concurrency bugs it prevents and which it lets through.",
+   "aka": [
+    "snapshot isolation"
+   ]
+  },
+  {
+   "slug": "mvcc",
+   "term": "MVCC",
+   "def": "Multi-version concurrency control: writes create new row versions so readers keep seeing the version from when they started.",
+   "aka": [
+    "multi-version concurrency control"
+   ]
+  },
+  {
+   "slug": "lost-update",
+   "term": "lost update",
+   "def": "Two transactions read the same value and write back new ones, so the second silently erases the first.",
+   "aka": []
+  },
+  {
+   "slug": "write-skew",
+   "term": "write skew",
+   "def": "Two transactions check the same condition and write different rows, together breaking a rule neither broke alone.",
+   "aka": []
+  },
+  {
+   "slug": "two-phase-commit",
+   "term": "two-phase commit",
+   "def": "A protocol where a coordinator asks every machine to prepare and commits only if all agree.",
+   "aka": [
+    "2PC"
+   ]
+  },
+  {
+   "slug": "saga",
+   "term": "saga",
+   "def": "A multi-step change where each step commits on its own and a failure triggers undo steps for the earlier ones.",
+   "aka": [
+    "compensating action"
+   ]
+  }
+ ],
+ "line": "A transaction isn't a lock; let's make this a single conditional update, or back it with a unique constraint."
+}

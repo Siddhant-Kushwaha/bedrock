@@ -1,0 +1,472 @@
+{
+ "id": "f10-talking-between-services",
+ "part": "foundations",
+ "title": "Talking Between Services",
+ "promise": "Timeouts, retries, idempotency, breakers — the four-piece kit that decides whether a blip becomes an outage.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "A dependency's slowest requests jump from 100 ms to 10 s. Three layers sit between the user and the database, and each retries 3 times on timeout. The 2-second network blip that started it clears. What happens next?",
+   "opts": [
+    {
+     "html": "Things recover once the blip clears; that's what retries are for",
+     "correct": false
+    },
+    {
+     "html": "Load stays at up to ~27× and the outage outlives the blip",
+     "correct": true
+    },
+    {
+     "html": "Only the slowest layer is affected",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Three layers each multiplying by 3 is 3 × 3 × 3 = <strong>27×</strong> the original requests, arriving when the dependency has the least capacity. The retries alone now exceed capacity, so the system can't recover even though the trigger is gone."
+   ]
+  },
+  {
+   "q": "Your gateway retries automatically on timeout. Which of these calls is it <em>safe</em> to retry?",
+   "opts": [
+    {
+     "html": "All of them: a timeout means the request didn't happen",
+     "correct": false
+    },
+    {
+     "html": "<code>GET /user</code>, <code>DELETE /order/42</code>, and <code>POST /charge</code> with an idempotency key, but not a bare <code>POST /charge</code>",
+     "correct": true
+    },
+    {
+     "html": "Only <code>GET</code>: any write could double up",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A timeout doesn't mean the request failed; the write may have landed and only the reply was lost. <code>GET</code> and delete-by-id are safe to repeat, and a keyed <code>POST</code> is de-duplicated by the server. A bare <code>POST /charge</code> can't tell a retry from a new charge."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "AWS DynamoDB, September 20, 2015, <a class=\"src\" href=\"https://aws.amazon.com/message/5467D2/\">2:19 a.m. Pacific time</a>. A brief network problem made many storage servers ask an internal metadata service for their membership information at once. That service was already near its limit, because a newer feature (secondary indexes) had made each answer bigger. The requests timed out.",
+    "The servers did what every client does: they retried. The retries pushed the metadata service further past its limit, which caused more timeouts and more retries. Storage servers that couldn't confirm their membership took <em>themselves</em> out of service, and DynamoDB's high error rates lasted until about 7:10 a.m., nearly five hours, dragging SQS, EC2 Auto Scaling and CloudWatch down with it.",
+    "Every part did what the textbook says: set a timeout, retry on failure. How does textbook behavior add up to an outage that long?"
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "deadlines",
+   "from": "f02-where-systems-break",
+   "html": "In Where Systems Break, the third defense was to send the caller's remaining time budget with each call and drop work nobody is waiting for. Here is how that works."
+  },
+  {
+   "t": "h2",
+   "text": "Timeouts are a budget, not a guess"
+  },
+  {
+   "t": "p",
+   "html": "Many HTTP clients wait forever unless you set a timeout: <a class=\"src\" href=\"https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts\">Python's requests</a> and <a class=\"src\" href=\"https://pkg.go.dev/net/http#Client\">Go's default client</a> both do. A stalled dependency then holds the calling thread until the pool is empty, the crowd from Where Systems Break."
+  },
+  {
+   "t": "p",
+   "html": "A timeout isn't \"how long am I willing to wait\". It's a slice of a <strong>deadline</strong> passed down the chain of calls. With <strong>deadline propagation</strong>, the caller says \"you have 700 ms left\", and each hop spends from that shrinking budget instead of starting a fresh clock."
+  },
+  {
+   "t": "p",
+   "html": "A child's timeout must be shorter than its parent's <em>remaining</em> budget. Otherwise the parent gives up while the child keeps working on an answer nobody will read."
+  },
+  {
+   "t": "figure",
+   "img": "ch10-0",
+   "caption": "Set one deadline at the edge and spend it down. A fresh timeout at each hop guarantees wasted work on abandoned requests."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Field note",
+   "paras": [
+    "A reasonable place to start: a small multiple of the dependency's p99 (say 3×), revisited as that p99 drifts. Tight enough to free threads fast, loose enough that a normal slow call still succeeds. \"Whatever the library defaulted to\" is not a number you chose."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Retries multiply load"
+  },
+  {
+   "t": "p",
+   "html": "A retry is a bet that the failure was brief. Stack retries across layers and the system starts <strong>attacking itself</strong>: total load multiplies just as capacity collapses. Every layer that \"helpfully\" retries multiplies the one below it."
+  },
+  {
+   "t": "figure",
+   "img": "ch10-1",
+   "caption": "Three retrying layers turn 1 request into 27, a self-made stampede aimed at your weakest component."
+  },
+  {
+   "t": "p",
+   "html": "When the extra load keeps the system down even after the trigger is gone, it's a <strong>metastable failure</strong>: <a class=\"src\" href=\"https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf\">a stable bad state, held in place by the system's own reaction</a>, here the retries. That's what kept DynamoDB down long after the network blip."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Retry once, not three times.",
+     "Fewer layers of retries means less multiplication."
+    ],
+    [
+     "Back off with full jitter.",
+     "Wait longer after each failure, and pick a random wait between zero and that limit, so clients don't all retry in the same instant (<a class=\"src\" href=\"https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/\">Marc Brooker's analysis</a>)."
+    ],
+    [
+     "Cap retries with a budget.",
+     "A <strong>retry budget</strong> limits retries to a share of traffic; <a class=\"src\" href=\"https://sre.google/sre-book/handling-overload/\">Google's SRE book</a> uses 10% per client."
+    ],
+    [
+     "Retry only what's safe and transient.",
+     "Only operations that are safe to repeat, and only failures you know are temporary. A bare timeout isn't one: the write may have landed."
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Retries <em>reduce</em> availability at the very moment they exist to protect it. Load doubles, or goes 27×, just as capacity halves, so a naive retry turns a recoverable slowdown into a self-sustaining outage.",
+    "A retry policy without backoff, jitter and a budget isn't resilience. It's a load-testing tool pointed at your own database."
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: 10,000 clients all failed on the same blip. Why does <em>full jitter</em> matter even more than the backoff itself?",
+   "points": [
+    "Fixed backoff just moves the crowd: 10,000 clients that failed at the same moment all retry together one second later.",
+    "Jitter spreads those retries randomly across the window, turning one tall spike into a flat trickle.",
+    "A recovering service needs a <em>gap</em> to catch up; a synchronized crowd never gives it one.",
+    "Backoff sets the average wait; jitter breaks the lockstep, and lockstep is what turns many small clients into one hammer."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Idempotency: the license to retry"
+  },
+  {
+   "t": "refresh",
+   "term": "idempotency key",
+   "from": "f08-logs-queues-streams",
+   "html": "Idempotent means safe to repeat: doing it twice has the same effect as once. An idempotency key is a unique id per operation, so the receiver can skip repeats."
+  },
+  {
+   "t": "p",
+   "html": "You may only retry an operation that is idempotent. <code>GET</code> and delete-by-id are naturally so. <code>POST /charge</code> is not: retry it and you've billed the customer twice."
+  },
+  {
+   "t": "p",
+   "html": "The fix is a client-generated idempotency key, sent in an <code>Idempotency-Key</code> header (<a class=\"src\" href=\"https://docs.stripe.com/api/idempotent_requests\">Stripe's API works this way</a>). The first request does the work and stores the key with its result; a retry with the same key gets the stored result and no second charge. It's the same mechanism that gives queue workers their exactly-once <em>effect</em>."
+  },
+  {
+   "t": "h2",
+   "text": "Circuit breakers and bulkheads"
+  },
+  {
+   "t": "p",
+   "html": "When a dependency is truly down, the kindest thing is to stop calling it. A <strong>circuit breaker</strong> counts recent failures. Past a threshold it <em>opens</em> and fails fast: a 50 ms rejection instead of a long wait that fails anyway."
+  },
+  {
+   "t": "p",
+   "html": "After a cooldown it goes <em>half-open</em> and lets one test request through. Success closes it; failure opens it again. The sick dependency gets quiet time instead of a retry crowd."
+  },
+  {
+   "t": "figure",
+   "img": "ch10-2",
+   "caption": "The breaker turns a slow, thread-eating failure into a fast rejection, and gives the sick dependency the quiet it needs."
+  },
+  {
+   "t": "refresh",
+   "term": "Little's Law",
+   "from": "f02-where-systems-break",
+   "html": "Requests in flight = arrival rate × time each one stays, so a slow dependency fills whatever pool its calls share."
+  },
+  {
+   "t": "p",
+   "html": "Its partner is the <strong>bulkhead</strong>: a separate connection pool per dependency, like the sealed compartments in a ship. One slow dependency fills only its own pool, not the shared one every request needs."
+  },
+  {
+   "t": "p",
+   "html": "When a call does fail, prefer a <em>fallback</em> to an error: a cached answer, a reduced feature, or an honest quick error. Degrading beats dying."
+  },
+  {
+   "t": "p",
+   "html": "Finally, every synchronous call ties your uptime to theirs. Five required dependencies at 99% each give you at most <code>0.99⁵ ≈ 95%</code>. If the caller doesn't need the answer <em>now</em>, make it a queue job; going async is what actually breaks the tie."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Tool",
+    "Failure it prevents",
+    "Cost of skipping it",
+    "How"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Timeout + deadline",
+      "cls": ""
+     },
+     {
+      "html": "threads stuck waiting → empty pool",
+      "cls": ""
+     },
+     {
+      "html": "one slow dependency freezes the whole server",
+      "cls": ""
+     },
+     {
+      "html": "a few × p99; pass the remaining budget along",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Retry + full jitter",
+      "cls": ""
+     },
+     {
+      "html": "brief blips showing up as errors",
+      "cls": ""
+     },
+     {
+      "html": "lost requests on recoverable failures",
+      "cls": ""
+     },
+     {
+      "html": "retry once; random backoff",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Retry budget",
+      "cls": ""
+     },
+     {
+      "html": "metastable retry storms",
+      "cls": ""
+     },
+     {
+      "html": "27× self-made load",
+      "cls": ""
+     },
+     {
+      "html": "cap retries at ~10% of traffic",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Idempotency key",
+      "cls": ""
+     },
+     {
+      "html": "double writes on retry",
+      "cls": ""
+     },
+     {
+      "html": "double charges, duplicate orders",
+      "cls": ""
+     },
+     {
+      "html": "client key + server table of seen keys",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Circuit breaker",
+      "cls": ""
+     },
+     {
+      "html": "hammering a dependency that's down",
+      "cls": ""
+     },
+     {
+      "html": "slow death, no recovery window",
+      "cls": ""
+     },
+     {
+      "html": "closed / open / half-open + cooldown",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Bulkhead",
+      "cls": ""
+     },
+     {
+      "html": "one dependency draining the shared pool",
+      "cls": ""
+     },
+     {
+      "html": "a small failure becomes total",
+      "cls": ""
+     },
+     {
+      "html": "a pool limit per dependency",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior added a 3× automatic retry to the payments client \"for reliability\". In three sentences, explain why that made things worse, then compare.",
+   "points": [
+    "Retries multiply load when the dependency is weakest, so a blip becomes an amplified storm that outlives its trigger: a metastable outage.",
+    "A bare <code>POST /charge</code> isn't idempotent, so retrying after a lost reply double-charges: no idempotency key, no retry.",
+    "The reliable version is one retry with full jitter under a budget, a breaker to fail fast when the dependency is down, and a bulkhead so it can't drain the shared pool."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Pass deadlines down; never let each hop start a fresh clock.",
+    "Retry once, with full jitter, under a retry budget; three stacked retries is a 27× weapon.",
+    "No idempotency key, no retry, for anything that touches money.",
+    "A timeout isn't a failure signal; the write may have landed.",
+    "A breaker on every external dependency, a bulkhead around every pool.",
+    "Make anything async that doesn't need its answer now."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Enough mechanisms. The next lesson reads five real architectures (Twitter, Discord, Facebook, Amazon Prime Video, WhatsApp) and catches these same tradeoffs wearing company logos."
+  }
+ ],
+ "miss": [
+  "Retries cut availability at exactly the moment they are meant to protect it.",
+  "A timeout is not proof of failure; the write may have landed.",
+  "Required synchronous dependencies multiply their downtime into yours; async is what breaks the tie."
+ ],
+ "sources": [
+  {
+   "title": "Summary of the Amazon DynamoDB Service Disruption and Related Impacts in the US-East Region",
+   "by": "AWS, 2015",
+   "url": "https://aws.amazon.com/message/5467D2/",
+   "note": "Began 2:19 a.m. PDT; error rates low for most customers by 7:10 a.m.; SQS, EC2 Auto Scaling and CloudWatch affected."
+  },
+  {
+   "title": "Timeouts",
+   "by": "Requests documentation",
+   "url": "https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts",
+   "note": ""
+  },
+  {
+   "title": "net/http Client",
+   "by": "Go documentation",
+   "url": "https://pkg.go.dev/net/http#Client",
+   "note": ""
+  },
+  {
+   "title": "Metastable Failures in Distributed Systems",
+   "by": "Bronson, Aghayev, Charapko, Zhu; HotOS 2021",
+   "url": "https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf",
+   "note": ""
+  },
+  {
+   "title": "Exponential Backoff and Jitter",
+   "by": "Marc Brooker, AWS Architecture Blog",
+   "url": "https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/",
+   "note": ""
+  },
+  {
+   "title": "Handling Overload",
+   "by": "Google SRE book",
+   "url": "https://sre.google/sre-book/handling-overload/",
+   "note": "Per-client retry budget: retry only while retries are below 10% of requests."
+  },
+  {
+   "title": "Idempotent requests",
+   "by": "Stripe API reference",
+   "url": "https://docs.stripe.com/api/idempotent_requests",
+   "note": ""
+  }
+ ],
+ "tags": [
+  "rpc-reliability"
+ ],
+ "cards": [
+  {
+   "q": "Why do three layers of 3× retries make an outage outlast its trigger?",
+   "a": "They multiply load up to 27× when capacity is lowest, and that retry load alone keeps the dependency overloaded: a metastable failure."
+  },
+  {
+   "q": "Why does full jitter matter when thousands of clients fail together?",
+   "a": "Without it they retry in lockstep and hit the recovering service as one spike; random waits spread them out and leave it room to recover."
+  },
+  {
+   "q": "Why is retrying a bare POST /charge after a timeout dangerous?",
+   "a": "The charge may have gone through and only the reply was lost, so a retry charges twice. An idempotency key lets the server spot the repeat."
+  },
+  {
+   "q": "What does a circuit breaker do, and why does it help the sick dependency?",
+   "a": "After repeated failures it fails fast instead of calling, which stops the retry crowd and gives the dependency quiet time to recover."
+  },
+  {
+   "q": "How does a bulkhead limit the blast radius of a slow dependency?",
+   "a": "Each dependency gets its own pool, so a slow one can only fill its own pool, not the one every request shares."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "deadline-propagation",
+   "term": "deadline propagation",
+   "def": "Passing the caller's remaining time budget down each hop so no one works on an answer nobody will read.",
+   "aka": []
+  },
+  {
+   "slug": "metastable-failure",
+   "term": "metastable failure",
+   "def": "A bad state the system's own reaction, like retries, keeps in place after the original trigger is gone.",
+   "aka": [
+    "retry storm"
+   ]
+  },
+  {
+   "slug": "backoff-with-jitter",
+   "term": "exponential backoff with jitter",
+   "def": "Waiting longer after each failure, with a random wait, so many clients don't retry at once.",
+   "aka": [
+    "full jitter"
+   ]
+  },
+  {
+   "slug": "retry-budget",
+   "term": "retry budget",
+   "def": "A cap on retries as a share of traffic, such as 10%, so retries can't swamp a struggling service.",
+   "aka": []
+  },
+  {
+   "slug": "circuit-breaker",
+   "term": "circuit breaker",
+   "def": "A switch that stops calling a failing dependency for a while and fails fast instead.",
+   "aka": []
+  },
+  {
+   "slug": "bulkhead",
+   "term": "bulkhead",
+   "def": "A separate pool per dependency, so one slow dependency can't drain the resources everyone shares.",
+   "aka": []
+  }
+ ],
+ "line": "Every retry here needs an idempotency key, backoff with jitter and a budget, or it's a load test aimed at ourselves."
+}

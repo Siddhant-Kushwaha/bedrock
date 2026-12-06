@@ -1,0 +1,366 @@
+{
+ "id": "i02-batching",
+ "part": "serving",
+ "title": "Continuous batching",
+ "depth": "deep",
+ "verified": true,
+ "promise": "How one GPU serves hundreds of chats at once without making anyone wait.",
+ "tags": [
+  "inference"
+ ],
+ "gut": [
+  {
+   "q": "A GPU is running a batch of 8 chats and one of them finishes its answer. Under the older <strong>static</strong> batching, when can a waiting request take that seat?",
+   "opts": [
+    {
+     "html": "At the very next token step",
+     "correct": false
+    },
+    {
+     "html": "Only when every answer in the batch has finished",
+     "correct": true
+    },
+    {
+     "html": "After a fixed timeout, usually a few milliseconds",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Static batching keeps the batch fixed until the whole group is done, so the freed seat sits empty and new arrivals wait.",
+    "Continuous batching fixes exactly this: it decides who is in the batch again at every token step."
+   ]
+  },
+  {
+   "q": "Same GPU, same model. You switch from static to continuous batching. In Anyscale's 2023 benchmark, how much did throughput change?",
+   "opts": [
+    {
+     "html": "About 10% more",
+     "correct": false
+    },
+    {
+     "html": "About 2× more",
+     "correct": false
+    },
+    {
+     "html": "About 8× more, and up to 23× with vLLM's memory tricks on top",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "On OPT-13B on one 40 GB A100, continuous batching alone gave about 8× the throughput of naive static batching. vLLM, which adds memory optimizations, reached up to 23×.",
+    "The gain comes from never leaving a slot idle, which is why every modern serving engine does it."
+   ]
+  },
+  {
+   "q": "Continuous batching packs more chats into each step. What does one user feel as the batch grows?",
+   "opts": [
+    {
+     "html": "Nothing: each user's speed is independent",
+     "correct": false
+    },
+    {
+     "html": "Their answer starts sooner, but each token arrives a little slower",
+     "correct": true
+    },
+    {
+     "html": "Their tokens arrive faster, because the GPU is busier",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A bigger step takes a bit longer, so each user's next token is a little later. Databricks found that pushing an A100 to a batch of 64 for maximum throughput raised latency 4×.",
+    "The batch size is a dial between cost per token and speed per user. You set it from your latency target."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a support assistant running on one GPU. At 10:00 sharp, eight people ask questions at once. Seven want a one-line answer; one asks for the full refund policy, explained, and gets 600 tokens back.",
+    "Under the oldest way of batching, the seven short answers are done in a moment, and their seats on the GPU then sit empty until the long one ends. Anyone who arrives at 10:00:01 waits behind all of it. This lesson is how serving engines stopped wasting those seats, and the new limit that appeared once they did."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Batching",
+   "from": "k01-one-call",
+   "html": "Decode reads all the model's weights once per step, so one step can make a token for 32 conversations for about the cost of one. Every conversation in the batch also keeps its own KV cache in GPU memory, and that memory caps how many fit."
+  },
+  {
+   "t": "h2",
+   "text": "A fixed batch runs at the speed of its longest answer"
+  },
+  {
+   "t": "p",
+   "html": "In <strong>static batching</strong>, the server takes a group of requests, runs them together until every one is finished, then takes the next group. As <a class=\"src\" href=\"https://www.anyscale.com/blog/continuous-batching-llm-inference\">Anyscale's write-up</a> puts it, the batch keeps its size until inference completes, so the GPU is underused while the longest answer finishes. Newcomers wait for the whole group."
+  },
+  {
+   "t": "p",
+   "html": "For work with outputs of equal length, that's fine. For chat it hurts, because answers range from a word to a page, and one long answer holds every seat in its batch."
+  },
+  {
+   "t": "quiz",
+   "q": "Made-up example: eight slots. Seven answers stop at 50 tokens; one runs to 600. Under static batching, what share of the slot-time did useful work?",
+   "opts": [
+    {
+     "html": "About 90%",
+     "correct": false
+    },
+    {
+     "html": "About 50%",
+     "correct": false
+    },
+    {
+     "html": "About 20%",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "Useful work is 7 × 50 + 600 = 950 token-steps. The batch holds 8 slots for 600 steps, which is 4,800. So 950 ÷ 4,800 is about 20%.",
+    "The lesson holds for real traffic: the more unequal the answers, the more a fixed batch wastes."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The fix: decide who's in the batch at every token step"
+  },
+  {
+   "t": "p",
+   "html": "The <a class=\"src\" href=\"https://www.usenix.org/conference/osdi22/presentation/yu\">Orca paper (OSDI 2022)</a> changed the unit of scheduling from the request to the iteration. The scheduler runs one step of the model on the batch, then decides again: a finished answer leaves at once and a waiting request joins at the next step. On GPT-3 175B, Orca reported 36.9× the throughput of NVIDIA's FasterTransformer at the same latency."
+  },
+  {
+   "t": "p",
+   "html": "Today this is called <strong>continuous batching</strong>, also iteration-level scheduling, and <a class=\"src\" href=\"https://nvidia.github.io/TensorRT-LLM/overview.html\">in-flight batching</a> in NVIDIA's TensorRT-LLM. <a class=\"src\" href=\"https://www.anyscale.com/blog/continuous-batching-llm-inference\">Anyscale measured it</a> on OPT-13B on one 40 GB A100: about 8× the throughput of naive static batching from continuous batching alone, and up to 23× with vLLM, which adds memory optimizations on top."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 340\" role=\"img\" aria-label=\"Static batching leaves slots idle until the longest answer ends; continuous batching refills each slot as soon as it frees\" style=\"color:var(--ink)\"><text x=\"40\" y=\"30\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\".6\">STATIC · THE BATCH WAITS FOR ITS LONGEST ANSWER</text><text x=\"96\" y=\"58\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 1</text><text x=\"96\" y=\"80\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 2</text><text x=\"96\" y=\"102\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 3</text><text x=\"96\" y=\"124\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 4</text><rect x=\"110\" y=\"46\" width=\"140\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"58\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"252\" y=\"47\" width=\"348\" height=\"14\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\" stroke-dasharray=\"3 3\"/><rect x=\"110\" y=\"68\" width=\"490\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"80\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B · the long answer</text><rect x=\"110\" y=\"90\" width=\"90\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"102\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"202\" y=\"91\" width=\"398\" height=\"14\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\" stroke-dasharray=\"3 3\"/><rect x=\"110\" y=\"112\" width=\"220\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"124\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><rect x=\"332\" y=\"113\" width=\"268\" height=\"14\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\" stroke-dasharray=\"3 3\"/><rect x=\"604\" y=\"46\" width=\"116\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"612\" y=\"58\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">E</text><rect x=\"604\" y=\"68\" width=\"116\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"612\" y=\"80\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">F</text><rect x=\"604\" y=\"90\" width=\"116\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"612\" y=\"102\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">G</text><rect x=\"604\" y=\"112\" width=\"116\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"612\" y=\"124\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">H</text><text x=\"426\" y=\"148\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".7\">dashed = idle slots; E–H wait until B is done</text><path d=\"M602 40 V134\" stroke=\"var(--acc)\" stroke-dasharray=\"4 4\"/><text x=\"40\" y=\"190\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"var(--acc)\">CONTINUOUS · A FREED SLOT IS FILLED AT THE NEXT STEP</text><text x=\"96\" y=\"218\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 1</text><text x=\"96\" y=\"240\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 2</text><text x=\"96\" y=\"262\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 3</text><text x=\"96\" y=\"284\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\">slot 4</text><rect x=\"110\" y=\"206\" width=\"140\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"218\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">A</text><rect x=\"253\" y=\"206\" width=\"167\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"261\" y=\"218\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">E</text><rect x=\"423\" y=\"206\" width=\"297\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"431\" y=\"218\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">I</text><rect x=\"110\" y=\"228\" width=\"490\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"240\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">B · the long answer</text><rect x=\"603\" y=\"228\" width=\"117\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"611\" y=\"240\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">J</text><rect x=\"110\" y=\"250\" width=\"90\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"262\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">C</text><rect x=\"203\" y=\"250\" width=\"177\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"211\" y=\"262\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">F</text><rect x=\"383\" y=\"250\" width=\"177\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"391\" y=\"262\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">K</text><rect x=\"563\" y=\"250\" width=\"157\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"571\" y=\"262\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">L</text><rect x=\"110\" y=\"272\" width=\"220\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".42\"/><text x=\"118\" y=\"284\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">D</text><rect x=\"333\" y=\"272\" width=\"187\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"341\" y=\"284\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">G</text><rect x=\"523\" y=\"272\" width=\"197\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"531\" y=\"284\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">H</text><path d=\"M110 306 H720\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"720\" y=\"324\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">time, in token steps →</text><text x=\"110\" y=\"324\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">NOT TO SCALE</text></svg>",
+   "caption": "The same four requests (grey) and the same newcomers (accent). Static batching leaves freed slots idle until the longest answer ends. Continuous batching refills each slot at the next step, so the GPU makes more tokens from every read of the weights."
+  },
+  {
+   "t": "h2",
+   "text": "Once slots stay full, memory becomes the limit"
+  },
+  {
+   "t": "p",
+   "html": "With every slot busy, the cap moves to memory, because every chat in the batch keeps its own KV cache. For Llama 2 7B in 16-bit that's about <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">0.5 MB per token</a>, and an <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">80 GB H100</a> has about 60 GB left after the 14 GB of weights. That's room for roughly 120,000 tokens in flight."
+  },
+  {
+   "t": "p",
+   "html": "Spend those tokens on full 4,096-token conversations and about 30 fit. Spend them on short chats of about 500 tokens and about 240 fit, which is how one GPU serves hundreds of chats at once. That's a napkin derived from the numbers above, not a benchmark, and engines keep some memory back for their own work."
+  },
+  {
+   "t": "p",
+   "html": "Answers grow as they go, so the scheduler can't know in advance that everyone will fit. When the cache runs out, vLLM <strong>preempts</strong> a request: it pauses it, frees its cache, and <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/configuration/optimization/\">recomputes it later</a> when space returns. Engines also store the cache in <a class=\"src\" href=\"https://arxiv.org/abs/2309.06180\">small fixed-size blocks</a> instead of one reserved stretch per request, so no memory is held for tokens that never come; the engines lesson names the idea."
+  },
+  {
+   "t": "h2",
+   "text": "Long prompts get cut into chunks so nobody's stream freezes"
+  },
+  {
+   "t": "p",
+   "html": "A continuous batch mixes two kinds of work in one step: new requests in prefill and running ones in decode. Now someone pastes a 30,000-token document. Done in one step, that prefill is a large compute job, and every user mid-answer sees their stream pause while it runs."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Chunked prefill</strong> cuts a long prompt into pieces and runs one piece per step next to the decodes. vLLM's V1 engine <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/configuration/optimization/\">turns it on by default</a> and schedules all pending decodes before any prefill. <a class=\"src\" href=\"https://www.usenix.org/conference/osdi24/presentation/agrawal\">Sarathi-Serve</a>, the paper behind this stall-free version, reported 2.6× the serving capacity of vLLM for Mistral-7B on one A100, counted within latency targets."
+  },
+  {
+   "t": "quiz",
+   "q": "You raise vLLM's <code>max_num_batched_tokens</code> (the most tokens one step may process) from 2,048 to 16,384. What do you expect?",
+   "opts": [
+    {
+     "html": "Long prompts reach their first token sooner; other users' streams get a bit choppier",
+     "correct": true
+    },
+    {
+     "html": "Everything gets faster, since the GPU does more per step",
+     "correct": false
+    },
+    {
+     "html": "Nothing changes; the setting only matters for batch jobs",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Bigger steps let more prefill through at once, which helps time to first token. They also make each step longer, so tokens for users already streaming come out less evenly.",
+    "The vLLM docs say it directly: <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/configuration/optimization/\">smaller values such as 2,048</a> keep the gap between tokens shorter, higher values give better TTFT, and above 8,192 suits throughput on smaller models on large GPUs."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Set the batch from your latency target, then watch the queue"
+  },
+  {
+   "t": "p",
+   "html": "The batch limits are a dial between cost per token and speed per user. A bigger batch makes more tokens per read of the weights, but each step takes longer: <a class=\"src\" href=\"https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices\">Databricks</a> found that pushing an A100 to a batch of 64 for throughput raised latency 4×. That test used static batching, but the direction is the same for any batch: more work per step, longer steps."
+  },
+  {
+   "t": "p",
+   "html": "So you would pick the limits (vLLM's <code>max_num_seqs</code>, the most requests in a batch, and <code>max_num_batched_tokens</code>) by load-testing against your latency target, not by maxing out the GPU. In production, watch requests waiting, KV cache use and preemptions; vLLM exports the first two as <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/usage/metrics/\"><code>vllm:num_requests_waiting</code> and <code>vllm:kv_cache_usage_perc</code></a>. A growing queue with the cache near full means you need more memory or more GPUs, not faster math."
+  },
+  {
+   "t": "drawer",
+   "sum": "Isn't this the same as dynamic batching?",
+   "paras": [
+    "No. Dynamic batching waits a short window for enough requests to fill a batch, then runs that batch to the end, like static batching. It helps with arrival timing, not with unequal answer lengths.",
+    "Databricks reports that continuous batching <a class=\"src\" href=\"https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices\">can reach 10–20× better throughput than dynamic batching</a> and calls it usually the best approach for shared services. Static batching still has a place for offline jobs, where nobody is waiting on any single answer."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Recompute or swap: what preemption costs",
+   "paras": [
+    "A preempted request has lost its KV cache. vLLM can rebuild it by running prefill again over the prompt and the tokens made so far (recompute), or copy the cache out to CPU memory and back (swap). In the V1 engine <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/configuration/optimization/\">recompute is the default</a>, because it costs less there.",
+    "Either way the user sees a pause. If preemptions show up often, the docs suggest giving the cache more memory or lowering <code>max_num_seqs</code> or <code>max_num_batched_tokens</code>."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Static batching runs a group until its longest answer ends, so freed slots idle and newcomers wait.",
+    "Continuous batching re-decides the batch at every token step: about 8× the throughput of static batching in Anyscale's test, 23× with vLLM's memory work.",
+    "Once slots stay full, KV cache memory caps the batch; when it runs out, the engine preempts a request and redoes its work later.",
+    "Chunked prefill splits long prompts so they don't freeze everyone else's stream.",
+    "Batch limits trade cost per token against speed per user: set them from your latency target and watch the queue and cache use."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A teammate asks why your self-hosted model handles 200 chatters fine, but one 50-page upload makes everyone's answers stutter. Explain in three sentences.",
+   "points": [
+    "The engine batches all chats together and refills each slot at every token step, so many short chats share each step cheaply.",
+    "The upload's prefill is a big compute job; if it runs in a few large steps, every running stream waits for those steps.",
+    "Chunked prefill with a smaller token budget per step spreads that work out, trading a slower first token for the uploader against smooth streams for everyone else."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: quantization. If memory caps the batch, storing every number in fewer bits is the most direct way to fit more chats on the same GPU."
+  }
+ ],
+ "line": "\"Our GPU isn't slow, it's full. Continuous batching keeps every slot busy, so the limit is KV cache memory and our latency target, and that's what we tune and alert on.\"",
+ "miss": [
+  "Continuous batching raises throughput, but each user's tokens get a little slower as the batch grows. The batch size is a product decision about latency, not only a hardware setting.",
+  "Under memory pressure the engine preempts requests and recomputes them, which shows up as random pauses, not errors. Watch preemptions and cache use, not only GPU utilization.",
+  "One huge prompt can stall everyone's stream unless prefill is chunked; the per-step token budget sets that trade-off."
+ ],
+ "sources": [
+  {
+   "title": "How continuous batching enables 23x throughput in LLM inference while reducing p50 latency",
+   "by": "Anyscale (Daniel, Shen, Liang, Liaw), June 2023",
+   "url": "https://www.anyscale.com/blog/continuous-batching-llm-inference",
+   "note": "OPT-13B on one A100 40GB: up to 23× with vLLM and about 8× from continuous batching alone, both versus naive static batching."
+  },
+  {
+   "title": "Orca: a distributed serving system for transformer-based generative models",
+   "by": "Yu et al., OSDI 2022",
+   "url": "https://www.usenix.org/conference/osdi22/presentation/yu",
+   "note": "Iteration-level scheduling; GPT-3 175B: 36.9× throughput of FasterTransformer at the same latency."
+  },
+  {
+   "title": "Optimization and tuning",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/configuration/optimization/",
+   "note": "Preemption (recompute is the default in V1); chunked prefill on by default; decodes scheduled first; max_num_batched_tokens trade-off (2,048 for ITL, above 8,192 for throughput)."
+  },
+  {
+   "title": "Taming throughput-latency tradeoff in LLM inference with Sarathi-Serve",
+   "by": "Agrawal et al., OSDI 2024",
+   "url": "https://www.usenix.org/conference/osdi24/presentation/agrawal",
+   "note": "Chunked prefills and stall-free scheduling; 2.6× serving capacity versus vLLM for Mistral-7B on one A100."
+  },
+  {
+   "title": "LLM inference performance engineering: best practices",
+   "by": "Databricks",
+   "url": "https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices",
+   "note": "Batch 64 on an A100 raises latency 4×; continuous batching 10–20× better throughput than dynamic batching."
+  },
+  {
+   "title": "Mastering LLM techniques: inference optimization",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+   "note": "Llama 2 7B KV cache about 2 GB at 4,096 tokens in 16-bit (about 0.5 MB per token)."
+  },
+  {
+   "title": "NVIDIA H100 Tensor Core GPU",
+   "by": "NVIDIA",
+   "url": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "80 GB of memory."
+  },
+  {
+   "title": "Efficient memory management for LLM serving with PagedAttention",
+   "by": "Kwon et al., SOSP 2023",
+   "url": "https://arxiv.org/abs/2309.06180",
+   "note": "The KV cache stored in fixed-size blocks; the basis of vLLM."
+  },
+  {
+   "title": "TensorRT-LLM overview",
+   "by": "NVIDIA",
+   "url": "https://nvidia.github.io/TensorRT-LLM/overview.html",
+   "note": "In-flight batching, NVIDIA's name for continuous batching."
+  },
+  {
+   "title": "Production metrics",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/usage/metrics/",
+   "note": "vllm:num_requests_waiting, vllm:num_requests_running, vllm:kv_cache_usage_perc."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does static batching waste a GPU on chat traffic?",
+   "a": "The batch runs until its longest answer ends, so seats freed by short answers sit idle and new requests wait."
+  },
+  {
+   "q": "What exactly changes with continuous batching?",
+   "a": "The scheduler decides who is in the batch at every token step, so finished requests leave and waiting ones join immediately."
+  },
+  {
+   "q": "Once batching is continuous, what usually caps how many chats run at once, and what happens when it runs out?",
+   "a": "KV cache memory. The engine preempts a request, frees its cache and recomputes it later, which the user feels as a pause."
+  },
+  {
+   "q": "What does chunked prefill protect, and what does it cost?",
+   "a": "It protects the streams of users already mid-answer by splitting a long prompt across steps. The long prompt's first token comes a bit later."
+  },
+  {
+   "q": "How do you choose batch limits for a chat product?",
+   "a": "Load-test against your latency target and pick the largest batch that still meets it; bigger batches cut cost per token but slow each user's tokens."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "static-batching",
+   "term": "Static batching",
+   "def": "Running a fixed group of requests together until every one has finished, then starting the next group.",
+   "aka": [
+    "request-level batching"
+   ]
+  },
+  {
+   "slug": "continuous-batching",
+   "term": "Continuous batching",
+   "def": "Re-deciding which requests are in the batch at every token step, so finished ones leave and new ones join right away.",
+   "aka": [
+    "iteration-level scheduling",
+    "in-flight batching"
+   ]
+  },
+  {
+   "slug": "chunked-prefill",
+   "term": "Chunked prefill",
+   "def": "Splitting a long prompt's prefill into pieces that share steps with other users' decoding, so their streams don't stall.",
+   "aka": []
+  },
+  {
+   "slug": "preemption",
+   "term": "Preemption",
+   "def": "Pausing a running request and freeing its KV cache when memory runs out, then redoing its work later.",
+   "aka": [
+    "recompute"
+   ]
+  }
+ ]
+}

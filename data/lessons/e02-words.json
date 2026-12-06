@@ -1,0 +1,280 @@
+{
+ "id": "e02-words",
+ "part": "evals",
+ "title": "Fifteen words, and you can read any eval",
+ "depth": "book",
+ "verified": true,
+ "promise": "A task is one test, a trial is one attempt, a grader scores it, a metric adds the scores up; most other words are about checking the scale itself.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "h2",
+   "text": "2.1  The words"
+  },
+  {
+   "t": "p",
+   "html": "Evals have a small vocabulary. The first definitions follow Anthropic's <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">guide to agent evals</a>, the clearest public source for them. The support bot from chapter 1, the one that started saying yes to refunds it shouldn't, is the example throughout."
+  },
+  {
+   "t": "p",
+   "html": "Read the list once; you don't need to memorise it. The five that carry the book are task, trial, grader, transcript and metric. When a later chapter leans on one of these words, it offers a short reminder you can open."
+  },
+  {
+   "t": "terms",
+   "items": [
+    {
+     "term": "Eval",
+     "def": "A fixed set of tasks, a way to score each one, and a number you compare before and after a change."
+    },
+    {
+     "term": "Task <small>or test case</small>",
+     "def": "One test with defined inputs and success criteria: a customer's refund question, plus what a correct answer must do."
+    },
+    {
+     "term": "Trial",
+     "def": "One attempt at a task. Outputs vary from run to run, so you often run several trials of each task."
+    },
+    {
+     "term": "Grader",
+     "def": "The logic that scores a trial: a code check, a model, or a person. One task can have several graders."
+    },
+    {
+     "term": "Transcript <small>trace, trajectory</small>",
+     "def": "The full record of a trial: every message, tool call, result and piece of reasoning."
+    },
+    {
+     "term": "Outcome",
+     "def": "The state of the world at the end. The bot saying \"refund issued\" is in the transcript; a refund in the payments system is the outcome."
+    },
+    {
+     "term": "Judge <small>LLM-as-judge</small>",
+     "def": "A grader that is itself a model: it reads the output and grades it against a written checklist."
+    },
+    {
+     "term": "Rubric",
+     "def": "That written checklist, used by a judge or a person. \"Does the reply state the 30-day limit?\" beats \"Is it good?\"."
+    },
+    {
+     "term": "Golden set",
+     "def": "Tasks with answers you trust, frozen (never edited), so this week's number can be compared with last week's."
+    },
+    {
+     "term": "Benchmark",
+     "def": "An eval someone published so different systems can be compared on the same tasks. Useful, but it measures their question, not yours."
+    },
+    {
+     "term": "Metric",
+     "def": "The number you report: pass rate, average score, win rate, cost per success."
+    },
+    {
+     "term": "pass@k",
+     "def": "The chance that at least one of k tries succeeds. Used for code by Kulal et al. in 2019 and made standard by the <a class=\"src\" href=\"https://arxiv.org/abs/2107.03374\" target=\"_blank\" rel=\"noopener\">Codex paper</a>. There, one try per problem solved 28.8% of problems, and 100 tries solved 70.2%."
+    },
+    {
+     "term": "pass^k",
+     "def": "The chance that all k tries succeed: the reliability number. It was proposed with <a class=\"src\" href=\"https://arxiv.org/abs/2406.12045\" target=\"_blank\" rel=\"noopener\">τ-bench</a>, a benchmark of agents that talk to users and call tools. There, the best agents passed fewer than half the tasks and, in retail, under 25% on all eight tries."
+    },
+    {
+     "term": "Agreement",
+     "def": "How often two graders (two people, or a judge and a person) reach the same verdict on the same thing. Always read it next to what guessing would score."
+    },
+    {
+     "term": "Variance <small>noise</small>",
+     "def": "How much the number moves when you run the same eval again and change nothing."
+    }
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "2.2  One try, or every try"
+  },
+  {
+   "t": "widget",
+   "w": "passk"
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's own example: an agent that succeeds 75% of the time on one try passes all three of three tries only about 42% of the time. Which number matters depends on the product: <a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">“pass@k for tools where one success matters, pass^k for agents where consistency is essential”</a>. A support bot lives on the second. Each customer gets one try, and every one of those tries has to work."
+  },
+  {
+   "t": "h2",
+   "text": "2.3  Noise"
+  },
+  {
+   "t": "p",
+   "html": "Variance is not a footnote. Ask the same model the same question twice and it can answer differently; ask a judge to grade the same answer twice and it can disagree with itself. Before you believe any difference, know how much the number moves on its own (chapter 7)."
+  },
+  {
+   "t": "drawer",
+   "sum": "Three more you'll hear: capability, regression, saturation",
+   "paras": [
+    "A <b>capability eval</b> is hard tasks you are trying to climb: a low pass rate is expected. A <b>regression eval</b> is tasks you already pass, nearly 100%: a drop means something broke. Anthropic suggests capability tasks you have conquered \"graduate\" into the regression suite (<a class=\"src\" href=\"https://www.anthropic.com/research/demystifying-evals-for-ai-agents\" target=\"_blank\" rel=\"noopener\">source</a>).",
+    "<b>Saturation</b> is an eval everyone passes. At 100% it still catches breakage, but it can no longer tell you whether a change made things better. When your best version scores 100%, you need harder tasks, not a celebration."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "Demystifying evals for AI agents",
+   "by": "Anthropic",
+   "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+   "note": "Task, trial, grader, transcript, outcome; pass@k vs pass^k (75% per try, about 42% for three of three); 20-50 tasks from real failures; isolated trials; grade what was produced; read the transcripts."
+  },
+  {
+   "title": "Evaluating Large Language Models Trained on Code (Codex)",
+   "by": "Chen et al., 2021",
+   "url": "https://arxiv.org/abs/2107.03374",
+   "note": "Functional correctness and pass@k (credits Kulal et al., 2019, and gives an unbiased estimator); 28.8% with one sample, 70.2% with 100 samples per problem."
+  },
+  {
+   "title": "τ-bench: a benchmark for tool-agent-user interaction",
+   "by": "Yao et al., 2024",
+   "url": "https://arxiv.org/abs/2406.12045",
+   "note": "Introduces pass^k; agents succeed on under 50% of tasks; pass^8 under 25% in retail."
+  }
+ ],
+ "minutes": 4,
+ "chapter": 2,
+ "kick": "the words",
+ "line": "A task is one test, a trial is one attempt, a grader scores it, a metric adds the scores up; most other words are about checking the scale itself.",
+ "cards": [
+  {
+   "q": "What is the difference between a task and a trial?",
+   "a": "A task is one test with inputs and success criteria; a trial is one attempt at it. You run several trials per task because outputs vary from run to run."
+  },
+  {
+   "q": "Why grade the outcome and not only the transcript?",
+   "a": "The transcript records what the system said and did; the outcome is the real state at the end. A bot can write \"refund issued\" while no refund exists in the payments system."
+  },
+  {
+   "q": "pass@k or pass^k for a support bot, and why?",
+   "a": "pass^k, the chance that every try succeeds. Each customer gets one try, so you need every one of those tries to work, not just one in k."
+  },
+  {
+   "q": "An agent succeeds 75% of the time per try. Why does it pass all three of three tries only about 42% of the time?",
+   "a": "All three tries must succeed, so the chances multiply. Reliability across many tries falls much faster than the per-try rate suggests."
+  },
+  {
+   "q": "Why find out the noise before believing a difference?",
+   "a": "The number moves on its own when you rerun and change nothing. A difference smaller than that wobble may be nothing at all."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "task",
+   "term": "Task",
+   "def": "One test with defined inputs and success criteria, such as a customer's refund question plus what a correct answer must do.",
+   "aka": [
+    "test case"
+   ]
+  },
+  {
+   "slug": "trial",
+   "term": "Trial",
+   "def": "One attempt at a task; because outputs vary, you often run several trials of each task.",
+   "aka": []
+  },
+  {
+   "slug": "grader",
+   "term": "Grader",
+   "def": "Whatever scores a trial: a code check, a model, or a person.",
+   "aka": []
+  },
+  {
+   "slug": "transcript",
+   "term": "Transcript",
+   "def": "The full record of a trial: every message, tool call, result and piece of reasoning.",
+   "aka": [
+    "trace",
+    "trajectory"
+   ]
+  },
+  {
+   "slug": "outcome",
+   "term": "Outcome",
+   "def": "The state of the world at the end of a trial, such as a refund really present in the payments system.",
+   "aka": []
+  },
+  {
+   "slug": "judge",
+   "term": "Judge",
+   "def": "A grader that is itself a model, grading an output against a written checklist.",
+   "aka": [
+    "LLM-as-judge",
+    "model judge"
+   ]
+  },
+  {
+   "slug": "rubric",
+   "term": "Rubric",
+   "def": "The written checklist a judge or a person grades against.",
+   "aka": []
+  },
+  {
+   "slug": "golden-set",
+   "term": "Golden set",
+   "def": "A frozen set of tasks with answers you trust, so this week's number can be compared with last week's.",
+   "aka": []
+  },
+  {
+   "slug": "benchmark",
+   "term": "Benchmark",
+   "def": "An eval someone published so different systems can be compared on the same tasks.",
+   "aka": []
+  },
+  {
+   "slug": "metric",
+   "term": "Metric",
+   "def": "The number you report from an eval, such as pass rate, average score, win rate or cost per success.",
+   "aka": []
+  },
+  {
+   "slug": "pass-at-k",
+   "term": "pass@k",
+   "def": "The chance that at least one of k tries at a task succeeds.",
+   "aka": []
+  },
+  {
+   "slug": "pass-hat-k",
+   "term": "pass^k",
+   "def": "The chance that all k tries at a task succeed: the reliability number.",
+   "aka": []
+  },
+  {
+   "slug": "agreement",
+   "term": "Agreement",
+   "def": "How often two graders reach the same verdict on the same thing, read next to what guessing would score.",
+   "aka": []
+  },
+  {
+   "slug": "variance",
+   "term": "Variance",
+   "def": "How much an eval's number moves when you run it again and change nothing.",
+   "aka": [
+    "noise"
+   ]
+  },
+  {
+   "slug": "capability-eval",
+   "term": "Capability eval",
+   "def": "A set of hard tasks you are trying to climb, where a low pass rate is expected.",
+   "aka": []
+  },
+  {
+   "slug": "regression-eval",
+   "term": "Regression eval",
+   "def": "A set of tasks you already pass, so any drop means something broke.",
+   "aka": [
+    "regression suite"
+   ]
+  },
+  {
+   "slug": "saturation",
+   "term": "Saturation",
+   "def": "When everyone passes an eval, so it still catches breakage but can no longer show improvement.",
+   "aka": []
+  }
+ ]
+}

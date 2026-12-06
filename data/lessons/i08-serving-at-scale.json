@@ -1,0 +1,343 @@
+{
+ "id": "i08-serving-at-scale",
+ "part": "serving",
+ "title": "Autoscaling and cold starts",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Loading 100 GB of weights is your cold start. How the platforms hide it.",
+ "tags": [
+  "serving-scale"
+ ],
+ "gut": [
+  {
+   "q": "A new replica of a 64 GiB model starts on a big AWS GPU machine with default settings. Counting only loading the weights and compiling, about how long until it can serve?",
+   "opts": [
+    {
+     "html": "About 5 seconds, like a web server",
+     "correct": false
+    },
+    {
+     "html": "About 80 seconds",
+     "correct": true
+    },
+    {
+     "html": "About 30 minutes",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "AWS measured about 29 s to stream the weights from S3 and about 53 s to compile: 82 s. That excludes getting the machine and pulling the container image.",
+    "For a 203 GiB model, the weights alone took about 423 s."
+   ]
+  },
+  {
+   "q": "Which signal should tell the autoscaler to add replicas of an LLM server?",
+   "opts": [
+    {
+     "html": "GPU utilization above 80%",
+     "correct": false
+    },
+    {
+     "html": "CPU utilization",
+     "correct": false
+    },
+    {
+     "html": "The number of requests waiting in the queue (or the batch size)",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "Google's GKE guidance says GPU utilization doesn't measure how much work is being done, and CPU metrics alone lead to poor performance and cost.",
+    "It recommends queue size when you optimize for throughput and cost, and batch size when latency matters most."
+   ]
+  },
+  {
+   "q": "Scale to zero saves money when nobody is using a model. Who pays for it?",
+   "opts": [
+    {
+     "html": "Nobody: the platform hides it",
+     "correct": false
+    },
+    {
+     "html": "The first user after a quiet spell, who waits through the whole cold start",
+     "correct": true
+    },
+    {
+     "html": "Only the cloud provider",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "With zero replicas, the next request has to wait for a machine, the image, the weights and the warm-up.",
+    "That's fine for batch jobs and internal tools, and painful for a chat product."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "It's 9:00 and traffic doubles in ten minutes. The autoscaler, the control loop that adds or removes copies of a service, sees the queue grow and asks for two more replicas. A web service would be ready in seconds.",
+    "These replicas first need a GPU machine, the engine's container image, and the model's weights moved into GPU memory, more than 100 GB of them for a large model. By the time they're ready, the spike has already timed out some users. This lesson is about that wait and the ways platforms hide it."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Weights in memory",
+   "from": "k01-one-call",
+   "html": "In 16-bit, each parameter takes 2 bytes, so a 7B model's weights are 14 GB. By the same rule, a 70B model's are 140 GB, and every one of those bytes must reach GPU memory before the first token."
+  },
+  {
+   "t": "h2",
+   "text": "A cold start is five waits in a row"
+  },
+  {
+   "t": "p",
+   "html": "A <strong>cold start</strong> is the time from deciding to add a replica to that replica serving its first request. For an LLM server it's a chain, and each link can be slow:"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Get a GPU machine",
+     "if no spare one is running, the cloud has to start one."
+    ],
+    [
+     "Pull the container image",
+     "the engine and its libraries, unless the machine already has them cached."
+    ],
+    [
+     "Load the weights",
+     "from storage into GPU memory: tens to hundreds of GB."
+    ],
+    [
+     "Compile and warm up",
+     "the engine turns the model's math into fused GPU kernels and records them for fast replay."
+    ],
+    [
+     "Pass the health check",
+     "and only then does the load balancer send it traffic."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "AWS instrumented the middle of that chain on large GPU machines (<a class=\"src\" href=\"https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks/\">p5.48xlarge</a>). For a 64 GiB model, streaming the weights from S3 took about 29 s and compiling about 53 s. For a 203 GiB model, the weights took about 423 s and compiling about 34 s. With default settings, they put 60–200 GiB models at 80–460 seconds."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 280\" role=\"img\" aria-label=\"Measured startup: 64 GiB model 29 s weights plus 53 s compile; 203 GiB model 423 s weights plus 34 s compile; tuned and on a warm machine 16 s\" style=\"color:var(--ink)\"><text x=\"186\" y=\"75\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">64 GiB model</text><rect x=\"200.0\" y=\"54\" width=\"29.0\" height=\"30\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"><title>weights: about 29 s</title></rect><rect x=\"229.0\" y=\"54\" width=\"53.0\" height=\"30\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>compile: about 53 s</title></rect><text x=\"235.0\" y=\"73\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--bg)\">compile 53s</text><text x=\"290.0\" y=\"74\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">29 s weights + 53 s compile = 82 s</text><text x=\"186\" y=\"139\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">203 GiB model</text><rect x=\"200.0\" y=\"118\" width=\"423.0\" height=\"30\" rx=\"4\" fill=\"currentColor\" fill-opacity=\".45\"><title>weights from S3: about 423 s</title></rect><text x=\"206.0\" y=\"137\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\">weights from S3 423s</text><rect x=\"623.0\" y=\"118\" width=\"34.0\" height=\"30\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\".85\"><title>compile: about 34 s</title></rect><text x=\"665.0\" y=\"138\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">+34 s = 457 s</text><text x=\"186\" y=\"203\" text-anchor=\"end\" font-family=\"Fraunces, serif\" font-size=\"16\" fill=\"currentColor\">64 GiB, tuned, warm machine</text><rect x=\"200.0\" y=\"182\" width=\"16.0\" height=\"30\" rx=\"4\" fill=\"var(--acc)\" fill-opacity=\"1\"><title>compile: about 16 s</title></rect><text x=\"224.0\" y=\"202\" font-family=\"JetBrains Mono, monospace\" font-size=\"12\" fill=\"currentColor\">16 s, both phases</text><text x=\"200\" y=\"34\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.2\" fill=\"currentColor\" fill-opacity=\".6\">AFTER THE MACHINE EXISTS AND THE IMAGE IS PULLED · ONE P5 MACHINE</text><rect x=\"200\" y=\"250\" width=\"14\" height=\"10\" rx=\"2\" fill=\"currentColor\" fill-opacity=\".45\"/><text x=\"220\" y=\"259\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">loading weights</text><rect x=\"340\" y=\"250\" width=\"14\" height=\"10\" rx=\"2\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"360\" y=\"259\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".7\">torch.compile (or both, tuned)</text></svg>",
+   "caption": "AWS's measurements, which exclude getting the machine and pulling the image. Compile time stays roughly flat; weight loading grows with size. The last bar is the same 64 GiB model after tuning, on a machine that has started it before. Source: <a class=\"src\" href=\"https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks/\">AWS Containers blog</a>."
+  },
+  {
+   "t": "p",
+   "html": "Notice that the bottleneck flips. AWS found compile time stays roughly constant, because it depends on the model's architecture, while loading grows in a straight line with file size. <a class=\"src\" href=\"https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks/\">Below about 100 GiB, compiling dominates</a>; above it, the weights do."
+  },
+  {
+   "t": "quiz",
+   "q": "Napkin: 140 GB of weights. Read from a network disk at about 1 GB/s, or from the machine's local NVMe drives at about 30 GB/s. Roughly how long does each take?",
+   "opts": [
+    {
+     "html": "About 140 s versus about 5 s",
+     "correct": true
+    },
+    {
+     "html": "About 14 s versus about 1 s",
+     "correct": false
+    },
+    {
+     "html": "About the same: the GPU is the bottleneck",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "140 GB ÷ 1 GB/s is 140 s; 140 GB ÷ 30 GB/s is under 5 s. The speeds are <a class=\"src\" href=\"https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-fast-model-loading.html\">the ones AWS gives</a> for a root EBS volume and for NVMe instance storage on its GPU machines.",
+    "A napkin, not a benchmark, but it shows why serving platforms keep weights on fast local disks."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Platforms hide it by skipping or shrinking each wait"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Cache the compile.</strong> Its output is small and the same every time: about <a class=\"src\" href=\"https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-fast-model-loading.html\">15 MB for a 60 GB model</a>. Keeping it on the machine's local disk cut compiling from about 53 s to about 6 s; copying it to new machines cut a new machine's first replica from 65 s to 16 s."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Load weights in parallel, from close by.</strong> Streaming loaders read many chunks at once straight into GPU memory; the Run:ai Model Streamer is <a class=\"src\" href=\"https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks/\">a supported loader in vLLM and SGLang</a>. With tuned loading plus the compile cache, AWS took the 64 GiB model's start from 82 s to 65 s on a fresh machine and to 16 s on a machine that had started it before."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Snapshot the warm GPU.</strong> Some platforms save the GPU's memory after start-up and restore it later, skipping imports and compiling. Modal reports a <a class=\"src\" href=\"https://modal.com/blog/gpu-mem-snapshots\">vLLM server going from 45 s to 5 s</a>, on a small 0.5B model with the feature in alpha. Its docs warn that snapshots <a class=\"src\" href=\"https://modal.com/docs/guide/memory-snapshot\">won't help when loading weights dominates</a> and rarely work across several GPUs."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Keep capacity warm.</strong> A <strong>warm pool</strong> is replicas or machines you keep running ahead of demand, so a spike lands on something already loaded. You pay for idle GPUs to buy a fast first token."
+  },
+  {
+   "t": "h2",
+   "text": "Scale on the queue, early, and scale down slowly"
+  },
+  {
+   "t": "p",
+   "html": "Google's guidance for GKE says GPU utilization <a class=\"src\" href=\"https://docs.cloud.google.com/kubernetes-engine/docs/best-practices/machine-learning/inference/autoscaling\">does not measure how much work is being done</a> while the GPU is active, and CPU metrics alone lead to poor performance and cost. It recommends the queue of waiting requests when you optimize for throughput and cost, starting with a target of 3 to 5, and batch size when latency matters most. vLLM exports both, as <a class=\"src\" href=\"https://docs.vllm.ai/en/latest/usage/metrics/\"><code>vllm:num_requests_waiting</code> and <code>vllm:num_requests_running</code></a>."
+  },
+  {
+   "t": "p",
+   "html": "Cold starts set how early you must act. If a replica takes two minutes to start, the threshold has to fire while you still have two minutes of headroom. Kubernetes' defaults lean the right way: <a class=\"src\" href=\"https://docs.cloud.google.com/kubernetes-engine/docs/best-practices/machine-learning/inference/autoscaling\">no delay before scaling up and 5 minutes before scaling down</a>, so a brief dip doesn't throw away a replica you recently paid to warm."
+  },
+  {
+   "t": "h2",
+   "text": "Scale to zero only where a slow first answer is acceptable"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Scale to zero</strong> removes every replica when no traffic comes, so an idle model costs nothing. KServe supports it by <a class=\"src\" href=\"https://kserve.github.io/website/docs/model-serving/predictive-inference/autoscaling/kpa-autoscaler\">setting <code>minReplicas</code> to 0</a>, and warns that the cold start takes longer still when the serving image isn't cached on the machine. The next request pays the whole chain."
+  },
+  {
+   "t": "callout",
+   "tag": "So you would",
+   "kind": "note",
+   "paras": [
+    "Keep at least one warm replica for anything a user waits on. Scale to zero for batch jobs, evals, internal tools and rarely used fine-tunes. Measure your own cold start, link by link, before choosing thresholds: it's the number that sets how much headroom you need."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "What \"compile and warm up\" buys",
+   "paras": [
+    "torch.compile fuses many small GPU operations into fewer kernels, and CUDA graphs record a whole step so it can replay with little CPU overhead. AWS puts the throughput gain at <a class=\"src\" href=\"https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-fast-model-loading.html\">about 5–30% over eager mode</a>, with much lower per-token latency at small batch.",
+    "vLLM's <code>--enforce-eager</code> skips both for a faster start. AWS suggests caching compile output instead, so you keep the runtime speed."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "The scale-up stampede",
+   "paras": [
+    "When several new machines download the same weights at once, they share whatever network path they use. AWS gives the example of a NAT gateway: <a class=\"src\" href=\"https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-fast-model-loading.html\">up to 100 Gbps, shared across every machine</a> in the subnet, so a scale-up can slow every new replica's loading at once.",
+    "Their fix is a direct path to storage (a VPC endpoint for S3). The general lesson: test your cold start when five replicas start together, not one."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "A cold start is a chain: machine, image, weights, compile and warm-up, health check.",
+    "AWS measured 82 s for a 64 GiB model (mostly compiling) and about 457 s for 203 GiB (mostly weights), before the machine and image.",
+    "Platforms hide it by caching compiled kernels, streaming weights from fast local disks, snapshotting warm GPUs (for start-up work other than loading) and keeping warm capacity.",
+    "Scale on queue depth or batch size, not GPU utilization; scale up early and down slowly.",
+    "Scale to zero only where a slow first request is acceptable."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Finance asks why the GPU fleet never scales to zero overnight, like the web servers do. Answer in three sentences.",
+   "points": [
+    "A new replica has to load tens to hundreds of GB of weights and compile before serving, which measured from one to several minutes even after the machine exists.",
+    "With zero replicas, the first user in the morning would wait through all of that, so user-facing models keep a small warm pool.",
+    "Batch jobs, evals and rarely used models do scale to zero, and caching weights and compiled kernels keeps shrinking how much warm capacity we need."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next part: the platform. Every one of these replicas sits behind a gateway that meters tokens, enforces rate limits and falls back between models."
+  }
+ ],
+ "line": "\"An LLM replica takes minutes, not seconds, to come up. We scale on queue depth with headroom for that, keep a warm floor for user-facing models, and cache weights and compiled kernels so the floor can stay small.\"",
+ "miss": [
+  "GPU utilization is a poor autoscaling signal; queue depth and batch size track the work actually waiting.",
+  "Compile time can dominate a mid-sized model's cold start, and its small output is cacheable, so the cheapest win is often not about the weights at all.",
+  "Cold starts get worse in a real scale-up, because new machines share the network path to the weights."
+ ],
+ "sources": [
+  {
+   "title": "Fast model loading for AI inference on Amazon EKS",
+   "by": "AWS Containers blog (Gundapuneedi, Thompson, Wu), Sept 2026",
+   "url": "https://aws.amazon.com/blogs/containers/fast-model-loading-for-ai-inference-on-amazon-eks/",
+   "note": "p5.48xlarge: 64 GiB model 29 s weights + 53 s compile; 203 GiB model 423 s + 34 s; 60–200 GiB 80–460 s with defaults; tuned 82 s to 65 s (new node) and 16 s (same node); Run:ai Model Streamer in vLLM and SGLang."
+  },
+  {
+   "title": "Accelerate model loading on Amazon EKS",
+   "by": "AWS EKS User Guide",
+   "url": "https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-fast-model-loading.html",
+   "note": "Compile output ~15 MB for a 60 GB model; same-node cache ~53 s to ~6 s; cross-node pre-warm 65 s to 16 s; NVMe ~30 GB/s vs root EBS ~1 GB/s; NAT gateway up to 100 Gbps shared; torch.compile 5–30% throughput."
+  },
+  {
+   "title": "Best practices for autoscaling LLM inference workloads with GPUs",
+   "by": "Google Cloud (GKE docs)",
+   "url": "https://docs.cloud.google.com/kubernetes-engine/docs/best-practices/machine-learning/inference/autoscaling",
+   "note": "Queue size for throughput and cost (target 3–5 to start), batch size for latency; GPU utilization doesn't measure work done; defaults 0 for scale-up and 5 minutes for scale-down stabilization."
+  },
+  {
+   "title": "Production metrics",
+   "by": "vLLM docs",
+   "url": "https://docs.vllm.ai/en/latest/usage/metrics/",
+   "note": "vllm:num_requests_waiting and vllm:num_requests_running."
+  },
+  {
+   "title": "GPU memory snapshots",
+   "by": "Modal, July 2025",
+   "url": "https://modal.com/blog/gpu-mem-snapshots",
+   "note": "vLLM with Qwen2.5-0.5B: 45 s to 5 s cold start; feature in alpha."
+  },
+  {
+   "title": "Memory snapshots",
+   "by": "Modal docs",
+   "url": "https://modal.com/docs/guide/memory-snapshot",
+   "note": "GPU snapshots skip work not bound by storage bandwidth (imports, JIT compilation); generally no help when weight loading dominates; generally incompatible with multi-GPU code."
+  },
+  {
+   "title": "Knative Pod Autoscaler (KPA)",
+   "by": "KServe docs",
+   "url": "https://kserve.github.io/website/docs/model-serving/predictive-inference/autoscaling/kpa-autoscaler",
+   "note": "minReplicas 0 for scale to zero; cold start longer if the serving image isn't cached on the node."
+  }
+ ],
+ "cards": [
+  {
+   "q": "What are the links in an LLM replica's cold start?",
+   "a": "Getting a GPU machine, pulling the image, loading the weights into GPU memory, compiling and warming up, then passing the health check."
+  },
+  {
+   "q": "For a mid-sized model versus a very large one, which phase usually dominates start-up?",
+   "a": "Compiling for models under about 100 GiB, because it's roughly constant; loading weights for larger ones, because it grows with size."
+  },
+  {
+   "q": "Why not autoscale an LLM server on GPU utilization?",
+   "a": "It shows the GPU is active, not how much work is waiting; queue depth or batch size tracks the load that matters."
+  },
+  {
+   "q": "Name three ways platforms shrink cold starts.",
+   "a": "Cache the compiled kernels, stream weights in parallel from fast local disks, and keep warm capacity so a spike lands on a loaded replica."
+  },
+  {
+   "q": "When is scale to zero the right call?",
+   "a": "When a slow first request is acceptable: batch jobs, evals, internal tools and rarely used models, not chat."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "cold-start",
+   "term": "Cold start",
+   "def": "The time from deciding to add a replica to that replica serving its first request; for LLMs mostly getting a machine, loading weights and compiling.",
+   "aka": [
+    "startup latency"
+   ]
+  },
+  {
+   "slug": "warm-pool",
+   "term": "Warm pool",
+   "def": "Replicas or machines kept running ahead of demand so a traffic spike lands on something already loaded.",
+   "aka": [
+    "minimum replicas",
+    "warm capacity"
+   ]
+  },
+  {
+   "slug": "scale-to-zero",
+   "term": "Scale to zero",
+   "def": "Removing every replica of a model when no traffic arrives, so it costs nothing idle and the next request pays the full cold start.",
+   "aka": []
+  }
+ ]
+}

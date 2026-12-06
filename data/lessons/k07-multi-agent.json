@@ -1,0 +1,323 @@
+{
+ "id": "k07-multi-agent",
+ "part": "agents",
+ "title": "Sub-agents and multi-agent systems",
+ "depth": "gist",
+ "verified": true,
+ "promise": "When splitting the work pays for its tokens, and when one agent is better.",
+ "tags": [
+  "agents-harness"
+ ],
+ "gut": [
+  {
+   "q": "Anthropic's multi-agent research system beat a single agent by 90.2% on its internal eval. What did it cost in tokens, compared with a chat?",
+   "opts": [
+    {
+     "html": "About the same: the workers are cheaper models",
+     "correct": false
+    },
+    {
+     "html": "About 15 times as many",
+     "correct": true
+    },
+    {
+     "html": "About twice as many",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic: agents typically use about 4 times the tokens of a chat, and their multi-agent system about 15 times. It pays only when the task is valuable enough to cover that."
+   ]
+  },
+  {
+   "q": "Which kind of task do multi-agent systems most often make worse?",
+   "opts": [
+    {
+     "html": "Wide research across many independent sources",
+     "correct": false
+    },
+    {
+     "html": "Step-by-step work where each step depends on the last",
+     "correct": true
+    },
+    {
+     "html": "Anything with more than three tools",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "In a Google Research study of 180 agent setups, every multi-agent variant did worse on a sequential planning task, by 39 to 70%. On a task with independent pieces, a coordinated team beat one agent by 80.9%."
+   ]
+  },
+  {
+   "q": "Two sub-agents each build half of a game. One draws a Super Mario-style background; the other draws a bird in a different style. What went wrong?",
+   "opts": [
+    {
+     "html": "The models weren't good enough",
+     "correct": false
+    },
+    {
+     "html": "Each made style decisions the other couldn't see, so the halves didn't fit",
+     "correct": true
+    },
+    {
+     "html": "They needed more tools",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "That's Cognition's example. Their principle: actions carry implicit decisions, and conflicting decisions carry bad results. Splitting work splits context, and the decisions in it."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "In June 2025, two teams published opposite advice a day apart. The team at Cognition posted \"Don't build multi-agents\" (<a class=\"src\" href=\"https://cognition.com/blog/dont-build-multi-agents\">Cognition</a>). Anthropic described a research system in which a lead agent hands parts of a question to sub-agents working in parallel, and reported that it beat a single agent by 90.2% on its internal research eval (<a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">Anthropic</a>).",
+    "Both were right, about different work. This lesson is about telling which kind of work you have before you pay for the answer, because the multi-agent system used about 15 times the tokens of a chat."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Sub-agent",
+   "from": "a06-context",
+   "html": "A sub-agent gets a clean window for a focused job, may spend tens of thousands of tokens on it, and returns a summary of about 1,000 to 2,000. You trade more total tokens for a cleaner main window."
+  },
+  {
+   "t": "h2",
+   "text": "Splitting buys more windows at once"
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's design is the <strong>orchestrator–worker</strong> pattern: a lead agent plans, writes a task for each worker, runs the workers in parallel and combines what they send back. In their system the lead was Opus 4 and the workers Sonnet 4 (<a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">Anthropic</a>)."
+  },
+  {
+   "t": "p",
+   "html": "Why does it win on research? On the BrowseComp benchmark, token usage alone explained 80% of the variance in performance; the number of tool calls and the choice of model were the other two big factors. A team of agents is a way to spend more tokens usefully: each worker explores in its own window. Running 3 to 5 workers at once, each calling tools in parallel, cut research time by up to 90% on complex queries."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Orchestrator-worker: a lead agent sends tasks to three workers in parallel and gets back short summaries; below, token use relative to a chat: agent about 4 times, multi-agent about 15 times\" style=\"color:var(--ink)\"><defs><marker id=\"ma-a\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker><marker id=\"ma-b\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"var(--acc)\"/></marker></defs><rect x=\"265\" y=\"14\" width=\"230\" height=\"58\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"380\" y=\"40\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"17\" fill=\"currentColor\">Lead agent</text><text x=\"380\" y=\"59\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".65\">plans, writes tasks, combines</text><rect x=\"60\" y=\"128\" width=\"150\" height=\"62\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"135\" y=\"154\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\">Worker 1</text><text x=\"135\" y=\"174\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".6\">own window, own searches</text><rect x=\"305\" y=\"128\" width=\"150\" height=\"62\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"380\" y=\"154\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\">Worker 2</text><text x=\"380\" y=\"174\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".6\">own window, own searches</text><rect x=\"550\" y=\"128\" width=\"150\" height=\"62\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".07\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"625\" y=\"154\" text-anchor=\"middle\" font-family=\"Fraunces, serif\" font-size=\"15\" fill=\"currentColor\">Worker 3</text><text x=\"625\" y=\"174\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".6\">own window, own searches</text><path d=\"M330 74 L 150 124\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.3\" marker-end=\"url(#ma-a)\"/><path d=\"M372 74 L 372 124\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.3\" marker-end=\"url(#ma-a)\"/><path d=\"M430 74 L 610 124\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.3\" marker-end=\"url(#ma-a)\"/><path d=\"M175 126 L 345 76\" stroke=\"var(--acc)\" stroke-width=\"1.3\" marker-end=\"url(#ma-b)\"/><path d=\"M390 126 L 390 76\" stroke=\"var(--acc)\" stroke-width=\"1.3\" marker-end=\"url(#ma-b)\"/><path d=\"M635 126 L 450 76\" stroke=\"var(--acc)\" stroke-width=\"1.3\" marker-end=\"url(#ma-b)\"/><text x=\"120\" y=\"96\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".65\">task</text><text x=\"560\" y=\"96\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"var(--acc)\">summary</text><text x=\"30\" y=\"232\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" letter-spacing=\"1.2\" fill=\"currentColor\" fill-opacity=\".55\">TOKENS, RELATIVE TO A CHAT (ANTHROPIC)</text><text x=\"140\" y=\"262\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".8\">chat</text><rect x=\"150\" y=\"250\" width=\"36\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".3\"/><text x=\"194\" y=\"263\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">1×</text><text x=\"140\" y=\"286\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".8\">one agent</text><rect x=\"150\" y=\"274\" width=\"144\" height=\"16\" rx=\"3\" fill=\"currentColor\" fill-opacity=\".45\"/><text x=\"302\" y=\"287\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"currentColor\">≈4×</text><text x=\"140\" y=\"310\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".8\">multi-agent</text><rect x=\"150\" y=\"298\" width=\"540\" height=\"16\" rx=\"3\" fill=\"var(--acc)\" fill-opacity=\".85\"/><text x=\"698\" y=\"311\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" fill=\"var(--acc)\">≈15×</text></svg>",
+   "caption": "Orchestrator–worker, as in Anthropic's research system. Each worker burns its own window and returns a summary; the lead never sees the raw searches. Token multiples from the same post."
+  },
+  {
+   "t": "p",
+   "html": "The bill comes with it. Agents typically use about 4 times the tokens of a chat, and the multi-agent system about 15 times. Anthropic's own conclusion: it needs tasks whose value is high enough to pay for the extra performance."
+  },
+  {
+   "t": "h2",
+   "text": "Splitting costs the context that doesn't travel"
+  },
+  {
+   "t": "p",
+   "html": "Cognition's argument is about decisions. Its two principles: share full agent traces, not single messages, and \"actions carry implicit decisions, and conflicting decisions carry bad results\" (<a class=\"src\" href=\"https://cognition.com/blog/dont-build-multi-agents\">Cognition</a>). Their example: split \"build a Flappy Bird clone\" into two tasks, and one worker builds a Super Mario-style background while the other builds a bird that matches neither."
+  },
+  {
+   "t": "p",
+   "html": "Anthropic draws the line in the same place. Domains that need all agents to share the same context, or that have many dependencies between agents, are a poor fit today, and they name coding: most coding tasks have fewer truly parallel pieces than research."
+  },
+  {
+   "t": "p",
+   "html": "A larger controlled study puts numbers on it. Google researchers tested 180 agent setups (<a class=\"src\" href=\"https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/\">Google Research, Jan 2026</a>). On a <strong>parallelisable task</strong>, one whose pieces can be done independently and combined at the end (financial analysis), a coordinator with workers beat a single agent by 80.9%. On a step-by-step planning task, every multi-agent variant they tried did worse, by 39 to 70%."
+  },
+  {
+   "t": "quiz",
+   "q": "Which job should you split across sub-agents?",
+   "opts": [
+    {
+     "html": "Refactoring a module where 12 files depend on each other",
+     "correct": false
+    },
+    {
+     "html": "Reading 30 competitors' pricing pages and comparing them",
+     "correct": true
+    },
+    {
+     "html": "A five-step plan where each step needs the last one's result",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Each pricing page is independent: a worker reads a few in its own window and returns a short table, and the lead compares. That's research-shaped work.",
+    "The other two are full of dependencies. Every worker would need decisions the others are making, which is exactly the context that doesn't travel."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Agents that don't talk multiply mistakes"
+  },
+  {
+   "t": "p",
+   "html": "In the Google study, independent agents working in parallel amplified errors 17.2 times; with a central coordinator, the figure was 4.4 (<a class=\"src\" href=\"https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/\">Google Research</a>). Call it <strong>error amplification</strong>: one agent's wrong output becomes another's input, and nobody checks it on the way."
+  },
+  {
+   "t": "p",
+   "html": "Cemri and colleagues sorted multi-agent failures into 14 modes in three groups: poor system design, agents misaligned with each other, and weak checks on whether the task is done and when to stop (<a class=\"src\" href=\"https://arxiv.org/abs/2503.13657\">MAST</a>). They built the map from 150 traces and released over 1,600 annotated traces from seven frameworks. That last group is the false \"done\" from the previous lesson, now with more agents to hide it."
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's early versions failed in plainer ways: 50 sub-agents spawned for simple queries, and workers repeating each other's searches. Their fixes went into the lead's prompt (<a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">Anthropic</a>). Scale effort to the question (simple fact-finding gets one agent with 3 to 10 tool calls), and give every worker a detailed task, because without one \"agents duplicate work, leave gaps, or fail to find necessary information\"."
+  },
+  {
+   "t": "h2",
+   "text": "Parallel coding works when the harness hands out separate work"
+  },
+  {
+   "t": "p",
+   "html": "In the C compiler project, 16 agents shared one repository. Each claimed a task by writing a lock file into a <code>current_tasks/</code> folder, and git's merge rules forced a second agent claiming the same task to pick another (<a class=\"src\" href=\"https://www.anthropic.com/engineering/building-c-compiler\">Anthropic</a>). Over nearly 2,000 sessions and under $20,000 in API costs, they produced a 100,000-line compiler that builds Linux 6.9 on x86, ARM and RISC-V."
+  },
+  {
+   "t": "p",
+   "html": "It nearly stalled on the Linux kernel. Every agent hit the same bug, fixed it, and overwrote the others' fixes. The fix was to give them different slices: compile most kernel files with GCC, a known-good compiler, and only the rest with the new one, so each agent chased a different bug."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "If the work looks like this",
+    "Lean towards"
+   ],
+   "rows": [
+    [
+     "Pieces are independent and each can be summarised",
+     "Split into workers"
+    ],
+    [
+     "Each step needs the previous step's result",
+     "One agent"
+    ],
+    [
+     "Workers would edit the same files or state",
+     "One agent, or hand out separate slices"
+    ],
+    [
+     "The answer is worth about 15 times a chat's tokens",
+     "Split"
+    ],
+    [
+     "You'll need to debug it next week",
+     "Fewer agents: runs differ even with identical prompts"
+    ]
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "Running a multi-agent system in production",
+   "paras": [
+    "<strong>The slowest worker sets the pace.</strong> Anthropic's lead waits for each batch of workers, so the whole system can be blocked by one slow search (<a class=\"src\" href=\"https://www.anthropic.com/engineering/multi-agent-research-system\">Anthropic</a>).",
+    "<strong>Debugging is harder.</strong> Agents make dynamic decisions and are non-deterministic between runs, even with identical prompts, so you trace decision patterns rather than replaying one run.",
+    "<strong>Deploys can break running agents.</strong> Anthropic uses rainbow deployments: traffic shifts gradually from the old version to the new while both keep running, so agents mid-task aren't cut off."
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "Orchestrator–worker spends more tokens in parallel windows. It wins on wide, independent work like research.",
+    "It costs about 15 times a chat's tokens in Anthropic's system, so it needs a task worth that much.",
+    "Splitting work splits context. Where pieces depend on each other, as in most coding and step-by-step plans, one agent usually does better.",
+    "Uncoordinated agents amplify each other's errors; a coordinator and detailed task descriptions contain it.",
+    "Parallel agents on one codebase need the harness to hand out separate pieces: locks, and slices that don't overlap."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A teammate proposes five agents (planner, coder, tester, reviewer, documenter) for every feature. What do you say, in three sentences?",
+   "points": [
+    "Those roles are steps that depend on each other, so splitting them splits the context: each agent would miss the decisions the others made, and Google's study found multi-agent setups did worse on sequential work.",
+    "One agent doing the feature end to end, with sub-agents only for side questions such as searching the codebase, keeps the decisions in one window.",
+    "We'd split when the work is wide and independent, like surveying many sources, and when the result is worth roughly 15 times the tokens."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: prompt injection and agent security, or why every page, file and message your agents read can give them orders."
+  }
+ ],
+ "line": "\"Split when the work is wide and independent and worth about 15 times the tokens; keep one agent when the steps depend on each other.\"",
+ "miss": [
+  "Multi-agent wins mostly by spending more tokens in parallel windows, not by being smarter.",
+  "Splitting work splits the implicit decisions too; that's why coding and sequential plans suffer.",
+  "Parallel agents on one repo need the harness to hand out non-overlapping work, or they overwrite each other."
+ ],
+ "sources": [
+  {
+   "title": "How we built our multi-agent research system",
+   "by": "Anthropic, 13 Jun 2025",
+   "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+   "note": "Lead Opus 4 + Sonnet 4 workers beat single Opus 4 by 90.2%; ~4× and ~15× chat tokens; token usage explains 80% of BrowseComp variance; 3–5 workers in parallel cut research time up to 90%; poor fit for shared-context domains such as coding; 50 sub-agents; 1 agent with 3–10 tool calls for simple fact-finding; detailed task descriptions; synchronous bottleneck; non-determinism; rainbow deployments."
+  },
+  {
+   "title": "Don't build multi-agents",
+   "by": "Walden Yan, Cognition, 12 Jun 2025",
+   "url": "https://cognition.com/blog/dont-build-multi-agents",
+   "note": "Share full agent traces; actions carry implicit decisions; Flappy Bird example; single-threaded linear agent as default."
+  },
+  {
+   "title": "Towards a science of scaling agent systems: when and why agent systems work",
+   "by": "Google Research, 28 Jan 2026",
+   "url": "https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/",
+   "note": "180 configurations; centralized +80.9% on parallelisable finance task; −39 to −70% on sequential planning (PlanCraft); error amplification 17.2× independent vs 4.4× centralized."
+  },
+  {
+   "title": "Why do multi-agent LLM systems fail?",
+   "by": "Cemri et al., 2025",
+   "url": "https://arxiv.org/abs/2503.13657",
+   "note": "MAST: 14 failure modes in 3 categories, built from 150 traces; MAST-Data releases 1,600+ annotated traces across 7 frameworks; kappa 0.88."
+  },
+  {
+   "title": "Building a C compiler with a team of parallel Claudes",
+   "by": "Nicholas Carlini, Anthropic, 5 Feb 2026",
+   "url": "https://www.anthropic.com/engineering/building-c-compiler",
+   "note": "16 agents; lock files in current_tasks/; nearly 2,000 sessions; under $20,000; 100,000 lines; builds Linux 6.9 on x86, ARM, RISC-V; same-bug overwrites fixed with GCC as oracle."
+  }
+ ],
+ "cards": [
+  {
+   "q": "When does an orchestrator–worker system beat a single agent?",
+   "a": "When the work splits into independent pieces, like research across many sources, and the answer is worth the extra tokens. Each worker explores in its own window, in parallel."
+  },
+  {
+   "q": "Why do multi-agent systems struggle with coding and step-by-step plans?",
+   "a": "Every action carries implicit decisions, and workers can't see each other's. The pieces stop fitting together."
+  },
+  {
+   "q": "What explained 80% of the performance variance on BrowseComp, and what does that say about multi-agent systems?",
+   "a": "Token usage. A multi-agent system mostly wins by spending more tokens usefully, in parallel windows."
+  },
+  {
+   "q": "What is error amplification, and what reduces it?",
+   "a": "One agent's wrong output becoming another's input. In Google's study a central coordinator cut it from 17.2 times to 4.4 times."
+  },
+  {
+   "q": "How did 16 parallel agents avoid overwriting each other's work on one compiler?",
+   "a": "Lock files to claim tasks, and, when they all hit the same kernel bug, different slices of the kernel each, using GCC as a known-good compiler."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "orchestrator-worker",
+   "term": "Orchestrator–worker",
+   "def": "A pattern where a lead agent splits a task, sends the pieces to worker sub-agents in parallel and combines their answers.",
+   "aka": [
+    "orchestrator-worker",
+    "orchestrator-worker pattern"
+   ]
+  },
+  {
+   "slug": "parallelisable-task",
+   "term": "Parallelisable task",
+   "def": "A task whose pieces can be done independently and combined at the end.",
+   "aka": [
+    "parallelizable task"
+   ]
+  },
+  {
+   "slug": "error-amplification",
+   "term": "Error amplification",
+   "def": "One agent's mistake becoming another agent's input, so errors grow as they pass through the system.",
+   "aka": [
+    "error compounding"
+   ]
+  }
+ ]
+}

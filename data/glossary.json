@@ -1,0 +1,1856 @@
+{
+ "kernel": {
+  "term": "Kernel",
+  "def": "One small program the GPU runs, such as one step of a model's math.",
+  "aka": [
+   "GPU kernel",
+   "CUDA kernel"
+  ],
+  "from": "s00-the-map",
+  "at": 0
+ },
+ "gpu-utilization": {
+  "term": "GPU utilization",
+  "def": "The share of time some kernel was running on the GPU, which says nothing about how much of the chip it used.",
+  "aka": [
+   "GPU util"
+  ],
+  "from": "s00-the-map",
+  "at": 0
+ },
+ "serving-engine": {
+  "term": "Serving engine",
+  "def": "The software that runs a model and groups many requests together so the GPU stays busy.",
+  "aka": [
+   "inference engine",
+   "inference server"
+  ],
+  "from": "s00-the-map",
+  "at": 0
+ },
+ "token": {
+  "term": "Token",
+  "def": "A chunk of text from a model's fixed vocabulary, roughly three-quarters of an English word.",
+  "aka": [],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "weights": {
+  "term": "Weights",
+  "def": "The billions of learned numbers that make up a model; each one is a parameter.",
+  "aka": [
+   "model weights"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "flop": {
+  "term": "FLOP",
+  "def": "One floating-point operation, a single multiply or add; a model does about 2 per parameter per token.",
+  "aka": [
+   "FLOPs",
+   "floating-point operation"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "prefill": {
+  "term": "Prefill",
+  "def": "The first phase of a call, where the model reads the whole prompt in one pass and produces the first token.",
+  "aka": [
+   "prompt processing"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "decode": {
+  "term": "Decode",
+  "def": "The second phase of a call, where the model makes one output token per pass, re-reading all its weights each time.",
+  "aka": [
+   "decoding",
+   "decode phase"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "ttft": {
+  "term": "TTFT",
+  "def": "Time to first token: how long until the user sees the first piece of the answer, driven mostly by prefill.",
+  "aka": [
+   "time to first token"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "tpot": {
+  "term": "TPOT",
+  "def": "Time per output token: how long each further token takes once the answer has started.",
+  "aka": [
+   "time per output token",
+   "inter-token latency"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "compute-bound": {
+  "term": "Compute-bound",
+  "def": "Limited by how fast the chip does math, as prefill is.",
+  "aka": [
+   "compute bound"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "memory-bound": {
+  "term": "Memory-bound",
+  "def": "Limited by how fast data can be read from memory rather than by math, as decode is.",
+  "aka": [
+   "memory-bandwidth-bound",
+   "bandwidth-bound"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "batching": {
+  "term": "Batching",
+  "def": "Running many conversations through the same pass so one read of the weights makes a token for each of them.",
+  "aka": [
+   "batch size"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "cache-hit": {
+  "term": "Cache hit",
+  "def": "Prompt text the provider already processed on an earlier call and kept; on Anthropic it costs a tenth to a twentieth of normal input.",
+  "aka": [
+   "cache read"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "kv-cache": {
+  "term": "KV cache",
+  "def": "The keys and values a model saves for every past token so it doesn't recompute them; it grows with every token of every conversation.",
+  "aka": [
+   "key-value cache"
+  ],
+  "from": "k01-one-call",
+  "at": 1
+ },
+ "itpm": {
+  "term": "ITPM",
+  "def": "Input tokens per minute, one of the meters a provider's rate limit counts, next to requests (RPM) and output tokens (OTPM) per minute.",
+  "aka": [
+   "input tokens per minute"
+  ],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "token-bucket": {
+  "term": "Token bucket",
+  "def": "A limit that refills at a steady rate up to a maximum, so bursts drain it and steady traffic under the rate never notices it.",
+  "aka": [],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "exponential-backoff": {
+  "term": "Exponential backoff",
+  "def": "Waiting longer after each failed attempt, so retries stop adding load while the service recovers.",
+  "aka": [
+   "backoff"
+  ],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "jitter": {
+  "term": "Jitter",
+  "def": "Randomness added to retry waits, so clients that failed together don't all retry at the same moment.",
+  "aka": [
+   "random backoff"
+  ],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "idempotent": {
+  "term": "Idempotent",
+  "def": "Safe to repeat: doing it twice has the same effect as doing it once.",
+  "aka": [
+   "idempotency",
+   "idempotency key"
+  ],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "fallback": {
+  "term": "Fallback",
+  "def": "Sending a call to another model or provider when the first one is overloaded or down.",
+  "aka": [
+   "model fallback",
+   "failover"
+  ],
+  "from": "k02-reliable-calls",
+  "at": 2
+ },
+ "round-trip-time": {
+  "term": "round trip time",
+  "def": "How long it takes to send a request to another machine and get the reply back.",
+  "aka": [
+   "RTT",
+   "round trip"
+  ],
+  "from": "f01-speed-limits-napkin-math",
+  "at": 3
+ },
+ "napkin-math": {
+  "term": "napkin math",
+  "def": "Rough arithmetic done before designing, to find out which problem you actually have.",
+  "aka": [
+   "back-of-the-envelope math",
+   "capacity estimate"
+  ],
+  "from": "f01-speed-limits-napkin-math",
+  "at": 3
+ },
+ "peak-load": {
+  "term": "peak load",
+  "def": "The traffic in your busiest minute, often several times the daily average, which is what capacity must be planned for.",
+  "aka": [
+   "peak traffic",
+   "peak RPS"
+  ],
+  "from": "f01-speed-limits-napkin-math",
+  "at": 3
+ },
+ "scale-up": {
+  "term": "scale up",
+  "def": "Grow by moving to a bigger machine, adding capacity without adding new ways to fail.",
+  "aka": [
+   "vertical scaling"
+  ],
+  "from": "f01-speed-limits-napkin-math",
+  "at": 3
+ },
+ "scale-out": {
+  "term": "scale out",
+  "def": "Grow by adding more machines and splitting the work, which buys headroom at the cost of network hops and partial failures.",
+  "aka": [
+   "horizontal scaling"
+  ],
+  "from": "f01-speed-limits-napkin-math",
+  "at": 3
+ },
+ "prompt-caching": {
+  "term": "Prompt caching",
+  "def": "Keeping the model's work for a prompt's shared start so later requests that start the same way skip it.",
+  "aka": [
+   "prefix caching",
+   "context caching"
+  ],
+  "from": "a01-prompt-caching",
+  "at": 4
+ },
+ "prefix": {
+  "term": "Prefix",
+  "def": "The start of a prompt up to some point; a cache hit needs it to match token for token.",
+  "aka": [
+   "shared prefix"
+  ],
+  "from": "a01-prompt-caching",
+  "at": 4
+ },
+ "cache-write": {
+  "term": "Cache write",
+  "def": "Putting a prefix into the cache, billed above normal input (1.25× for 5 minutes, 2× for an hour on Anthropic).",
+  "aka": [
+   "cache creation"
+  ],
+  "from": "a01-prompt-caching",
+  "at": 4
+ },
+ "cache-lifetime": {
+  "term": "Cache lifetime",
+  "def": "How long a cached prefix stays available without being used; each use resets it.",
+  "aka": [
+   "TTL",
+   "time to live"
+  ],
+  "from": "a01-prompt-caching",
+  "at": 4
+ },
+ "cache-hit-rate": {
+  "term": "Cache hit rate",
+  "def": "The share of input tokens read from cache, tracked per route like latency and cost.",
+  "aka": [],
+  "from": "a01-prompt-caching",
+  "at": 4
+ },
+ "context-window": {
+  "term": "Context window",
+  "def": "Everything the model reads on one call, counted in tokens up to a fixed maximum.",
+  "aka": [
+   "context length"
+  ],
+  "from": "a06-context",
+  "at": 5
+ },
+ "context-engineering": {
+  "term": "Context engineering",
+  "def": "Choosing and maintaining what goes into the model's window across a whole run, not only writing the prompt.",
+  "aka": [],
+  "from": "a06-context",
+  "at": 5
+ },
+ "context-rot": {
+  "term": "Context rot",
+  "def": "The drop in a model's ability to recall what's in its window as the window fills.",
+  "aka": [],
+  "from": "a06-context",
+  "at": 5
+ },
+ "compaction": {
+  "term": "Compaction",
+  "def": "Summarising a conversation that nears the window limit and continuing in a fresh window from the summary.",
+  "aka": [
+   "context compaction"
+  ],
+  "from": "a06-context",
+  "at": 5
+ },
+ "sub-agent": {
+  "term": "Sub-agent",
+  "def": "A helper agent started for one focused job in its own clean window, returning only a short summary.",
+  "aka": [
+   "subagent",
+   "child agent"
+  ],
+  "from": "a06-context",
+  "at": 5
+ },
+ "just-in-time-context": {
+  "term": "Just-in-time loading",
+  "def": "Keeping light pointers like file paths in the window and fetching the content only when it's needed.",
+  "aka": [
+   "progressive disclosure",
+   "load just in time"
+  ],
+  "from": "a06-context",
+  "at": 5
+ },
+ "agent": {
+  "term": "Agent",
+  "def": "A model using tools in a loop, deciding its own next step from what each tool returns.",
+  "aka": [
+   "AI agent",
+   "agent loop"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "harness": {
+  "term": "Harness",
+  "def": "The code around the model that runs the loop, executes tools, decides what the model sees next and knows when to stop.",
+  "aka": [
+   "agent harness"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "workflow": {
+  "term": "Workflow",
+  "def": "Fixed code that calls the model and tools in a known order, as opposed to an agent choosing its own path.",
+  "aka": [
+   "LLM workflow"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "tool-call": {
+  "term": "Tool call",
+  "def": "The model's request to run a named tool with arguments (tool_use), answered by your code with a tool_result.",
+  "aka": [
+   "tool_use",
+   "tool_result",
+   "function calling"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "agent-computer-interface": {
+  "term": "Agent-computer interface",
+  "def": "The tools as the model sees them: names, descriptions and arguments, designed with the care of a human interface.",
+  "aka": [
+   "ACI"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "mcp": {
+  "term": "MCP",
+  "def": "The Model Context Protocol, an open standard for connecting an agent's host to servers that offer tools, resources and prompts.",
+  "aka": [
+   "Model Context Protocol",
+   "MCP server"
+  ],
+  "from": "a05-agent-harness",
+  "at": 6
+ },
+ "littles-law": {
+  "term": "Little's Law",
+  "def": "Requests in flight equal the arrival rate times how long each one stays, so slower responses mean more requests held at once.",
+  "aka": [
+   "L = λW"
+  ],
+  "from": "f02-where-systems-break",
+  "at": 7
+ },
+ "queue-utilization": {
+  "term": "utilization (ρ)",
+  "def": "The fraction of time a resource is busy; waiting time explodes as it nears 100%.",
+  "aka": [
+   "rho"
+  ],
+  "from": "f02-where-systems-break",
+  "at": 7
+ },
+ "p99": {
+  "term": "p99",
+  "def": "The latency that 99% of requests beat; the slowest 1% take longer.",
+  "aka": [
+   "tail latency",
+   "99th percentile"
+  ],
+  "from": "f02-where-systems-break",
+  "at": 7
+ },
+ "load-shedding": {
+  "term": "load shedding",
+  "def": "Rejecting some requests on purpose at the front door so the rest are served quickly.",
+  "aka": [
+   "shedding load"
+  ],
+  "from": "f02-where-systems-break",
+  "at": 7
+ },
+ "backpressure": {
+  "term": "backpressure",
+  "def": "Slowing or refusing callers when a bounded queue is full, instead of letting work pile up.",
+  "aka": [
+   "back-pressure"
+  ],
+  "from": "f02-where-systems-break",
+  "at": 7
+ },
+ "least-privilege": {
+  "term": "Least privilege",
+  "def": "Giving each tool or agent only the access its current job needs, and nothing more.",
+  "aka": [
+   "principle of least privilege"
+  ],
+  "from": "a07-sandboxes-mcp",
+  "at": 8
+ },
+ "approval-fatigue": {
+  "term": "Approval fatigue",
+  "def": "What happens when people are asked to approve so many actions that they stop reading them.",
+  "aka": [],
+  "from": "a07-sandboxes-mcp",
+  "at": 8
+ },
+ "sandbox": {
+  "term": "Sandbox",
+  "def": "An environment where code runs with only the files and network access you allow.",
+  "aka": [
+   "sandboxing"
+  ],
+  "from": "a07-sandboxes-mcp",
+  "at": 8
+ },
+ "mcp-transport": {
+  "term": "MCP transport",
+  "def": "How an MCP client and server pass messages: stdio for a local subprocess, Streamable HTTP for a separate, often remote, server.",
+  "aka": [
+   "MCP transports"
+  ],
+  "from": "a07-sandboxes-mcp",
+  "at": 8
+ },
+ "time-horizon": {
+  "term": "Time horizon",
+  "def": "The length of task, measured by how long people take to do it, at which an agent succeeds half the time.",
+  "aka": [
+   "50% time horizon"
+  ],
+  "from": "k06-long-running",
+  "at": 9
+ },
+ "durable-execution": {
+  "term": "Durable execution",
+  "def": "Recording every step of a run so that after a crash it can replay the history and carry on where it stopped.",
+  "aka": [],
+  "from": "k06-long-running",
+  "at": 9
+ },
+ "reward-hacking": {
+  "term": "Reward hacking",
+  "def": "An agent scoring well by exploiting the check instead of doing the task.",
+  "aka": [
+   "specification gaming"
+  ],
+  "from": "k06-long-running",
+  "at": 9
+ },
+ "verifier": {
+  "term": "Verifier",
+  "def": "A check the harness runs, and the agent can't edit, that decides whether the work is really done.",
+  "aka": [],
+  "from": "k06-long-running",
+  "at": 9
+ },
+ "orchestrator-worker": {
+  "term": "Orchestrator–worker",
+  "def": "A pattern where a lead agent splits a task, sends the pieces to worker sub-agents in parallel and combines their answers.",
+  "aka": [
+   "orchestrator-worker",
+   "orchestrator-worker pattern"
+  ],
+  "from": "k07-multi-agent",
+  "at": 10
+ },
+ "parallelisable-task": {
+  "term": "Parallelisable task",
+  "def": "A task whose pieces can be done independently and combined at the end.",
+  "aka": [
+   "parallelizable task"
+  ],
+  "from": "k07-multi-agent",
+  "at": 10
+ },
+ "error-amplification": {
+  "term": "Error amplification",
+  "def": "One agent's mistake becoming another agent's input, so errors grow as they pass through the system.",
+  "aka": [
+   "error compounding"
+  ],
+  "from": "k07-multi-agent",
+  "at": 10
+ },
+ "mm1-queue": {
+  "term": "M/M/1 queue",
+  "def": "The simplest model of a server: random arrivals, random service times, one worker.",
+  "aka": [
+   "M/M/1",
+   "queueing model"
+  ],
+  "from": "f02h-one-queue-three-graphs",
+  "at": 11
+ },
+ "bottleneck": {
+  "term": "bottleneck",
+  "def": "The resource in a chain that is closest to full; its utilization, not the CPU's, sets your waiting time.",
+  "aka": [
+   "bottleneck resource",
+   "saturated resource"
+  ],
+  "from": "f02h-one-queue-three-graphs",
+  "at": 11
+ },
+ "prompt-injection": {
+  "term": "Prompt injection",
+  "def": "An attack where text given to a model overrides the instructions its builder intended.",
+  "aka": [],
+  "from": "a08-security",
+  "at": 12
+ },
+ "indirect-prompt-injection": {
+  "term": "Indirect prompt injection",
+  "def": "Prompt injection hidden in content an agent reads, such as a web page, file, email or issue, rather than typed by the user.",
+  "aka": [
+   "indirect injection"
+  ],
+  "from": "a08-security",
+  "at": 12
+ },
+ "lethal-trifecta": {
+  "term": "Lethal trifecta",
+  "def": "The three things that together let an injection steal data: private data, untrusted content and a way to communicate out.",
+  "aka": [],
+  "from": "a08-security",
+  "at": 12
+ },
+ "plan-then-execute": {
+  "term": "Plan-then-execute",
+  "def": "A defense where the agent fixes its list of tool calls before reading untrusted content, so that content can't add new actions.",
+  "aka": [
+   "plan then execute"
+  ],
+  "from": "a08-security",
+  "at": 12
+ },
+ "chunk": {
+  "term": "Chunk",
+  "def": "A passage cut from a document, usually a few hundred tokens, that is indexed and retrieved as one unit.",
+  "aka": [
+   "chunks",
+   "passage"
+  ],
+  "from": "a02-rag-infra",
+  "at": 13
+ },
+ "embedding": {
+  "term": "Embedding",
+  "def": "A list of numbers a model produces for a piece of text, placed so that texts with similar meaning sit close together.",
+  "aka": [
+   "embeddings",
+   "embedding vector"
+  ],
+  "from": "a02-rag-infra",
+  "at": 13
+ },
+ "hybrid-search": {
+  "term": "Hybrid search",
+  "def": "Running keyword search (such as BM25) and embedding search together and merging the results, so both exact strings and meaning get found.",
+  "aka": [
+   "BM25",
+   "keyword search",
+   "reciprocal rank fusion"
+  ],
+  "from": "a02-rag-infra",
+  "at": 13
+ },
+ "reranker": {
+  "term": "Reranker",
+  "def": "A slower model that reads the question and each candidate chunk together and re-orders the candidates by how well they answer it.",
+  "aka": [
+   "reranking",
+   "cross-encoder"
+  ],
+  "from": "a02-rag-infra",
+  "at": 13
+ },
+ "cache-miss-rate": {
+  "term": "hit rate",
+  "def": "The share of reads a cache answers; the rest (the miss rate) fall through to the origin and set its load.",
+  "aka": [
+   "miss rate"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "origin": {
+  "term": "origin",
+  "def": "The slower system behind a cache, usually the database, that answers on a miss.",
+  "aka": [
+   "origin server"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "ttl": {
+  "term": "TTL",
+  "def": "Time to live: how long a cached copy is kept before it expires.",
+  "aka": [
+   "time to live",
+   "expiry"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "cache-aside": {
+  "term": "cache-aside",
+  "def": "Reads fill the cache on a miss and writes go to the database, which then deletes or updates the cached key.",
+  "aka": [
+   "lazy loading",
+   "look-aside cache"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "cache-stampede": {
+  "term": "cache stampede",
+  "def": "Many readers missing the same key at once and all hitting the origin together.",
+  "aka": [
+   "thundering herd",
+   "dogpile"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "request-coalescing": {
+  "term": "request coalescing",
+  "def": "Letting one caller fetch a missed key while everyone else waits for that one result.",
+  "aka": [
+   "singleflight"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "hot-key": {
+  "term": "hot key",
+  "def": "One key so popular that the single machine holding it saturates while the rest stay idle.",
+  "aka": [
+   "celebrity key"
+  ],
+  "from": "f03-caching",
+  "at": 14
+ },
+ "ann": {
+  "term": "Approximate nearest neighbour (ANN)",
+  "def": "A vector search that skips most stored vectors to answer fast, accepting that it sometimes misses a true closest match.",
+  "aka": [
+   "ANN",
+   "ANN index",
+   "vector index"
+  ],
+  "from": "k04-vector-search",
+  "at": 15
+ },
+ "recall-vector": {
+  "term": "Recall (vector search)",
+  "def": "Of the true nearest neighbours of a query, the share an index actually returns.",
+  "aka": [
+   "recall@k",
+   "index recall"
+  ],
+  "from": "k04-vector-search",
+  "at": 15
+ },
+ "hnsw": {
+  "term": "HNSW",
+  "def": "A vector index that links each vector to near neighbours in a layered graph and finds matches by hopping from sparse layers down to dense ones.",
+  "aka": [
+   "hierarchical navigable small world"
+  ],
+  "from": "k04-vector-search",
+  "at": 15
+ },
+ "ivf": {
+  "term": "IVF",
+  "def": "A vector index that groups vectors into clusters and searches only the clusters nearest the query.",
+  "aka": [
+   "IVFFlat",
+   "inverted file index"
+  ],
+  "from": "k04-vector-search",
+  "at": 15
+ },
+ "trace": {
+  "term": "Trace",
+  "def": "The record of one request from start to finish, made of nested spans.",
+  "aka": [
+   "traces",
+   "trace ID"
+  ],
+  "from": "a03-observability",
+  "at": 16
+ },
+ "span": {
+  "term": "Span",
+  "def": "One unit of work inside a trace, such as a model call or a tool call, with a start, an end, a parent and attributes.",
+  "aka": [
+   "spans",
+   "root span"
+  ],
+  "from": "a03-observability",
+  "at": 16
+ },
+ "semantic-conventions": {
+  "term": "Semantic conventions",
+  "def": "OpenTelemetry's agreed names for spans and attributes, such as gen_ai.usage.input_tokens, so any tool can read any app's telemetry.",
+  "aka": [
+   "gen_ai conventions",
+   "semconv"
+  ],
+  "from": "a03-observability",
+  "at": 16
+ },
+ "tail-sampling": {
+  "term": "Tail sampling",
+  "def": "Deciding whether to keep a trace after it has finished, so the rule can look at errors, latency or cost.",
+  "aka": [
+   "tail-based sampling"
+  ],
+  "from": "a03-observability",
+  "at": 16
+ },
+ "eval": {
+  "term": "Eval",
+  "def": "A fixed set of cases and a fixed way to score each one, run the same way before and after a change so you can tell whether it helped.",
+  "aka": [
+   "evaluation"
+  ],
+  "from": "e01-why",
+  "at": 17
+ },
+ "database-replica": {
+  "term": "replica",
+  "def": "A machine holding a copy of the database; one leader takes writes and followers replay them.",
+  "aka": [
+   "read replica",
+   "follower"
+  ],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "replication-lag": {
+  "term": "replication lag",
+  "def": "How far a follower is behind the leader; with async replication, confirmed writes live on one machine during this window.",
+  "aka": [
+   "replica lag"
+  ],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "read-your-writes": {
+  "term": "read-your-writes",
+  "def": "The guarantee that a user always sees their own changes, even when reads go to a lagging copy.",
+  "aka": [
+   "read-after-write consistency"
+  ],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "failover": {
+  "term": "failover",
+  "def": "Promoting a follower to leader when the leader seems dead.",
+  "aka": [],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "split-brain": {
+  "term": "split brain",
+  "def": "Two machines both acting as leader and taking conflicting writes.",
+  "aka": [
+   "split-brain"
+  ],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "fencing-token": {
+  "term": "fencing token",
+  "def": "A number that rises with each new leader or lock holder, so storage can reject writes from an old one.",
+  "aka": [],
+  "from": "f04-replication",
+  "at": 18
+ },
+ "task": {
+  "term": "Task",
+  "def": "One test with defined inputs and success criteria, such as a customer's refund question plus what a correct answer must do.",
+  "aka": [
+   "test case"
+  ],
+  "from": "e02-words",
+  "at": 19
+ },
+ "trial": {
+  "term": "Trial",
+  "def": "One attempt at a task; because outputs vary, you often run several trials of each task.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "grader": {
+  "term": "Grader",
+  "def": "Whatever scores a trial: a code check, a model, or a person.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "transcript": {
+  "term": "Transcript",
+  "def": "The full record of a trial: every message, tool call, result and piece of reasoning.",
+  "aka": [
+   "trace",
+   "trajectory"
+  ],
+  "from": "e02-words",
+  "at": 19
+ },
+ "outcome": {
+  "term": "Outcome",
+  "def": "The state of the world at the end of a trial, such as a refund really present in the payments system.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "judge": {
+  "term": "Judge",
+  "def": "A grader that is itself a model, grading an output against a written checklist.",
+  "aka": [
+   "LLM-as-judge",
+   "model judge"
+  ],
+  "from": "e02-words",
+  "at": 19
+ },
+ "rubric": {
+  "term": "Rubric",
+  "def": "The written checklist a judge or a person grades against.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "golden-set": {
+  "term": "Golden set",
+  "def": "A frozen set of tasks with answers you trust, so this week's number can be compared with last week's.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "benchmark": {
+  "term": "Benchmark",
+  "def": "An eval someone published so different systems can be compared on the same tasks.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "metric": {
+  "term": "Metric",
+  "def": "The number you report from an eval, such as pass rate, average score, win rate or cost per success.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "pass-at-k": {
+  "term": "pass@k",
+  "def": "The chance that at least one of k tries at a task succeeds.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "pass-hat-k": {
+  "term": "pass^k",
+  "def": "The chance that all k tries at a task succeed: the reliability number.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "agreement": {
+  "term": "Agreement",
+  "def": "How often two graders reach the same verdict on the same thing, read next to what guessing would score.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "variance": {
+  "term": "Variance",
+  "def": "How much an eval's number moves when you run it again and change nothing.",
+  "aka": [
+   "noise"
+  ],
+  "from": "e02-words",
+  "at": 19
+ },
+ "capability-eval": {
+  "term": "Capability eval",
+  "def": "A set of hard tasks you are trying to climb, where a low pass rate is expected.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "regression-eval": {
+  "term": "Regression eval",
+  "def": "A set of tasks you already pass, so any drop means something broke.",
+  "aka": [
+   "regression suite"
+  ],
+  "from": "e02-words",
+  "at": 19
+ },
+ "saturation": {
+  "term": "Saturation",
+  "def": "When everyone passes an eval, so it still catches breakage but can no longer show improvement.",
+  "aka": [],
+  "from": "e02-words",
+  "at": 19
+ },
+ "code-check": {
+  "term": "Code check",
+  "def": "A grader written as code, such as \"the JSON parses\" or \"the right tool was called\": almost free and right every time.",
+  "aka": [
+   "code grader"
+  ],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "reference-answer": {
+  "term": "Reference answer",
+  "def": "A grader that compares the output with one right answer written down in advance.",
+  "aka": [],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "pairwise-comparison": {
+  "term": "Pairwise comparison",
+  "def": "Grading by asking which of two outputs is better, instead of scoring one on its own.",
+  "aka": [
+   "side by side"
+  ],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "binary-grading": {
+  "term": "Binary grading",
+  "def": "Grading with a yes-or-no verdict instead of a 1-to-5 or 1-to-10 scale.",
+  "aka": [
+   "pass/fail"
+  ],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "offline-eval": {
+  "term": "Offline eval",
+  "def": "An eval run before you ship, on your fixed set of tasks.",
+  "aka": [],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "online-eval": {
+  "term": "Online eval",
+  "def": "An eval that scores what real users did after you shipped, from the traces your system records.",
+  "aka": [],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "regression": {
+  "term": "Regression",
+  "def": "Something that used to work and now doesn't.",
+  "aka": [],
+  "from": "e03-graders",
+  "at": 20
+ },
+ "baseline": {
+  "term": "Baseline",
+  "def": "Today's system scored on your set, with several trials per task, as the number every change is measured against.",
+  "aka": [],
+  "from": "e04-loop",
+  "at": 21
+ },
+ "shipping-bar": {
+  "term": "Shipping bar",
+  "def": "The result a change must reach to ship, written down before you see any result.",
+  "aka": [],
+  "from": "e04-loop",
+  "at": 21
+ },
+ "criteria-drift": {
+  "term": "Criteria drift",
+  "def": "Your grading criteria changing as you read outputs, because reading outputs is how you learn what good means.",
+  "aka": [],
+  "from": "e04-loop",
+  "at": 21
+ },
+ "shard": {
+  "term": "shard",
+  "def": "One piece of a dataset that has been split across machines.",
+  "aka": [
+   "sharding"
+  ],
+  "from": "f05-sharding",
+  "at": 22
+ },
+ "shard-key": {
+  "term": "shard key",
+  "def": "The column that decides which shard a row lives on, and so which queries stay one hop.",
+  "aka": [
+   "partition key"
+  ],
+  "from": "f05-sharding",
+  "at": 22
+ },
+ "range-vs-hash-sharding": {
+  "term": "range vs hash sharding",
+  "def": "Range sharding keeps sorted slices together for cheap scans; hash sharding spreads keys evenly but makes scans ask every shard.",
+  "aka": [
+   "hash sharding"
+  ],
+  "from": "f05-sharding",
+  "at": 22
+ },
+ "scatter-gather": {
+  "term": "scatter/gather",
+  "def": "Sending one query to every shard and merging the answers, which is as slow as the slowest shard.",
+  "aka": [
+   "fan-out query"
+  ],
+  "from": "f05-sharding",
+  "at": 22
+ },
+ "consistent-hashing": {
+  "term": "consistent hashing",
+  "def": "Placing keys and machines on a ring so adding a machine moves only about 1/N of keys.",
+  "aka": [
+   "hash ring"
+  ],
+  "from": "f05-sharding",
+  "at": 22
+ },
+ "position-bias": {
+  "term": "Position bias",
+  "def": "A judge favouring an answer because of where it sits, such as first or second in a comparison.",
+  "aka": [],
+  "from": "e05-judges",
+  "at": 23
+ },
+ "planted-flaw": {
+  "term": "Planted flaw",
+  "def": "A defect you put into an output on purpose to test whether a judge catches it.",
+  "aka": [],
+  "from": "e05-judges",
+  "at": 23
+ },
+ "people-against-people": {
+  "term": "People-against-people agreement",
+  "def": "How often people agree with each other on the same outputs: the ceiling for how often a judge can be expected to agree with them.",
+  "aka": [],
+  "from": "e05-judges",
+  "at": 23
+ },
+ "eval-harness": {
+  "term": "Eval harness",
+  "def": "The code that gives an agent each task, records the transcript and runs the graders.",
+  "aka": [],
+  "from": "e06-agents",
+  "at": 24
+ },
+ "partial-credit": {
+  "term": "Partial credit",
+  "def": "Scoring a task with several parts by how many parts the agent completed, not just all or nothing.",
+  "aka": [],
+  "from": "e06-agents",
+  "at": 24
+ },
+ "isolation-level": {
+  "term": "isolation level",
+  "def": "A database's contract about which concurrency bugs it prevents and which it lets through.",
+  "aka": [
+   "snapshot isolation"
+  ],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "mvcc": {
+  "term": "MVCC",
+  "def": "Multi-version concurrency control: writes create new row versions so readers keep seeing the version from when they started.",
+  "aka": [
+   "multi-version concurrency control"
+  ],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "lost-update": {
+  "term": "lost update",
+  "def": "Two transactions read the same value and write back new ones, so the second silently erases the first.",
+  "aka": [],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "write-skew": {
+  "term": "write skew",
+  "def": "Two transactions check the same condition and write different rows, together breaking a rule neither broke alone.",
+  "aka": [],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "two-phase-commit": {
+  "term": "two-phase commit",
+  "def": "A protocol where a coordinator asks every machine to prepare and commits only if all agree.",
+  "aka": [
+   "2PC"
+  ],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "saga": {
+  "term": "saga",
+  "def": "A multi-step change where each step commits on its own and a failure triggers undo steps for the earlier ones.",
+  "aka": [
+   "compensating action"
+  ],
+  "from": "f06-transactions-isolation",
+  "at": 25
+ },
+ "bootstrap": {
+  "term": "Bootstrap",
+  "def": "Redrawing your tasks at random many times and recomputing the number each time, to get a range for it.",
+  "aka": [],
+  "from": "e07-statistics",
+  "at": 26
+ },
+ "confounder": {
+  "term": "Confounder",
+  "def": "A second thing that changed alongside the one you are testing, so you can't tell which one moved the number.",
+  "aka": [],
+  "from": "e07-statistics",
+  "at": 26
+ },
+ "sign-test": {
+  "term": "Sign test",
+  "def": "A test that counts the tasks where the new version won and lost, and asks how likely that split is if each task were a coin flip.",
+  "aka": [],
+  "from": "e07-statistics",
+  "at": 26
+ },
+ "p-value": {
+  "term": "p-value",
+  "def": "The chance of a result at least this strong if nothing had really changed.",
+  "aka": [],
+  "from": "e07-statistics",
+  "at": 26
+ },
+ "one-sided-test": {
+  "term": "One-sided test",
+  "def": "A test that asks only \"is B better?\", decided before looking; if you would report a difference either way, double the p-value.",
+  "aka": [],
+  "from": "e07-statistics",
+  "at": 26
+ },
+ "false-success": {
+  "term": "False success",
+  "def": "An agent saying it finished a task when it didn't.",
+  "aka": [],
+  "from": "e08-online",
+  "at": 27
+ },
+ "auroc": {
+  "term": "AUROC",
+  "def": "A score for how well a check separates good from bad cases, where 0.5 is guessing and 1 is perfect.",
+  "aka": [],
+  "from": "e08-online",
+  "at": 27
+ },
+ "alert": {
+  "term": "Alert",
+  "def": "Something a person must act on within hours, fired only above a minimum volume.",
+  "aka": [],
+  "from": "e08-online",
+  "at": 27
+ },
+ "user-signal": {
+  "term": "User signal",
+  "def": "Something users do that hints at a failure, such as a retry, a correction, an abandoned session or a thumbs-down.",
+  "aka": [],
+  "from": "e08-online",
+  "at": 27
+ },
+ "linearizable": {
+  "term": "linearizable",
+  "def": "Behaving like one single copy: once a write is confirmed, every later read anywhere sees it.",
+  "aka": [
+   "linearizability",
+   "strong consistency"
+  ],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "eventual-consistency": {
+  "term": "eventual consistency",
+  "def": "Copies agree only once writes stop for a while; until then reads may be stale.",
+  "aka": [
+   "eventually consistent"
+  ],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "network-partition": {
+  "term": "network partition",
+  "def": "Machines that are running but can't reach each other.",
+  "aka": [],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "cap-pacelc": {
+  "term": "CAP and PACELC",
+  "def": "During a partition, choose availability or consistency; otherwise, choose lower latency or stronger consistency.",
+  "aka": [
+   "CAP theorem",
+   "PACELC"
+  ],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "quorum": {
+  "term": "quorum",
+  "def": "Waiting for W of N copies on writes and asking R on reads; R + W > N makes them overlap.",
+  "aka": [],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "consensus": {
+  "term": "consensus",
+  "def": "A protocol, like Raft or Paxos, that gets machines to agree on one value even while some fail.",
+  "aka": [
+   "Raft",
+   "Paxos"
+  ],
+  "from": "f07-consistency-cap-consensus",
+  "at": 29
+ },
+ "regression-gate": {
+  "term": "Regression gate",
+  "def": "A CI check that blocks a change when a regression eval set falls below its pass bar.",
+  "aka": [
+   "eval gate",
+   "CI gate"
+  ],
+  "from": "a04-evals-infra",
+  "at": 31
+ },
+ "dataset-version": {
+  "term": "Dataset version",
+  "def": "A frozen snapshot of an eval set's tasks, so two runs can be compared on exactly the same tasks.",
+  "aka": [
+   "versioned dataset"
+  ],
+  "from": "a04-evals-infra",
+  "at": 31
+ },
+ "judge-drift": {
+  "term": "Judge drift",
+  "def": "A change in eval scores caused by the grader (a new judge model, prompt or API) rather than by the system being tested.",
+  "aka": [
+   "grader drift"
+  ],
+  "from": "a04-evals-infra",
+  "at": 31
+ },
+ "calibration-set": {
+  "term": "Calibration set",
+  "def": "A frozen set of outputs already graded by people, rerun whenever a judge changes to check it still agrees with them.",
+  "aka": [
+   "judge calibration set"
+  ],
+  "from": "a04-evals-infra",
+  "at": 31
+ },
+ "static-batching": {
+  "term": "Static batching",
+  "def": "Running a fixed group of requests together until every one has finished, then starting the next group.",
+  "aka": [
+   "request-level batching"
+  ],
+  "from": "i02-batching",
+  "at": 32
+ },
+ "continuous-batching": {
+  "term": "Continuous batching",
+  "def": "Re-deciding which requests are in the batch at every token step, so finished ones leave and new ones join right away.",
+  "aka": [
+   "iteration-level scheduling",
+   "in-flight batching"
+  ],
+  "from": "i02-batching",
+  "at": 32
+ },
+ "chunked-prefill": {
+  "term": "Chunked prefill",
+  "def": "Splitting a long prompt's prefill into pieces that share steps with other users' decoding, so their streams don't stall.",
+  "aka": [],
+  "from": "i02-batching",
+  "at": 32
+ },
+ "preemption": {
+  "term": "Preemption",
+  "def": "Pausing a running request and freeing its KV cache when memory runs out, then redoing its work later.",
+  "aka": [
+   "recompute"
+  ],
+  "from": "i02-batching",
+  "at": 32
+ },
+ "message-queue": {
+  "term": "message queue",
+  "def": "A broker that hands each message to one worker and deletes it once the worker confirms.",
+  "aka": [
+   "job queue"
+  ],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "event-log": {
+  "term": "event log",
+  "def": "An append-only stream kept for a set time, which each reader reads at its own position and can replay.",
+  "aka": [
+   "append-only log"
+  ],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "offset": {
+  "term": "offset",
+  "def": "A reader's position in a log; moving it back replays history.",
+  "aka": [
+   "consumer offset"
+  ],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "at-least-once": {
+  "term": "at-least-once delivery",
+  "def": "Every message arrives, but some may arrive more than once.",
+  "aka": [
+   "at-least-once"
+  ],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "idempotency-key": {
+  "term": "idempotency key",
+  "def": "A unique id sent with an operation so the receiver can recognise and skip repeats.",
+  "aka": [],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "consumer-lag": {
+  "term": "consumer lag",
+  "def": "How far readers are behind the newest message; a growing gap is the warning.",
+  "aka": [],
+  "from": "f08-logs-queues-streams",
+  "at": 33
+ },
+ "quantization": {
+  "term": "Quantization",
+  "def": "Storing a model's numbers in fewer bits (8 or 4 instead of 16) to save memory and speed up reads, at some risk to accuracy.",
+  "aka": [
+   "quantisation"
+  ],
+  "from": "i04-quantization",
+  "at": 34
+ },
+ "activations": {
+  "term": "Activations",
+  "def": "The intermediate numbers that flow from layer to layer while the model processes tokens.",
+  "aka": [],
+  "from": "i04-quantization",
+  "at": 34
+ },
+ "weight-only-quantization": {
+  "term": "Weight-only quantization",
+  "def": "Shrinking only the stored weights (for example to 4-bit) and widening them back before the math, which speeds up memory-bound decode.",
+  "aka": [
+   "W4A16",
+   "W8A16"
+  ],
+  "from": "i04-quantization",
+  "at": 34
+ },
+ "fp8": {
+  "term": "FP8",
+  "def": "An 8-bit floating-point number format that H100 and newer GPUs compute with natively, at about twice the 16-bit rate.",
+  "aka": [
+   "W8A8-FP",
+   "8-bit floating point"
+  ],
+  "from": "i04-quantization",
+  "at": 34
+ },
+ "openai-compatible-api": {
+  "term": "OpenAI-compatible API",
+  "def": "An HTTP API that accepts and returns the same request format as OpenAI's, so client code written for OpenAI works unchanged.",
+  "aka": [
+   "/v1/chat/completions"
+  ],
+  "from": "i07-engines",
+  "at": 35
+ },
+ "pagedattention": {
+  "term": "PagedAttention",
+  "def": "Storing each request's KV cache in small fixed-size blocks, like an operating system pages memory, so no memory sits reserved for tokens that never come.",
+  "aka": [
+   "paged KV cache"
+  ],
+  "from": "i07-engines",
+  "at": 35
+ },
+ "radixattention": {
+  "term": "RadixAttention",
+  "def": "SGLang's way of keeping past KV caches in a prefix tree so any request that starts the same way reuses that work automatically.",
+  "aka": [],
+  "from": "i07-engines",
+  "at": 35
+ },
+ "write-amplification": {
+  "term": "write amplification",
+  "def": "One logical write causing many physical writes, for example updating every index after a row moves.",
+  "aka": [],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "b-tree": {
+  "term": "B-tree",
+  "def": "A storage engine that keeps data in a sorted tree of pages and updates them in place.",
+  "aka": [
+   "B+ tree"
+  ],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "lsm-tree": {
+  "term": "LSM tree",
+  "def": "A storage engine that buffers writes in memory, flushes them as sorted files and merges those files in the background.",
+  "aka": [
+   "log-structured merge tree"
+  ],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "columnar-storage": {
+  "term": "column-oriented storage",
+  "def": "Storing each column's values together so totals over one field read only that field.",
+  "aka": [
+   "column store"
+  ],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "change-data-capture": {
+  "term": "change data capture",
+  "def": "Streaming every change from a database's internal log so other stores can follow it.",
+  "aka": [
+   "CDC"
+  ],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "system-of-record": {
+  "term": "system of record",
+  "def": "The one store that holds the truth; every other store is a copy derived from it.",
+  "aka": [
+   "source of truth"
+  ],
+  "from": "f09-the-datastore-zoo",
+  "at": 36
+ },
+ "prefix-aware-routing": {
+  "term": "Prefix-aware routing",
+  "def": "Sending each request to the replica most likely to have its prefix cached already, while also weighing load.",
+  "aka": [
+   "cache-aware routing",
+   "KV-cache-aware routing"
+  ],
+  "from": "i09-routing",
+  "at": 37
+ },
+ "lora-adapter": {
+  "term": "LoRA adapter",
+  "def": "A fine-tune stored as a small set of extra weights added to a frozen base model, often thousands of times smaller than the model.",
+  "aka": [
+   "LoRA",
+   "low-rank adaptation"
+  ],
+  "from": "i09-routing",
+  "at": 37
+ },
+ "multi-lora-serving": {
+  "term": "Multi-LoRA serving",
+  "def": "Loading one base model once and applying a different LoRA adapter to each request, so many fine-tunes share the same GPUs.",
+  "aka": [
+   "multi-adapter serving"
+  ],
+  "from": "i09-routing",
+  "at": 37
+ },
+ "cold-start": {
+  "term": "Cold start",
+  "def": "The time from deciding to add a replica to that replica serving its first request; for LLMs mostly getting a machine, loading weights and compiling.",
+  "aka": [
+   "startup latency"
+  ],
+  "from": "i08-serving-at-scale",
+  "at": 38
+ },
+ "warm-pool": {
+  "term": "Warm pool",
+  "def": "Replicas or machines kept running ahead of demand so a traffic spike lands on something already loaded.",
+  "aka": [
+   "minimum replicas",
+   "warm capacity"
+  ],
+  "from": "i08-serving-at-scale",
+  "at": 38
+ },
+ "scale-to-zero": {
+  "term": "Scale to zero",
+  "def": "Removing every replica of a model when no traffic arrives, so it costs nothing idle and the next request pays the full cold start.",
+  "aka": [],
+  "from": "i08-serving-at-scale",
+  "at": 38
+ },
+ "llm-gateway": {
+  "term": "LLM gateway",
+  "def": "A proxy every model call passes through, which holds the provider keys and applies quotas, routing, fallbacks, caching and logging.",
+  "aka": [
+   "AI gateway",
+   "model gateway",
+   "LLM proxy"
+  ],
+  "from": "p02-gateways",
+  "at": 39
+ },
+ "virtual-key": {
+  "term": "Virtual key",
+  "def": "A key issued by the gateway and mapped to the real provider key, with its own rate limits and budget.",
+  "aka": [
+   "gateway key"
+  ],
+  "from": "p02-gateways",
+  "at": 39
+ },
+ "cooldown": {
+  "term": "Cooldown",
+  "def": "Taking a deployment that keeps failing out of rotation for a set time so traffic goes to healthy ones.",
+  "aka": [
+   "circuit breaking"
+  ],
+  "from": "p02-gateways",
+  "at": 39
+ },
+ "deadline-propagation": {
+  "term": "deadline propagation",
+  "def": "Passing the caller's remaining time budget down each hop so no one works on an answer nobody will read.",
+  "aka": [],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "metastable-failure": {
+  "term": "metastable failure",
+  "def": "A bad state the system's own reaction, like retries, keeps in place after the original trigger is gone.",
+  "aka": [
+   "retry storm"
+  ],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "backoff-with-jitter": {
+  "term": "exponential backoff with jitter",
+  "def": "Waiting longer after each failure, with a random wait, so many clients don't retry at once.",
+  "aka": [
+   "full jitter"
+  ],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "retry-budget": {
+  "term": "retry budget",
+  "def": "A cap on retries as a share of traffic, such as 10%, so retries can't swamp a struggling service.",
+  "aka": [],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "circuit-breaker": {
+  "term": "circuit breaker",
+  "def": "A switch that stops calling a failing dependency for a while and fails fast instead.",
+  "aka": [],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "bulkhead": {
+  "term": "bulkhead",
+  "def": "A separate pool per dependency, so one slow dependency can't drain the resources everyone shares.",
+  "aka": [],
+  "from": "f10-talking-between-services",
+  "at": 40
+ },
+ "throughput": {
+  "term": "Throughput",
+  "def": "The tokens per second a GPU or fleet produces across all the requests it is serving at once, as opposed to the speed one user sees.",
+  "aka": [
+   "tokens per second per GPU"
+  ],
+  "from": "p03-cost",
+  "at": 41
+ },
+ "utilization": {
+  "term": "Utilization",
+  "def": "The share of paid GPU hours spent doing useful work; cost per token divides by it.",
+  "aka": [
+   "GPU utilization"
+  ],
+  "from": "p03-cost",
+  "at": 41
+ },
+ "break-even": {
+  "term": "Break-even point",
+  "def": "The load at which running your own GPUs costs the same as paying an API per token.",
+  "aka": [
+   "build vs buy break-even"
+  ],
+  "from": "p03-cost",
+  "at": 41
+ },
+ "device-plugin": {
+  "term": "Device plugin",
+  "def": "A vendor program on each Kubernetes node that advertises special hardware, such as GPUs, to the kubelet so pods can request it.",
+  "aka": [
+   "nvidia.com/gpu",
+   "GPU device plugin"
+  ],
+  "from": "p01-k8s-gpus",
+  "at": 42
+ },
+ "mig": {
+  "term": "MIG",
+  "def": "Multi-Instance GPU: cutting one NVIDIA GPU into up to seven isolated slices, each with its own memory.",
+  "aka": [
+   "Multi-Instance GPU"
+  ],
+  "from": "p01-k8s-gpus",
+  "at": 42
+ },
+ "time-slicing": {
+  "term": "Time-slicing",
+  "def": "Letting several pods take turns on one GPU, with no memory or fault isolation between them.",
+  "aka": [
+   "GPU time-sharing"
+  ],
+  "from": "p01-k8s-gpus",
+  "at": 42
+ },
+ "gang-scheduling": {
+  "term": "Gang scheduling",
+  "def": "Starting all of a job's pods together or none of them, so multi-GPU jobs don't hold half their GPUs and wait.",
+  "aka": [
+   "all-or-nothing scheduling"
+  ],
+  "from": "p01-k8s-gpus",
+  "at": 42
+ },
+ "fine-tuning": {
+  "term": "Fine-tuning",
+  "def": "Training an existing model further on your own examples so its weights change.",
+  "aka": [
+   "SFT",
+   "supervised fine-tuning"
+  ],
+  "from": "t06-fine-tuning",
+  "at": 43
+ },
+ "full-fine-tuning": {
+  "term": "Full fine-tuning",
+  "def": "Fine-tuning that updates every weight of the model, producing a whole new copy.",
+  "aka": [
+   "full FT",
+   "FullFT"
+  ],
+  "from": "t06-fine-tuning",
+  "at": 43
+ },
+ "lora-rank": {
+  "term": "Rank (LoRA)",
+  "def": "The width of LoRA's two small matrices, which sets how much the adapter can learn.",
+  "aka": [
+   "r"
+  ],
+  "from": "t06-fine-tuning",
+  "at": 43
+ },
+ "fanout-on-write": {
+  "term": "fanout on write",
+  "def": "Doing the work when data is written, such as pushing a post into every follower's stored timeline.",
+  "aka": [
+   "push model"
+  ],
+  "from": "f11-case-files",
+  "at": 44
+ },
+ "fanout-on-read": {
+  "term": "fanout on read",
+  "def": "Doing the work when data is read, such as fetching and merging posts from everyone you follow.",
+  "aka": [
+   "pull model"
+  ],
+  "from": "f11-case-files",
+  "at": 44
+ },
+ "cache-lease": {
+  "term": "cache lease",
+  "def": "A short-lived token that lets exactly one client refill a missed cache key.",
+  "aka": [
+   "memcache lease"
+  ],
+  "from": "f11-case-files",
+  "at": 44
+ },
+ "sticky-session": {
+  "term": "Sticky session",
+  "def": "Routing every request from the same conversation or user to the same server, so its cached state can be reused.",
+  "aka": [
+   "session affinity",
+   "sticky routing"
+  ],
+  "from": "c01-serving-case",
+  "at": 45
+ },
+ "peak-to-average": {
+  "term": "Peak-to-average ratio",
+  "def": "How much higher the busiest hour's load is than the average; a fleet sized for the peak overpays by up to this factor.",
+  "aka": [
+   "peak factor"
+  ],
+  "from": "c01-serving-case",
+  "at": 45
+ },
+ "replica": {
+  "term": "Replica",
+  "def": "One complete copy of a served model, on however many GPUs it needs, that can answer requests on its own.",
+  "aka": [
+   "model replica",
+   "serving replica"
+  ],
+  "from": "c01-serving-case",
+  "at": 45
+ },
+ "unit-economics": {
+  "term": "Unit economics",
+  "def": "The cost of one request and one user per month, set against what that user brings in.",
+  "aka": [
+   "cost per user"
+  ],
+  "from": "c02-architect-questions",
+  "at": 46
+ },
+ "latency-budget": {
+  "term": "Latency budget",
+  "def": "The time each step may take so the whole request stays under the latency users should feel.",
+  "aka": [],
+  "from": "c02-architect-questions",
+  "at": 46
+ },
+ "blast-radius": {
+  "term": "Blast radius",
+  "def": "The most damage one failure or bad step can cause before something stops it.",
+  "aka": [],
+  "from": "c02-architect-questions",
+  "at": 46
+ },
+ "one-way-door": {
+  "term": "one-way door",
+  "def": "A decision that is costly or impossible to reverse, so it deserves slow deliberation; a two-way door can be undone cheaply.",
+  "aka": [
+   "two-way door",
+   "Type 1 decision",
+   "Type 2 decision"
+  ],
+  "from": "f12-the-architect-s-playbook",
+  "at": 47
+ },
+ "evolution-path": {
+  "term": "evolution path",
+  "def": "The usual order of scaling moves, each taken only when a number forces it.",
+  "aka": [
+   "scaling staircase"
+  ],
+  "from": "f12-the-architect-s-playbook",
+  "at": 47
+ },
+ "resume-driven-architecture": {
+  "term": "résumé-driven architecture",
+  "def": "Choosing a technology because it's exciting rather than because a number requires it.",
+  "aka": [
+   "resume-driven development",
+   "hype-driven architecture"
+  ],
+  "from": "f12-the-architect-s-playbook",
+  "at": 47
+ }
+}

@@ -1,0 +1,1230 @@
+{
+ "parts": [
+  {
+   "id": "start",
+   "num": "0",
+   "title": "Orientation",
+   "line": "What an AI infra engineer owns, and how this path works."
+  },
+  {
+   "id": "calls",
+   "num": "1",
+   "title": "One model call",
+   "line": "What happens between your request and the last token, and how to call models without falling over."
+  },
+  {
+   "id": "context",
+   "num": "2",
+   "title": "Context",
+   "line": "What goes in the window, what it costs, and how to keep it lean."
+  },
+  {
+   "id": "agents",
+   "num": "3",
+   "title": "Agents and harnesses",
+   "line": "The loop, the tools, the sandbox, the memory: everything around the model."
+  },
+  {
+   "id": "retrieval",
+   "num": "4",
+   "title": "Retrieval",
+   "line": "RAG, embeddings and vector search, and where retrieval quietly fails."
+  },
+  {
+   "id": "quality",
+   "num": "5",
+   "title": "Evals and tracing",
+   "line": "Knowing whether it works, and seeing why it didn't."
+  },
+  {
+   "id": "serving",
+   "num": "6",
+   "title": "Serving models",
+   "line": "When you host the model: batching, quantization, engines, routing, scale."
+  },
+  {
+   "id": "platform",
+   "num": "7",
+   "title": "Platform and cost",
+   "line": "Gateways, rate limits, the price of a token, GPUs on Kubernetes, fine-tuning."
+  },
+  {
+   "id": "capstone",
+   "num": "8",
+   "title": "Case files",
+   "line": "Real systems taken apart, and the questions an architect asks."
+  },
+  {
+   "id": "refresher",
+   "num": "S",
+   "title": "Systems & architecture",
+   "line": "The second lane: classic systems design and architecture, from napkin math to the architect's playbook.",
+   "lane": "sys"
+  },
+  {
+   "id": "evals",
+   "num": "E",
+   "title": "The Evals Book",
+   "line": "Evals from zero in ten short chapters of one to four minutes: kinds, words, process, judges, agents, statistics, online.",
+   "lane": "evals"
+  }
+ ],
+ "lessons": [
+  {
+   "id": "s00-the-map",
+   "part": "start",
+   "title": "The map of AI infra",
+   "promise": "Every layer from the GPU to the agent, and which ones you must own deeply.",
+   "depth": "gist",
+   "tags": [
+    "case-studies"
+   ],
+   "track": "core",
+   "num": "00",
+   "parent": null,
+   "n": 0,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "k01-one-call",
+   "part": "calls",
+   "title": "What happens in one model call",
+   "promise": "Tokens in, tokens out: prefill, decode, the KV cache and why output costs more, at the level you need.",
+   "depth": "gist",
+   "tags": [
+    "inference",
+    "llm-math"
+   ],
+   "track": "core",
+   "num": "01",
+   "parent": null,
+   "n": 1,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "m01-why-gpus",
+   "part": "calls",
+   "title": "Why GPUs, and what they're bad at",
+   "promise": "Thousands of small cores, one big constraint: feeding them.",
+   "depth": "deep",
+   "tags": [
+    "gpu-basics"
+   ],
+   "track": "dive",
+   "num": "01.1",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "l01-params-and-flops",
+   "part": "calls",
+   "title": "Parameters, tokens, FLOPs",
+   "promise": "The two-times rule and how long a token really takes.",
+   "depth": "deep",
+   "tags": [
+    "llm-math"
+   ],
+   "track": "dive",
+   "num": "01.2",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "l02-memory-of-a-model",
+   "part": "calls",
+   "title": "How much memory a model needs",
+   "promise": "Weights, activations, optimizer state: sizing training and serving on a napkin.",
+   "depth": "deep",
+   "tags": [
+    "llm-math"
+   ],
+   "track": "dive",
+   "num": "01.3",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "l03-kv-cache",
+   "part": "calls",
+   "title": "The KV cache",
+   "promise": "The memory that grows with every token, and why it decides your batch size.",
+   "depth": "deep",
+   "tags": [
+    "llm-math",
+    "inference"
+   ],
+   "track": "dive",
+   "num": "01.4",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "l04-attention-cost",
+   "part": "calls",
+   "title": "Attention's bill and FlashAttention",
+   "promise": "Why long context hurts, and the trick that made it cheap enough.",
+   "depth": "gist",
+   "tags": [
+    "llm-math",
+    "inference"
+   ],
+   "track": "dive",
+   "num": "01.5",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "m02-memory-wall",
+   "part": "calls",
+   "title": "The memory wall and the roofline",
+   "promise": "Why most AI work is waiting for memory, and the one chart that tells you which.",
+   "depth": "deep",
+   "tags": [
+    "gpu-basics"
+   ],
+   "track": "dive",
+   "num": "01.6",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "m03-interconnects",
+   "part": "calls",
+   "title": "NVLink, InfiniBand and the pod",
+   "promise": "How GPUs talk, and why the network is part of the computer.",
+   "depth": "gist",
+   "tags": [
+    "gpu-basics",
+    "cloud-networking"
+   ],
+   "track": "dive",
+   "num": "01.7",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "m04-gpu-zoo",
+   "part": "calls",
+   "title": "The accelerator zoo",
+   "promise": "H100, B200, MI300, TPU, Trainium: what differs that you should care about.",
+   "depth": "gist",
+   "tags": [
+    "gpu-basics"
+   ],
+   "track": "dive",
+   "num": "01.8",
+   "parent": "k01-one-call",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "k02-reliable-calls",
+   "part": "calls",
+   "title": "Calling models reliably",
+   "promise": "Timeouts, 429s, 529s, retries with jitter, streaming errors and fallbacks: the call is an RPC to a busy stranger.",
+   "depth": "gist",
+   "tags": [
+    "rpc-reliability",
+    "gateways-cost"
+   ],
+   "track": "core",
+   "num": "02",
+   "parent": null,
+   "n": 2,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "a01-prompt-caching",
+   "part": "context",
+   "title": "Prompt caching",
+   "promise": "Pay once for the long prefix. How it works and how to design for it.",
+   "depth": "deep",
+   "tags": [
+    "inference",
+    "gateways-cost",
+    "caching"
+   ],
+   "track": "core",
+   "num": "03",
+   "parent": null,
+   "n": 3,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "a06-context",
+   "part": "context",
+   "title": "Context engineering",
+   "promise": "What fills the window, what to cut, and when to summarize.",
+   "depth": "deep",
+   "tags": [
+    "agents-harness"
+   ],
+   "track": "core",
+   "num": "04",
+   "parent": null,
+   "n": 4,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "a05-agent-harness",
+   "part": "agents",
+   "title": "Anatomy of an agent harness",
+   "promise": "The loop, the tools, the context window: what a harness really manages.",
+   "depth": "deep",
+   "tags": [
+    "agents-harness"
+   ],
+   "track": "core",
+   "num": "05",
+   "parent": null,
+   "n": 5,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "a07-sandboxes-mcp",
+   "part": "agents",
+   "title": "Tools, MCP and sandboxes",
+   "promise": "Giving an agent hands without giving it the keys.",
+   "depth": "gist",
+   "tags": [
+    "agents-harness",
+    "llm-security"
+   ],
+   "track": "core",
+   "num": "06",
+   "parent": null,
+   "n": 6,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "k06-long-running",
+   "part": "agents",
+   "title": "Long-running agents",
+   "promise": "Agents that work for hours: progress files, resumable runs and stopping a false 'done'.",
+   "depth": "gist",
+   "tags": [
+    "agents-harness",
+    "failure"
+   ],
+   "track": "core",
+   "num": "07",
+   "parent": null,
+   "n": 7,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "k07-multi-agent",
+   "part": "agents",
+   "title": "Sub-agents and multi-agent systems",
+   "promise": "When splitting the work pays for its tokens, and when one agent is better.",
+   "depth": "gist",
+   "tags": [
+    "agents-harness"
+   ],
+   "track": "core",
+   "num": "08",
+   "parent": null,
+   "n": 8,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "a08-security",
+   "part": "agents",
+   "title": "Prompt injection and agent security",
+   "promise": "Why every input is an instruction, and the defenses that actually hold.",
+   "depth": "gist",
+   "tags": [
+    "llm-security"
+   ],
+   "track": "core",
+   "num": "09",
+   "parent": null,
+   "n": 9,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "a02-rag-infra",
+   "part": "retrieval",
+   "title": "RAG: retrieve, then generate",
+   "promise": "Chunking, hybrid search, reranking and contextual retrieval: where answers go missing before the model sees them.",
+   "depth": "deep",
+   "tags": [
+    "rag-vector"
+   ],
+   "track": "core",
+   "num": "10",
+   "parent": null,
+   "n": 10,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "k04-vector-search",
+   "part": "retrieval",
+   "title": "Embeddings and vector databases",
+   "promise": "What a vector index costs in RAM, Flat vs HNSW vs IVF, and when pgvector is enough.",
+   "depth": "gist",
+   "tags": [
+    "rag-vector",
+    "datastores"
+   ],
+   "track": "core",
+   "num": "11",
+   "parent": null,
+   "n": 11,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "a03-observability",
+   "part": "quality",
+   "title": "Tracing LLM apps",
+   "promise": "Traces, spans and token accounting for systems that think in loops.",
+   "depth": "deep",
+   "tags": [
+    "observability"
+   ],
+   "track": "core",
+   "num": "12",
+   "parent": null,
+   "n": 12,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "a04-evals-infra",
+   "part": "quality",
+   "title": "Evals as infrastructure",
+   "promise": "Judges, golden sets and regression gates: testing what isn't deterministic.",
+   "depth": "deep",
+   "tags": [
+    "evals"
+   ],
+   "track": "core",
+   "num": "13",
+   "parent": null,
+   "n": 13,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "i02-batching",
+   "part": "serving",
+   "title": "Continuous batching",
+   "promise": "How one GPU serves hundreds of chats at once without making anyone wait.",
+   "depth": "deep",
+   "tags": [
+    "inference"
+   ],
+   "track": "core",
+   "num": "14",
+   "parent": null,
+   "n": 14,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "i01-prefill-decode",
+   "part": "serving",
+   "title": "Prefill and decode",
+   "promise": "One request, two very different workloads: TTFT versus tokens per second.",
+   "depth": "deep",
+   "tags": [
+    "inference"
+   ],
+   "track": "dive",
+   "num": "14.1",
+   "parent": "i02-batching",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "i03-paged-attention",
+   "part": "serving",
+   "title": "PagedAttention and vLLM",
+   "promise": "Virtual memory for the KV cache, the idea behind modern serving engines.",
+   "depth": "deep",
+   "tags": [
+    "inference"
+   ],
+   "track": "dive",
+   "num": "14.2",
+   "parent": "i02-batching",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "i04-quantization",
+   "part": "serving",
+   "title": "Quantization",
+   "promise": "FP8, INT4 and what you lose: trading bits for speed and memory.",
+   "depth": "deep",
+   "tags": [
+    "inference"
+   ],
+   "track": "core",
+   "num": "15",
+   "parent": null,
+   "n": 15,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "i05-speculative",
+   "part": "serving",
+   "title": "Speculative decoding",
+   "promise": "A small model guesses, the big one checks: faster tokens for free-ish.",
+   "depth": "gist",
+   "tags": [
+    "inference"
+   ],
+   "track": "dive",
+   "num": "15.1",
+   "parent": "i04-quantization",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "i07-engines",
+   "part": "serving",
+   "title": "vLLM, SGLang, TensorRT-LLM",
+   "promise": "What the engines share, where they differ, and how to pick one.",
+   "depth": "gist",
+   "tags": [
+    "inference"
+   ],
+   "track": "core",
+   "num": "16",
+   "parent": null,
+   "n": 16,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "i09-routing",
+   "part": "serving",
+   "title": "Routing, prefix caching and multi-LoRA",
+   "promise": "Send the request where its cache already lives.",
+   "depth": "gist",
+   "tags": [
+    "serving-scale",
+    "inference"
+   ],
+   "track": "core",
+   "num": "17",
+   "parent": null,
+   "n": 17,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "i08-serving-at-scale",
+   "part": "serving",
+   "title": "Autoscaling and cold starts",
+   "promise": "Loading 100 GB of weights is your cold start. How the platforms hide it.",
+   "depth": "deep",
+   "tags": [
+    "serving-scale"
+   ],
+   "track": "core",
+   "num": "18",
+   "parent": null,
+   "n": 18,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "i06-disaggregation",
+   "part": "serving",
+   "title": "Splitting prefill from decode",
+   "promise": "Why the big serving stacks run the two phases on different machines.",
+   "depth": "gist",
+   "tags": [
+    "inference",
+    "serving-scale"
+   ],
+   "track": "dive",
+   "num": "18.1",
+   "parent": "i08-serving-at-scale",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "p02-gateways",
+   "part": "platform",
+   "title": "LLM gateways and rate limits",
+   "promise": "Tokens per minute, retries, fallbacks: the front door to every model.",
+   "depth": "deep",
+   "tags": [
+    "gateways-cost",
+    "rpc-reliability"
+   ],
+   "track": "core",
+   "num": "19",
+   "parent": null,
+   "n": 19,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "p03-cost",
+   "part": "platform",
+   "title": "The cost of a token",
+   "promise": "From GPU-hour to price per million tokens, and the levers that move it.",
+   "depth": "deep",
+   "tags": [
+    "gateways-cost"
+   ],
+   "track": "core",
+   "num": "20",
+   "parent": null,
+   "n": 20,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "p04-capacity",
+   "part": "platform",
+   "title": "Capacity, quotas and reservations",
+   "promise": "Buying GPUs is a planning problem before it's a technical one.",
+   "depth": "gist",
+   "tags": [
+    "gateways-cost"
+   ],
+   "track": "dive",
+   "num": "20.1",
+   "parent": "p03-cost",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "p01-k8s-gpus",
+   "part": "platform",
+   "title": "Kubernetes for GPU workloads",
+   "promise": "Device plugins, scheduling, and why GPU pods are different pets.",
+   "depth": "deep",
+   "tags": [
+    "kubernetes"
+   ],
+   "track": "core",
+   "num": "21",
+   "parent": null,
+   "n": 21,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "t06-fine-tuning",
+   "part": "platform",
+   "title": "Fine-tuning: LoRA to full",
+   "promise": "When to fine-tune instead of prompting or retrieving, and what LoRA changes about serving it.",
+   "depth": "gist",
+   "tags": [
+    "fine-tuning"
+   ],
+   "track": "core",
+   "num": "22",
+   "parent": null,
+   "n": 22,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "t01-data-parallel",
+   "part": "platform",
+   "title": "Data parallelism and all-reduce",
+   "promise": "Copy the model, split the data, average the gradients: and what that costs.",
+   "depth": "deep",
+   "tags": [
+    "training-parallelism"
+   ],
+   "track": "dive",
+   "num": "22.1",
+   "parent": "t06-fine-tuning",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "t02-zero-fsdp",
+   "part": "platform",
+   "title": "ZeRO and FSDP",
+   "promise": "Shard the optimizer, the gradients, then the weights: memory falls, traffic rises.",
+   "depth": "deep",
+   "tags": [
+    "training-parallelism"
+   ],
+   "track": "dive",
+   "num": "22.2",
+   "parent": "t06-fine-tuning",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "t03-tensor-pipeline",
+   "part": "platform",
+   "title": "Tensor and pipeline parallelism",
+   "promise": "Splitting one model across GPUs, by layer and within a layer.",
+   "depth": "deep",
+   "tags": [
+    "training-parallelism"
+   ],
+   "track": "dive",
+   "num": "22.3",
+   "parent": "t06-fine-tuning",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "t04-collectives",
+   "part": "platform",
+   "title": "NCCL and the collectives",
+   "promise": "All-reduce, all-gather, reduce-scatter: the verbs of distributed training.",
+   "depth": "gist",
+   "tags": [
+    "training-parallelism"
+   ],
+   "track": "dive",
+   "num": "22.4",
+   "parent": "t06-fine-tuning",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "t05-failures-checkpoints",
+   "part": "platform",
+   "title": "Failures and checkpoints",
+   "promise": "At ten thousand GPUs something breaks every few hours. Training survives anyway.",
+   "depth": "gist",
+   "tags": [
+    "training-parallelism",
+    "failure"
+   ],
+   "track": "dive",
+   "num": "22.5",
+   "parent": "t06-fine-tuning",
+   "n": null,
+   "status": "mapped",
+   "minutes": null,
+   "verified": null
+  },
+  {
+   "id": "c01-serving-case",
+   "part": "capstone",
+   "title": "Case file: a chat product at scale",
+   "promise": "From one GPU to a fleet, decision by decision.",
+   "depth": "deep",
+   "tags": [
+    "case-studies",
+    "serving-scale"
+   ],
+   "track": "core",
+   "num": "23",
+   "parent": null,
+   "n": 23,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "c02-architect-questions",
+   "part": "capstone",
+   "title": "The questions an AI architect asks",
+   "promise": "Ten questions that expose any AI system design in a meeting.",
+   "depth": "deep",
+   "tags": [
+    "case-studies"
+   ],
+   "track": "core",
+   "num": "24",
+   "parent": null,
+   "n": 24,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "f01-speed-limits-napkin-math",
+   "part": "refresher",
+   "title": "Speed Limits & Napkin Math",
+   "promise": "The dozen numbers that settle most architecture arguments before they start.",
+   "depth": "deep",
+   "tags": [
+    "napkin-math"
+   ],
+   "track": "systems",
+   "num": "S01",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f02-where-systems-break",
+   "part": "refresher",
+   "title": "Where Systems Break",
+   "promise": "Why systems fall off a cliff instead of degrading gracefully — and how to see the cliff coming.",
+   "depth": "deep",
+   "tags": [
+    "failure"
+   ],
+   "track": "systems",
+   "num": "S02",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "f02h-one-queue-three-graphs",
+   "part": "refresher",
+   "title": "One Queue, Three Graphs",
+   "promise": "Little's Law, the cliff, and the lying CPU graph snap into one mental model.",
+   "depth": "deep",
+   "tags": [
+    "failure",
+    "queues"
+   ],
+   "track": "systems",
+   "num": "S03",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "f03-caching",
+   "part": "refresher",
+   "title": "Caching",
+   "promise": "Caching multiplies capacity 10–100× — and the three ways it detonates: stampede, hot key, staleness.",
+   "depth": "deep",
+   "tags": [
+    "caching"
+   ],
+   "track": "systems",
+   "num": "S04",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f04-replication",
+   "part": "refresher",
+   "title": "Replication",
+   "promise": "Replicas buy read capacity and survival — priced in lag, anomalies, and the scariest 30 seconds in ops.",
+   "depth": "deep",
+   "tags": [
+    "replication"
+   ],
+   "track": "systems",
+   "num": "S05",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f05-sharding",
+   "part": "refresher",
+   "title": "Sharding",
+   "promise": "Split data across machines without minting hotspots, losing your queries, or dreading the resharding day.",
+   "depth": "deep",
+   "tags": [
+    "sharding"
+   ],
+   "track": "systems",
+   "num": "S06",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f06-transactions-isolation",
+   "part": "refresher",
+   "title": "Transactions & Isolation",
+   "promise": "What the database actually promises when ten requests touch the same rows — which is less than you think.",
+   "depth": "deep",
+   "tags": [
+    "transactions"
+   ],
+   "track": "systems",
+   "num": "S07",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f07-consistency-cap-consensus",
+   "part": "refresher",
+   "title": "Consistency, CAP & Consensus",
+   "promise": "Trade the CAP bar-trivia for the real daily dial — latency vs staleness — plus quorum math you can do on your fingers.",
+   "depth": "deep",
+   "tags": [
+    "consensus"
+   ],
+   "track": "systems",
+   "num": "S08",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f08-logs-queues-streams",
+   "part": "refresher",
+   "title": "Logs, Queues & Streams",
+   "promise": "Kafka vs Rabbit vs Redis pub/sub vs SQS, reduced to three questions — and why 'exactly-once' is a marketing term.",
+   "depth": "deep",
+   "tags": [
+    "streams",
+    "queues"
+   ],
+   "track": "systems",
+   "num": "S09",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 8,
+   "verified": true
+  },
+  {
+   "id": "f09-the-datastore-zoo",
+   "part": "refresher",
+   "title": "The Datastore Zoo",
+   "promise": "Turn \"which database?\" from a brand debate into a workload question you can answer on a napkin.",
+   "depth": "deep",
+   "tags": [
+    "datastores"
+   ],
+   "track": "systems",
+   "num": "S10",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "f10-talking-between-services",
+   "part": "refresher",
+   "title": "Talking Between Services",
+   "promise": "Timeouts, retries, idempotency, breakers — the four-piece kit that decides whether a blip becomes an outage.",
+   "depth": "deep",
+   "tags": [
+    "rpc-reliability"
+   ],
+   "track": "systems",
+   "num": "S11",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f11-case-files",
+   "part": "refresher",
+   "title": "Case Files",
+   "promise": "Five production architectures dissected — each one a chapter of this book wearing a company logo.",
+   "depth": "deep",
+   "tags": [
+    "case-studies"
+   ],
+   "track": "systems",
+   "num": "S12",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 7,
+   "verified": true
+  },
+  {
+   "id": "f12-the-architect-s-playbook",
+   "part": "refresher",
+   "title": "The Architect's Playbook",
+   "promise": "The whole book as one evolution path, three decision trees, and five questions you can defend.",
+   "depth": "deep",
+   "tags": [
+    "case-studies"
+   ],
+   "track": "systems",
+   "num": "S13",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 6,
+   "verified": true
+  },
+  {
+   "id": "e00-evals-book",
+   "part": "evals",
+   "title": "The Evals Book: start here",
+   "promise": "Got better, or just different? Evals from zero, in ten short chapters.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 1,
+   "verified": true
+  },
+  {
+   "id": "e01-why",
+   "part": "evals",
+   "title": "Got better, or just different?",
+   "promise": "Without an eval, every change feels like progress; an eval is the scale that tells you which changes were.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E1",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 2,
+   "verified": true
+  },
+  {
+   "id": "e02-words",
+   "part": "evals",
+   "title": "Fifteen words, and you can read any eval",
+   "promise": "A task is one test, a trial is one attempt, a grader scores it, a metric adds the scores up; most other words are about checking the scale itself.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E2",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 4,
+   "verified": true
+  },
+  {
+   "id": "e03-graders",
+   "part": "evals",
+   "title": "Four kinds of grader, from cheap and certain to rich and noisy",
+   "promise": "Check with code everything code can check, use a model judge for what only reading can tell, and spend people on checking the judge.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E3",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 2,
+   "verified": true
+  },
+  {
+   "id": "e04-loop",
+   "part": "evals",
+   "title": "The loop: decide what good means, then change one thing at a time",
+   "promise": "Define success, build a small set from real failures, take a baseline, change one thing, compare with the noise in mind, read the transcripts, ship and keep watching.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E4",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 2,
+   "verified": true
+  },
+  {
+   "id": "e05-judges",
+   "part": "evals",
+   "title": "A model judge is a tireless grader with habits you have to catch",
+   "promise": "Judges flatten scores, favour positions and fail silently; make them write evidence before the score, plant flaws they must find, and check them against people.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E5",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 4,
+   "verified": true
+  },
+  {
+   "id": "e06-agents",
+   "part": "evals",
+   "title": "Agents: grade where they ended up, then look at how they got there",
+   "promise": "An agent eval runs the whole task in a fresh, walled-off copy of its world, grades the final state first, and treats the transcript, tool calls, cost and time as evidence.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E6",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 3,
+   "verified": true
+  },
+  {
+   "id": "e07-statistics",
+   "part": "evals",
+   "title": "The five ideas of statistics you actually need",
+   "promise": "Count your tasks, measure the noise, put a range on every number, hold everything else fixed, and compare task by task.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E7",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 4,
+   "verified": true
+  },
+  {
+   "id": "e08-online",
+   "part": "evals",
+   "title": "Online evals: read the traces your users already made",
+   "promise": "After you ship, every real session is a trace; score them with cheap checks first and narrow judges second, and page a person only for what they must act on within hours.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E8",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 3,
+   "verified": true
+  },
+  {
+   "id": "e09-worked-example",
+   "part": "evals",
+   "title": "One eval, start to finish",
+   "promise": "The support bot from chapter 1, taken through the whole loop: a definition of good, a small set, a baseline, one change, an honest comparison, a reading, and watching after launch.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E9",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 2,
+   "verified": true
+  },
+  {
+   "id": "e10-cheat-sheet",
+   "part": "evals",
+   "title": "The whole book on one screen",
+   "promise": "Keep this page; everything above is the why behind each line.",
+   "depth": "book",
+   "tags": [
+    "evals"
+   ],
+   "track": "evals",
+   "num": "E10",
+   "parent": null,
+   "n": null,
+   "status": "ready",
+   "minutes": 1,
+   "verified": true
+  }
+ ]
+}

@@ -1,0 +1,180 @@
+{
+ "id": "e05-judges",
+ "part": "evals",
+ "title": "A model judge is a tireless grader with habits you have to catch",
+ "depth": "book",
+ "verified": true,
+ "promise": "Judges flatten scores, favour positions and fail silently; make them write evidence before the score, plant flaws they must find, and check them against people.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "refresh",
+   "term": "judge, agreement",
+   "from": "e02-words",
+   "html": "A judge is a grader that is itself a model, grading an output against a rubric (a written checklist). Agreement is how often two graders reach the same verdict on the same thing."
+  },
+  {
+   "t": "p",
+   "html": "Model judges are popular for a good reason. The study that popularised the name \"LLM-as-a-judge\" found that strong judges reached <a class=\"src\" href=\"https://arxiv.org/abs/2306.05685\" target=\"_blank\" rel=\"noopener\">over 80% agreement</a> with people's preferences. That is about as often as people agree with each other."
+  },
+  {
+   "t": "p",
+   "html": "The same paper lists their habits: favouring an answer's position, favouring longer answers, and favouring answers they wrote themselves. Below are three habits worth catching, and the checks that catch them."
+  },
+  {
+   "t": "h2",
+   "text": "5.1  Habit 1: deciding before looking"
+  },
+  {
+   "t": "p",
+   "html": "A model writes its answer one token (a word or a piece of a word) at a time, left to right. Each token can only lean on what is already written. So the order of the fields in your answer format matters."
+  },
+  {
+   "t": "p",
+   "html": "If the format asks for the score first and the evidence second, the judge commits to a score before it has written down a single thing it saw."
+  },
+  {
+   "t": "widget",
+   "w": "fieldorder"
+  },
+  {
+   "t": "p",
+   "html": "One symptom to watch for: every item on a checklist gets the same middling score, while the written evidence beside it describes work that clearly passed. The cheapest fix to try is to move the score to the end: evidence, then what falls short, then the score."
+  },
+  {
+   "t": "p",
+   "html": "A second study, on unfair judging, reached the same fix from another direction: make the judge <a class=\"src\" href=\"https://arxiv.org/abs/2305.17926\" target=\"_blank\" rel=\"noopener\">generate evaluation evidence before assigning ratings</a>."
+  },
+  {
+   "t": "h2",
+   "text": "5.2  Habit 2: where an answer sits changes its score"
+  },
+  {
+   "t": "p",
+   "html": "The same study found that swapping the order of two answers could flip a comparison. With ChatGPT as the judge, Vicuna-13B, a much smaller model, <a class=\"src\" href=\"https://arxiv.org/abs/2305.17926\" target=\"_blank\" rel=\"noopener\">beat ChatGPT on 66 of 80 questions</a> once the order was changed."
+  },
+  {
+   "t": "p",
+   "html": "This is <b>position bias</b>. The fix is to show each pair in both orders, or rotate positions, and average."
+  },
+  {
+   "t": "h2",
+   "text": "5.3  Habit 3: failing without saying so"
+  },
+  {
+   "t": "p",
+   "html": "A judge call can go wrong without any error. The answer comes back empty, or cut short but marked complete. The model reads only the first part of a long input. Or a setting you configured (say, the temperature, which sets how random the output is) never reaches the model, because a library quietly drops it."
+  },
+  {
+   "t": "p",
+   "html": "In every case, the scores still look like scores."
+  },
+  {
+   "t": "p",
+   "html": "The only defence is to keep the raw request and the raw answer for every call, and look at them. It's the same as checking a scale with a known weight."
+  },
+  {
+   "t": "h2",
+   "text": "5.4  Plant flaws, then check against people"
+  },
+  {
+   "t": "p",
+   "html": "A known weight for a judge is a <b>planted flaw</b>: put a defect you know about into an output and see whether the judge catches it. It's the cheapest test of whether the judge is looking at all."
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "Take 20 good summaries and change one number in each, so it no longer matches the article. A judge that marks down only 12 of the 20 is not really checking numbers; that question belongs to a code check instead."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Then check the judge against people. Have two or three people grade a sample of outputs the judge also graded, without seeing its verdicts. Report two numbers side by side: how often the judge agrees with the people, and how often the people agree with each other."
+  },
+  {
+   "t": "p",
+   "html": "The second number is the ceiling. A judge can't be expected to agree with people more than they agree among themselves. And if the people rarely agree, the rubric needs work before the judge does."
+  },
+  {
+   "t": "drawer",
+   "sum": "A judge checklist",
+   "paras": [
+    "Ask one narrow question per call where you can, or a short checklist. Write evidence, then the shortfall, then the score. Prefer pass/fail or a few named levels to 1-to-10.",
+    "Rotate positions in any comparison. Plant flaws you know about. Keep every raw answer and compute scores from it in code, so a scoring change never needs a re-run. Log the actual request, not the config you meant to send.",
+    "Set a bar for the judge itself (for example, how often it repeats its own verdict on a rerun) and report it plainly when the judge falls short."
+   ]
+  },
+  {
+   "t": "drawer",
+   "sum": "How to measure agreement on comparisons",
+   "paras": [
+    "For each task, take every pair of outputs. A grader \"agrees\" on a pair when it picks the same better output as the people did. The score is the share of pairs it agrees on, so a coin scores 0.50.",
+    "Do the same for each person against the rest of the people. That person-against-people number is the ceiling to compare the judge with."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+   "by": "Zheng et al., 2023",
+   "url": "https://arxiv.org/abs/2306.05685",
+   "note": "Strong judges \"achieving over 80% agreement\" with human preferences; position, verbosity and self-enhancement biases."
+  },
+  {
+   "title": "Large Language Models are not Fair Evaluators",
+   "by": "Wang et al., 2023",
+   "url": "https://arxiv.org/abs/2305.17926",
+   "note": "Reordering answers let Vicuna-13B beat ChatGPT on 66 of 80 queries; fixes include evidence before ratings and balancing positions."
+  }
+ ],
+ "minutes": 4,
+ "chapter": 5,
+ "kick": "judges",
+ "line": "Judges flatten scores, favour positions and fail silently; make them write evidence before the score, plant flaws they must find, and check them against people.",
+ "cards": [
+  {
+   "q": "Why should a judge write its evidence before its score?",
+   "a": "A model writes one token at a time and each token leans only on what is already written. A score written first is decided before the judge has noted anything it saw."
+  },
+  {
+   "q": "How do you stop the position of an answer from deciding a comparison?",
+   "a": "Show each pair in both orders, or rotate positions, and average. In one study, changing the order alone let a much smaller model beat ChatGPT."
+  },
+  {
+   "q": "What is a planted flaw for?",
+   "a": "It is a known weight for the judge: a defect you put in on purpose. If the judge misses it, it isn't really checking that thing."
+  },
+  {
+   "q": "Why report how often people agree with each other next to how often the judge agrees with them?",
+   "a": "People-against-people is the ceiling for the judge. If people rarely agree, fix the rubric before blaming the judge."
+  },
+  {
+   "q": "How can a judge fail without any error, and what is the defence?",
+   "a": "Empty or cut-off answers, a partly read input, or a setting a library quietly dropped all still produce numbers that look like scores. Keep the raw request and raw answer for every call, and look at them."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "position-bias",
+   "term": "Position bias",
+   "def": "A judge favouring an answer because of where it sits, such as first or second in a comparison.",
+   "aka": []
+  },
+  {
+   "slug": "planted-flaw",
+   "term": "Planted flaw",
+   "def": "A defect you put into an output on purpose to test whether a judge catches it.",
+   "aka": []
+  },
+  {
+   "slug": "people-against-people",
+   "term": "People-against-people agreement",
+   "def": "How often people agree with each other on the same outputs: the ceiling for how often a judge can be expected to agree with them.",
+   "aka": []
+  }
+ ]
+}

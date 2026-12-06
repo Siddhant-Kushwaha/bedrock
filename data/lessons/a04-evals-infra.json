@@ -1,0 +1,366 @@
+{
+ "id": "a04-evals-infra",
+ "part": "quality",
+ "title": "Evals as infrastructure",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Judges, golden sets and regression gates: testing what isn't deterministic.",
+ "tags": [
+  "evals"
+ ],
+ "gut": [
+  {
+   "q": "Monday: the nightly eval score fell 7 points. Nobody merged anything over the weekend. What do you check first?",
+   "opts": [
+    {
+     "html": "Roll back last week's prompt change",
+     "correct": false
+    },
+    {
+     "html": "What changed in the eval itself: dataset version, judge model, judge prompt, harness",
+     "correct": true
+    },
+    {
+     "html": "Rerun it and hope",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "An eval run has more inputs than your app does. If they aren't recorded with every score, you can't tell a regression from a changed ruler."
+   ]
+  },
+  {
+   "q": "Which evals belong in the gate that blocks a pull request?",
+   "opts": [
+    {
+     "html": "The full suite: every task, every trial",
+     "correct": false
+    },
+    {
+     "html": "A small regression set that should pass nearly 100%, fast enough to wait for",
+     "correct": true
+    },
+    {
+     "html": "Only the tasks graded by a model judge",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic's guide says regression evals <a class=\"src\" href=\"https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents\">should have a nearly 100% pass rate</a>, and that automated evals run on each agent change and model upgrade. Hard capability tasks, which start at a low pass rate, run on a slower schedule."
+   ]
+  },
+  {
+   "q": "Where should most new eval tasks come from?",
+   "opts": [
+    {
+     "html": "Brainstorming edge cases in a meeting",
+     "correct": false
+    },
+    {
+     "html": "Real failures found in production traces and user reports",
+     "correct": true
+    },
+    {
+     "html": "Public benchmarks",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "In Anthropic's words, <a class=\"src\" href=\"https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents\">converting user-reported failures into test cases</a> ensures your suite reflects actual usage."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture Monday morning. The nightly eval for a refund agent dropped from 91% to 84% over the weekend, and nobody merged anything. Three engineers spend the morning reading diffs and rerunning tasks.",
+    "The cause isn't in the agent. On Friday the judge model the suite used to grade answers was retired, someone pointed the config at a newer one, and the new judge is stricter about tone. The agent didn't get worse. The ruler changed, and nothing recorded that it had."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The Book covers grading; this is the plumbing"
+  },
+  {
+   "t": "p",
+   "html": "The Evals Book covers what to measure, how to judge and how to read the numbers. This lesson runs evals as a system: where the tasks live, when they run, what they cost and what quietly changes under them. The goal is a repeatable job with every input written down."
+  },
+  {
+   "t": "refresh",
+   "term": "Golden set and regression eval",
+   "from": "e02-words",
+   "html": "A golden set is a frozen set of tasks with answers you trust, so this week's number compares with last week's. A regression eval is one your system should pass nearly every time; a drop means something broke."
+  },
+  {
+   "t": "h2",
+   "text": "A score means nothing without its five inputs"
+  },
+  {
+   "t": "p",
+   "html": "Every eval number depends on five things: the dataset version, the system under test (prompt, model, code), the graders (including the judge model and its prompt), the harness that ran it, and settings such as trials, repeated attempts at each task. Store all five with every score. Then “the score dropped” becomes a diff you can read in a minute."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"Evals as a loop. Production traces are triaged into a versioned dataset. A runner executes it, as a small fast gate on every pull request and as the full suite nightly. Graders, code checks and a pinned judge, score each trial. Scores are stored with their five inputs and trace IDs, and decide what ships back to production.\" style=\"color:var(--ink)\"><defs><marker id=\"a04arr\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker></defs><rect x=\"30\" y=\"40\" width=\"200\" height=\"64\" rx=\"12\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"130.0\" y=\"67\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Production traces</text><text x=\"130.0\" y=\"86\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">failures, complaints</text><rect x=\"280\" y=\"40\" width=\"200\" height=\"64\" rx=\"12\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"380.0\" y=\"67\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Triage</text><text x=\"380.0\" y=\"86\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">mask data, write expected</text><rect x=\"530\" y=\"40\" width=\"200\" height=\"64\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".85\"/><text x=\"630.0\" y=\"67\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Dataset v13</text><text x=\"630.0\" y=\"86\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">versioned, frozen per run</text><rect x=\"530\" y=\"200\" width=\"200\" height=\"64\" rx=\"12\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"630.0\" y=\"227\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Runner</text><text x=\"630.0\" y=\"246\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">PR gate · nightly suite</text><rect x=\"280\" y=\"200\" width=\"200\" height=\"64\" rx=\"12\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"380.0\" y=\"227\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Graders</text><text x=\"380.0\" y=\"246\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">code checks · judge@pinned</text><rect x=\"30\" y=\"200\" width=\"200\" height=\"64\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".85\"/><text x=\"130.0\" y=\"227\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"14\" fill=\"currentColor\">Score store</text><text x=\"130.0\" y=\"246\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">score + 5 inputs + trace IDs</text><path d=\"M230 72 H 276\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><path d=\"M480 72 H 526\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><path d=\"M630 104 V 196\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><path d=\"M530 232 H 484\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><path d=\"M280 232 H 234\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><path d=\"M130 200 V 108\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".55\" stroke-width=\"1.4\" marker-end=\"url(#a04arr)\"/><text x=\"140\" y=\"160\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".7\">ship or block</text><text x=\"620\" y=\"160\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" fill=\"currentColor\" fill-opacity=\".7\">same version, every run</text><text x=\"380\" y=\"300\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".75\">Every arrow is a place where something can change without anyone noticing. Record it.</text></svg>",
+   "caption": "Evals as a loop. Failures from production become versioned tasks; the runner and graders score them; the score, stored with its inputs, decides what ships."
+  },
+  {
+   "t": "code",
+   "code": "{\n  \"run\":      \"2026-12-07-nightly\",\n  \"dataset\":  \"refund-agent@v13\",\n  \"system\":   {\"prompt\": \"refund-v42\", \"model\": \"claude-sonnet-5-5\", \"commit\": \"9c1e7aa\"},\n  \"graders\":  {\"code_checks\": \"policy-v7\", \"judge_model\": \"claude-opus-5-5\", \"judge_prompt\": \"tone-v3\"},\n  \"harness\":  \"evalrunner 2.4.1\",\n  \"settings\": {\"tasks\": 200, \"trials\": 3}\n}",
+   "caption": "A run record. Names and values made up to show the idea; the point is that each of the five inputs has a version."
+  },
+  {
+   "t": "h2",
+   "text": "Datasets are versioned like code"
+  },
+  {
+   "t": "p",
+   "html": "Tasks change. You fix a wrong expected answer, add a case, retire one that no longer applies. If tasks change in place, last month's 88% and today's 91% were measured on different sets. In Langfuse, for example, every add, update, delete or archive of a dataset item <a class=\"src\" href=\"https://langfuse.com/docs/evaluation/experiments/datasets\">produces a new dataset version</a>, and you can run an experiment on the dataset as it existed at a past timestamp."
+  },
+  {
+   "t": "refresh",
+   "term": "Compare like with like",
+   "from": "e07-statistics",
+   "html": "A range from the bootstrap tells you about luck, but it can't see a second thing that changed alongside the one you're testing. Compare on the same tasks, the same suite and the same day."
+  },
+  {
+   "t": "p",
+   "html": "So compare two systems only on the same <strong>dataset version</strong>, a frozen snapshot of the set's tasks. When the set changes, rerun the baseline on the new version before you compare anything."
+  },
+  {
+   "t": "h2",
+   "text": "The gate in CI blocks only what should never break"
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's guide splits evals in two. Capability evals are hard tasks you're climbing, starting at a low pass rate. Regression evals should pass nearly 100% of the time, and automated evals run <a class=\"src\" href=\"https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents\">on each agent change and model upgrade</a>. Only the second kind belongs in a <strong>regression gate</strong>, a CI check that blocks a change when the regression set falls below its bar."
+  },
+  {
+   "t": "p",
+   "html": "Tools give you the hook, not the policy. Promptfoo, for example, documents a <a class=\"src\" href=\"https://www.promptfoo.dev/docs/integrations/ci-cd/\">--fail-on-error flag and a script that fails the build below a 95% pass rate</a>, and suggests caching results with a 24-hour lifetime. The bar, the number of trials and how you treat noise are yours to choose."
+  },
+  {
+   "t": "quiz",
+   "q": "Your gate runs 30 regression tasks once each and fails if fewer than 29 pass. It turns red now and then with no real change. What's the best fix?",
+   "opts": [
+    {
+     "html": "Lower the bar to 25",
+     "correct": false
+    },
+    {
+     "html": "Run each task several times and fail only on tasks that fail consistently, or compare against the main branch's latest run",
+     "correct": true
+    },
+    {
+     "html": "Remove the gate",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "One trial of a system that answers differently each time is a coin you flip once. Repeated trials separate a flaky task from a broken one, and a baseline from the main branch tells you whether the PR changed anything."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Keep the gate fast enough that people wait for it, because an hour-long gate invites skipping. Run the full capability suite nightly instead, when nobody is waiting."
+  },
+  {
+   "t": "h2",
+   "text": "What evals cost, and where the money goes"
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "A nightly suite: 200 tasks × 3 trials = 600 agent runs. Each run uses 30,000 input and 3,000 output tokens; each judge call 4,000 in and 500 out. At <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/models/overview\">$2 and $10 per million input and output tokens</a> (one current model's list price), an agent run costs $0.09 and a judge call about $0.013.",
+    "That's about $62 a night, or about $1,850 a month, before caching. The agent runs are $54 of the $62."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The napkin shows where to cut. Agent runs dominate, so the gate gets fewer tasks, not cheaper graders. Judge calls can go through a batch API: Anthropic's is <a class=\"src\" href=\"https://platform.claude.com/docs/en/build-with-claude/batch-processing\">50% off</a>, with most batches done in under an hour, a hard limit of 24 hours, and prompt-caching discounts that stack on top. That suits nightly judging, not a gate someone is waiting on."
+  },
+  {
+   "t": "refresh",
+   "term": "Rate limits",
+   "from": "k02-reliable-calls",
+   "html": "Providers meter requests and tokens per minute and answer 429 when you go over. Retry with exponential backoff and jitter, and remember that failed requests still spend the limit."
+  },
+  {
+   "t": "p",
+   "html": "An agent needs each reply before its next step, so the agent trials themselves usually run live. How many run in parallel is set by your rate limits, which your eval shares with production unless you give it its own key and quota."
+  },
+  {
+   "t": "h2",
+   "text": "Production traces are where new tasks come from"
+  },
+  {
+   "t": "refresh",
+   "term": "Online evals",
+   "from": "e08-online",
+   "html": "Online evals score what real users did after you shipped, using the traces your system already records. They find the cases your offline set never thought of."
+  },
+  {
+   "t": "p",
+   "html": "The best new tasks are failures that already happened. Make it a pipeline: a flagged trace becomes a dataset item that keeps a link to its source, which Langfuse supports with a <a class=\"src\" href=\"https://langfuse.com/docs/evaluation/experiments/datasets\">sourceTraceId</a>. A person writes the expected outcome, and the next dataset version includes it. Mask personal data before a production trace becomes a permanent test."
+  },
+  {
+   "t": "p",
+   "html": "Watch the other end too. When a capability task passes reliably, Anthropic suggests it <a class=\"src\" href=\"https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents\">graduate into the regression suite</a>, and you go and find harder ones."
+  },
+  {
+   "t": "h2",
+   "text": "The judge is a dependency that changes under you"
+  },
+  {
+   "t": "p",
+   "html": "A model judge is code you don't control. A 2023 study found GPT-4's accuracy at telling prime from composite numbers <a class=\"src\" href=\"https://arxiv.org/abs/2307.09009\">fell from 84% to 51%</a> between its March and June versions. That's <strong>judge drift</strong> when it happens to your grader: scores move because the grader changed, and your dashboard shows it as your system changing."
+  },
+  {
+   "t": "p",
+   "html": "Even pinned models retire. Anthropic gives <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/model-deprecations\">at least 60 days&#39; notice</a>, after which requests to the model fail; on Anthropic's own API, Claude Sonnet 4.5 retired on 30 November 2026. APIs change too: Anthropic's API version 2026-10-21 <a class=\"src\" href=\"https://platform.claude.com/docs/en/about-claude/model-deprecations\">returns an error for temperature, top_p and top_k</a>. Each of these forces a judge change on someone else's schedule."
+  },
+  {
+   "t": "refresh",
+   "term": "Checking a judge against people",
+   "from": "e05-judges",
+   "html": "Have two or three people grade a sample the judge also graded, without seeing its verdicts. Compare how often the judge agrees with them to how often they agree with each other."
+  },
+  {
+   "t": "p",
+   "html": "The defence is a <strong>calibration set</strong>: a frozen set of outputs that people have already graded. When the judge model or its prompt changes, rerun the calibration set first and check agreement hasn't dropped. Then rescore the baseline with the new judge before comparing anything, and never put scores from two judges on one chart."
+  },
+  {
+   "t": "take",
+   "items": [
+    "Store five inputs with every score: dataset version, system version, graders (judge model ID and prompt), harness and settings.",
+    "Version datasets, and compare systems only on the same version.",
+    "Gate merges on a small regression set that should pass nearly 100%, with repeated trials. Run the big suite nightly.",
+    "Agent runs dominate eval cost. Batch the judge calls and keep the gate's task count small.",
+    "Feed production failures into the dataset, and recheck the judge on a calibration set whenever it changes."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "Your manager asks why the eval score moved when no code changed. Answer in three sentences.",
+   "points": [
+    "An eval score depends on more than our code: the dataset version, the judge model and its prompt, and the harness all feed into it.",
+    "We record all of them with every run, so we compared the two runs and found the judge model had changed after a retirement.",
+    "We reran our people-graded calibration set on the new judge, rescored the baseline with it, and the agent's score is flat."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next, Part 6: serving models yourself, starting with continuous batching, or how one GPU serves hundreds of chats at once."
+  }
+ ],
+ "line": "“No eval number goes on a slide without its dataset version and judge ID beside it. If either changed, it's a new ruler, not a new result.”",
+ "miss": [
+  "A changed judge, dataset or harness moves the score as surely as a changed agent. Without recorded inputs you can't tell which.",
+  "Model retirements and API changes force judge swaps on someone else's schedule; budget a calibration rerun for each one.",
+  "The PR gate and the nightly suite are different tools: one fast and near 100%, the other hard and slow."
+ ],
+ "sources": [
+  {
+   "title": "Demystifying evals for AI agents",
+   "by": "Anthropic, 9 Jan 2026",
+   "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+   "note": "Capability vs regression evals (nearly 100% pass rate); evals in CI on each agent change and model upgrade; capability evals graduate into regression suites; converting user-reported failures into test cases."
+  },
+  {
+   "title": "Datasets",
+   "by": "Langfuse docs",
+   "url": "https://langfuse.com/docs/evaluation/experiments/datasets",
+   "note": "Every add, update, delete or archive of items produces a new dataset version; run experiments on a dataset as of a timestamp; sourceTraceId links items to production traces."
+  },
+  {
+   "title": "CI/CD integration",
+   "by": "promptfoo docs",
+   "url": "https://www.promptfoo.dev/docs/integrations/ci-cd/",
+   "note": "--fail-on-error; example script failing the build below a 95% pass rate; result caching with a 24-hour TTL."
+  },
+  {
+   "title": "Models overview",
+   "by": "Anthropic (Claude API docs), read 6 Dec 2026",
+   "url": "https://platform.claude.com/docs/en/about-claude/models/overview",
+   "note": "List price of $2 / $10 per million input / output tokens for Claude Sonnet 5.5; every model ID is a pinned snapshot."
+  },
+  {
+   "title": "Batch processing",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+   "note": "50% cost reduction; most batches finish in under an hour; batches expire after 24 hours; caching and batch discounts stack; suited to large-scale evaluations."
+  },
+  {
+   "title": "Model deprecations",
+   "by": "Anthropic (Claude API docs), read 6 Dec 2026",
+   "url": "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+   "note": "At least 60 days' notice; retired models' requests fail; claude-sonnet-4-5-20250929 retired 30 Nov 2026; temperature, top_p and top_k removed in API version 2026-10-21."
+  },
+  {
+   "title": "How is ChatGPT's behavior changing over time?",
+   "by": "Chen, Zaharia and Zou, 2023",
+   "url": "https://arxiv.org/abs/2307.09009",
+   "note": "GPT-4 prime vs composite accuracy 84% (March 2023) to 51% (June 2023); the same LLM service can change substantially in a short time."
+  }
+ ],
+ "cards": [
+  {
+   "q": "What five things should be stored with every eval score?",
+   "a": "Dataset version, system version (prompt, model, code), graders (judge model ID and prompt), harness version, and settings such as trials. Then a score change is a diff, not a mystery."
+  },
+  {
+   "q": "What belongs in a regression gate?",
+   "a": "Tasks your system should pass nearly every time, run with repeated trials and fast enough to wait for. Hard capability tasks run nightly instead."
+  },
+  {
+   "q": "Why do agent trials dominate eval cost, and what can you batch?",
+   "a": "Each trial is a whole loop of model calls, while a judge call is one. Batch the judge calls (half price on Anthropic's Batch API) and keep the gate's task count small."
+  },
+  {
+   "q": "What is judge drift, and how do you catch it?",
+   "a": "Scores moving because the grader changed rather than the system. Rerun a frozen, people-graded calibration set whenever the judge model or prompt changes."
+  },
+  {
+   "q": "How does a production failure become an eval task?",
+   "a": "Flag the trace, copy it into the dataset with a link to its source, mask personal data and write the expected outcome. It ships in the next dataset version."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "regression-gate",
+   "term": "Regression gate",
+   "def": "A CI check that blocks a change when a regression eval set falls below its pass bar.",
+   "aka": [
+    "eval gate",
+    "CI gate"
+   ]
+  },
+  {
+   "slug": "dataset-version",
+   "term": "Dataset version",
+   "def": "A frozen snapshot of an eval set's tasks, so two runs can be compared on exactly the same tasks.",
+   "aka": [
+    "versioned dataset"
+   ]
+  },
+  {
+   "slug": "judge-drift",
+   "term": "Judge drift",
+   "def": "A change in eval scores caused by the grader (a new judge model, prompt or API) rather than by the system being tested.",
+   "aka": [
+    "grader drift"
+   ]
+  },
+  {
+   "slug": "calibration-set",
+   "term": "Calibration set",
+   "def": "A frozen set of outputs already graded by people, rerun whenever a judge changes to check it still agrees with them.",
+   "aka": [
+    "judge calibration set"
+   ]
+  }
+ ]
+}

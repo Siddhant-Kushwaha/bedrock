@@ -1,0 +1,340 @@
+{
+ "id": "f02h-one-queue-three-graphs",
+ "part": "foundations",
+ "title": "One Queue, Three Graphs",
+ "promise": "Little's Law, the cliff, and the lying CPU graph snap into one mental model.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Overnight, your database's median query time doubles from 5 ms to 10 ms. Traffic is unchanged, no deploy. Which graph on the <em>API servers</em> moves first?",
+   "opts": [
+    {
+     "html": "CPU: slower responses mean the servers work harder",
+     "correct": false
+    },
+    {
+     "html": "Requests in flight: they double within seconds",
+     "correct": true
+    },
+    {
+     "html": "Error rate: timeouts appear almost immediately",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "L = λ × W is arithmetic: double W and the in-flight count doubles as fast as requests turn over. CPU barely moves, because waiting on the database costs no compute. Errors move last, after some pool or timeout overflows."
+   ]
+  },
+  {
+   "q": "A fleet averages 60% CPU on 1-minute graphs, nothing downstream is slow, yet p99 is spiky all day. What's your first guess?",
+   "opts": [
+    {
+     "html": "Too few servers: add more until p99 settles",
+     "correct": false
+    },
+    {
+     "html": "p99 is noise at this traffic level; watch p50 instead",
+     "correct": false
+    },
+    {
+     "html": "Short bursts briefly push something to ~100% busy",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "An average smooths over seconds; the cliff happens in the moment. Look for saturation at the 1-second scale before buying hardware. p50 is the one metric guaranteed not to show this, because the bursts hit the slowest 1%."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "2 a.m., the dashboard from the last lesson: CPU flat at 60%, errors flat at 0%, p99 forty minutes into a slow climb. You know the climbing p99 is the warning.",
+    "But sit with the discomfort. The cliff formula says pain arrives near 100% busy, and the only utilization number on screen says 60%. So either the formula is wrong, or the graph is. Little's Law, the cliff and this dashboard are one chain of cause and effect, and the chain tells you which graph is lying."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "Little's Law",
+   "from": "f02-where-systems-break",
+   "html": "Requests in flight = arrival rate × time each one stays (L = λ × W). If something downstream gets slower, more requests are held at once, even with the same traffic."
+  },
+  {
+   "t": "refresh",
+   "term": "utilization and the cliff",
+   "from": "f02-where-systems-break",
+   "html": "Utilization ρ is the fraction of time a resource is busy. Waiting time grows like ρ / (1 − ρ), so it explodes as ρ nears 1."
+  },
+  {
+   "t": "h2",
+   "text": "M/M/1, decoded"
+  },
+  {
+   "t": "p",
+   "html": "The name is a shorthand, not scary maths. <strong>M/M/1</strong> reads: arrivals are random / service times are random / one worker. It is the simplest honest model of a server, honest because real traffic is at least this random."
+  },
+  {
+   "t": "p",
+   "html": "ρ is the worker's busy fraction: arrival rate × service time. ρ = 0.6 means busy 60% of the time. It is also the chance that an arriving request finds the worker already occupied."
+  },
+  {
+   "t": "h2",
+   "text": "Why random arrivals build queues"
+  },
+  {
+   "t": "p",
+   "html": "Picture a single barista with customers drifting in at random. Random means they <em>clump</em>: three people through the door together is not bad luck, it is what random looks like."
+  },
+  {
+   "t": "p",
+   "html": "A clump creates a line, and only one thing clears a line: the barista's idle time. At ρ = 0.5, half the hour is idle, so a clump clears in minutes. At ρ = 0.95, only 5% is idle, so the clump lingers and the next one lands on top of it."
+  },
+  {
+   "t": "p",
+   "html": "That is the whole cliff: 1/(1−ρ) divides by the idle time you have left to clear clumps."
+  },
+  {
+   "t": "drawer",
+   "sum": "Where the barista picture breaks",
+   "paras": [
+    "Baristas take breaks and servers don't. And real traffic is clumpier than random: retries and many clients waking up at once make bursts bigger, so real systems tend to sit a little above the M/M/1 curve."
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "Queues aren't caused by load; they're caused by randomness meeting too little slack. A request every 10 ms, exactly, into a server that takes exactly 5 ms runs at 50% forever and nobody waits. Even at 99% with perfect spacing, nobody waits.",
+    "Remove the randomness and the cliff vanishes. You can't remove the randomness."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The 2 a.m. dashboard in three acts"
+  },
+  {
+   "t": "p",
+   "html": "Rerun the last lesson's example as a timeline: API servers at 2,500 requests a second, database queries at 5 ms, a pool of 100 connections, CPU around 60% throughout."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Act 1: healthy.</strong> L = 2,500 × 0.005 ≈ 12 connections busy, so the pool is 12% used. Little's Law is just bookkeeping."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Act 2: a different machine slows.</strong> The database drifts from 5 to 20 ms. Your servers do no extra work, but L = 50: the pool is 50% used and climbing. This <em>is</em> the 2 a.m. dashboard: CPU flat because held connections burn no cycles, errors zero because everything still succeeds, p99 creeping because some requests already wait for a connection."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Act 3: the cliff, at the pool.</strong> The database hits 40 ms and L reaches 100, the whole pool. Now ρ/(1−ρ) applies to the <em>pool</em>. Waiting for a connection makes W bigger, which makes L bigger: a feedback loop."
+  },
+  {
+   "t": "p",
+   "html": "Then p99 goes vertical, timeouts start, and retries add traffic just as capacity falls. Falling a little behind has become a runaway, the same shape as the Slack outage in the last lesson."
+  },
+  {
+   "t": "figure",
+   "img": "ch02a-0",
+   "caption": "Latency is made downstream, turned into concurrency upstream, and invisible on the CPU graph in between."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "",
+    "Act 1",
+    "Act 2 (2 a.m.)",
+    "Act 3"
+   ],
+   "rows": [
+    [
+     {
+      "html": "CPU (what you watch)",
+      "cls": ""
+     },
+     {
+      "html": "55%",
+      "cls": ""
+     },
+     {
+      "html": "~60%, flat",
+      "cls": ""
+     },
+     {
+      "html": "~60%, flat",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "pool ρ (the bottleneck)",
+      "cls": ""
+     },
+     {
+      "html": "12%",
+      "cls": ""
+     },
+     {
+      "html": "50%, climbing",
+      "cls": ""
+     },
+     {
+      "html": "~100%: on the cliff",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "p99",
+      "cls": ""
+     },
+     {
+      "html": "flat",
+      "cls": ""
+     },
+     {
+      "html": "slowly climbing",
+      "cls": ""
+     },
+     {
+      "html": "vertical",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "errors",
+      "cls": ""
+     },
+     {
+      "html": "0%",
+      "cls": ""
+     },
+     {
+      "html": "0%",
+      "cls": ""
+     },
+     {
+      "html": "0%, then everything at once",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Read the table across: <strong>the cliff formula never mentions CPU.</strong> Its ρ belongs to the <strong>bottleneck</strong>, whichever resource in the chain is closest to full: a pool, a lock, a thread pool or another service. Little's Law drags every queue upstream toward that bottleneck's cliff."
+  },
+  {
+   "t": "p",
+   "html": "And when the bottleneck isn't on any dashboard, the rising p99 is the only instrument that reads its ρ."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: in wait ≈ service time × ρ/(1−ρ), what exactly is ρ the utilization <em>of</em>, and why did CPU stay flat while it neared 1?",
+   "points": [
+    "ρ is the busy fraction of one specific queue, here the connection pool, not the processor.",
+    "The extra time was spent <em>waiting</em> on the database; waiting holds a pool slot but burns no CPU.",
+    "Little's Law carried the database's slower W into the pool's bigger L, so the pool filled while every CPU stayed bored.",
+    "One system has many queues; the cliff applies to each separately, and the first to reach ρ ≈ 1 sets your p99."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Two ways a full resource hides"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Wrong resource.</strong> The full queue is a pool, lock or downstream service nobody graphs. The fix is to graph it: requests in flight per pool is cheap to export and, by Little's Law, it moves first."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Wrong timescale.</strong> \"60% over the last minute\" can contain half-second bursts at 100%: retry clumps, scheduled jobs, garbage-collection pauses. The cliff works moment by moment, so those bursts make p99 outliers while the average stays calm."
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior pings you: \"CPU is at 60% and p99 just tripled. How is that possible?\" Three sentences.",
+   "points": [
+    "Something we wait on got slower, and by Little's Law that multiplied our requests in flight at the same traffic.",
+    "Those requests queue on a limited resource, a pool, lock or downstream, that is near 100% busy even though the CPU isn't.",
+    "Waiting time explodes like 1/(1−ρ) on <em>that</em> resource, so p99 blows up while the CPU graph, which was never the bottleneck, stays flat."
+   ],
+   "para": ""
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "ρ belongs to the bottleneck, not to your dashboard. Ask \"which queue?\" before \"how much CPU?\"",
+    "Export requests in flight per pool and per downstream; it is cheap and it moves first.",
+    "M/M/1 in one line: work clumps, only idle time clears clumps, and ρ says how much idle time is left.",
+    "Check the busiest second, not the 1-minute average; averages hide bursts.",
+    "Buy headroom on the bottleneck; headroom anywhere else is just a nicer-looking graph."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Every request in the three acts paid the database's price because every request went to the database. The cheapest capacity you'll ever buy is the request you never serve. Next: caching, and the three ways it blows up."
+  }
+ ],
+ "miss": [
+  "The cliff formula's ρ is the utilization of the bottleneck, which is often not the CPU you are graphing.",
+  "Perfectly regular traffic never queues; it is randomness plus thin slack that builds lines.",
+  "A 1-minute average can be calm while half-second bursts at 100% are making your p99."
+ ],
+ "sources": [],
+ "tags": [
+  "failure",
+  "queues"
+ ],
+ "cards": [
+  {
+   "q": "What does M/M/1 stand for, in plain words?",
+   "a": "Random arrivals, random service times, one worker. It is the simplest honest model of a server."
+  },
+  {
+   "q": "Why do random arrivals create queues even below 100% busy?",
+   "a": "Random arrivals clump, and only idle time clears a clump. As idle time shrinks, clumps pile onto each other."
+  },
+  {
+   "q": "CPU is at 60% but p99 tripled. Where is ρ near 1?",
+   "a": "On some other resource, like a connection pool, lock or downstream service. Waiting holds that resource but burns no CPU."
+  },
+  {
+   "q": "Why can a 1-minute average of 60% hide a saturation problem?",
+   "a": "The cliff happens moment by moment; half-second bursts at 100% create slow outliers that the average smooths away."
+  },
+  {
+   "q": "What cheap metric moves first when a downstream slows?",
+   "a": "Requests in flight per pool or per downstream, because Little's Law raises it the moment wait time rises."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "mm1-queue",
+   "term": "M/M/1 queue",
+   "def": "The simplest model of a server: random arrivals, random service times, one worker.",
+   "aka": [
+    "M/M/1",
+    "queueing model"
+   ]
+  },
+  {
+   "slug": "bottleneck",
+   "term": "bottleneck",
+   "def": "The resource in a chain that is closest to full; its utilization, not the CPU's, sets your waiting time.",
+   "aka": [
+    "bottleneck resource",
+    "saturated resource"
+   ]
+  }
+ ],
+ "line": "CPU isn't our bottleneck; let's graph requests in flight per pool and find the queue that's actually full."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Bedrock · AI infra and systems in 15 days",
+  "short_name": "Bedrock",
+  "description": "Fifteen days, about thirty minutes a day: AI infra and systems design, one short read at a time, with a daily review.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1c1c1f",
+  "theme_color": "#1c1c1f",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

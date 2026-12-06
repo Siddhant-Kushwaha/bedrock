@@ -1,0 +1,217 @@
+{
+ "id": "e07-statistics",
+ "part": "evals",
+ "title": "The five ideas of statistics you actually need",
+ "depth": "book",
+ "verified": true,
+ "promise": "Count your tasks, measure the noise, put a range on every number, hold everything else fixed, and compare task by task.",
+ "tags": [
+  "evals"
+ ],
+ "blocks": [
+  {
+   "t": "p",
+   "html": "Evals are experiments, and the statistics of experiments applies to them. Evan Miller's <a class=\"src\" href=\"https://arxiv.org/abs/2411.00640\" target=\"_blank\" rel=\"noopener\">“Adding Error Bars to Evals”</a> makes that case for model evals; here is the part you need to read results honestly."
+  },
+  {
+   "t": "h2",
+   "text": "7.1  n: how many tasks"
+  },
+  {
+   "t": "p",
+   "html": "Ten tasks is an anecdote with a spreadsheet. The fewer tasks, the more a score moves by luck, and the bigger a difference has to be before it means anything."
+  },
+  {
+   "t": "h2",
+   "text": "7.2  Noise: what a rerun gives"
+  },
+  {
+   "t": "refresh",
+   "term": "noise (variance)",
+   "from": "e02-words",
+   "html": "Noise is how much the number moves when you rerun the same eval and change nothing. Outputs vary from run to run, and a judge can even disagree with itself."
+  },
+  {
+   "t": "p",
+   "html": "Before believing a difference, rerun with nothing changed and see how far the number moves. Try it: two systems that are exactly as good as each other."
+  },
+  {
+   "t": "widget",
+   "w": "noise"
+  },
+  {
+   "t": "h2",
+   "text": "7.3  A range on every number: the bootstrap"
+  },
+  {
+   "t": "p",
+   "html": "The <a class=\"src\" href=\"https://projecteuclid.org/journals/annals-of-statistics/volume-7/issue-1/Bootstrap-Methods-Another-Look-at-the-Jackknife/10.1214/aos/1176344552.full\" target=\"_blank\" rel=\"noopener\">bootstrap</a> is a simple trick. Draw your tasks again at random, as many times as you like (1,000 is plenty). Each draw is the same size as your set, and the same task can be picked more than once. Recompute the number on each draw."
+  },
+  {
+   "t": "p",
+   "html": "The middle 95% of those numbers is your range. For a difference between two systems, recompute the difference on each draw. If its range includes zero, you don't have a winner yet. The try-it box above draws that range for every run."
+  },
+  {
+   "t": "h2",
+   "text": "7.4  Confounders: what else changed"
+  },
+  {
+   "t": "p",
+   "html": "A <b>confounder</b> is a second thing that changed alongside the one you're testing, so you can't tell which one moved the number."
+  },
+  {
+   "t": "callout",
+   "kind": "toy",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "A coding agent with a new prompt passes 12 points more tasks than the old one, and the bootstrap range is well clear of zero.",
+    "But the new run happened after someone fixed three flaky tests in the suite. Run the old prompt on the fixed suite and the gap shrinks to 1 point. The bootstrap was right about luck and blind to the fix."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "The bootstrap only measures luck; it can't see a confounder. To catch one, compare like with like (same tasks, same suite, same day), or change one thing at a time in the first place."
+  },
+  {
+   "t": "h2",
+   "text": "7.5  Compare task by task"
+  },
+  {
+   "t": "p",
+   "html": "When both systems ran on the same tasks, compare them task by task: who won each one? Miller's paper also recommends working with these per-question differences rather than comparing two averages."
+  },
+  {
+   "t": "p",
+   "html": "The simplest test of those wins is the <a class=\"src\" href=\"https://en.wikipedia.org/wiki/Sign_test\" target=\"_blank\" rel=\"noopener\">sign test</a>. If nothing really changed, each task is a coin flip. The test gives a number called <b>p</b>: the chance of seeing that many wins or more from coin flips alone. The usual bar is 5%: below p = 0.05, you call it a real difference."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Tasks compared",
+    "Wins needed to call it",
+    "As a share"
+   ],
+   "rows": [
+    [
+     "10",
+     "9",
+     "90%"
+    ],
+    [
+     "20",
+     "15",
+     "75%"
+    ],
+    [
+     "30",
+     "20",
+     "67%"
+    ],
+    [
+     "50",
+     "32",
+     "64%"
+    ],
+    [
+     "100",
+     "59",
+     "59%"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Read the first row twice. With 10 tasks, a change has to win 9 of them before the sign test calls it (p = 0.011). Winning 8 of 10 still gives p = 0.055, and 7 of 10 gives p = 0.17: a 70% win rate that proves nothing."
+  },
+  {
+   "t": "p",
+   "html": "Most real improvements are smaller than that bar. So the answer to a small set is more tasks or more tries per task, not more confidence."
+  },
+  {
+   "t": "drawer",
+   "sum": "The sign test in one paragraph",
+   "paras": [
+    "Count the tasks where B beat A, ignoring ties. If B were no better, each task would be a fair coin, and the chance of B winning w or more of n is the tail of the coin-flip distribution. Below 5% and you call it; above, you don't.",
+    "These thresholds are one-sided (you asked \"is B better?\" before looking). If you'd have reported a difference either way, double the p-value."
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "title": "Adding Error Bars to Evals",
+   "by": "Evan Miller, 2024",
+   "url": "https://arxiv.org/abs/2411.00640",
+   "note": "Evals as experiments; standard errors, clustered errors, paired question-level differences, power analysis."
+  },
+  {
+   "title": "Bootstrap methods: another look at the jackknife",
+   "by": "Bradley Efron, 1979",
+   "url": "https://projecteuclid.org/journals/annals-of-statistics/volume-7/issue-1/Bootstrap-Methods-Another-Look-at-the-Jackknife/10.1214/aos/1176344552.full",
+   "note": "The bootstrap."
+  },
+  {
+   "title": "Sign test",
+   "by": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Sign_test",
+   "note": "A test for consistent differences between pairs of observations."
+  }
+ ],
+ "minutes": 4,
+ "chapter": 7,
+ "kick": "statistics",
+ "line": "Count your tasks, measure the noise, put a range on every number, hold everything else fixed, and compare task by task.",
+ "cards": [
+  {
+   "q": "A change wins 7 of 10 tasks. Why does that prove nothing?",
+   "a": "If the change did nothing, 7 or more wins out of 10 still happens often from coin flips alone (p = 0.17). With 10 tasks a change needs 9 wins before the sign test calls it."
+  },
+  {
+   "q": "What does the bootstrap tell you, and what can't it see?",
+   "a": "Redrawing your tasks at random gives a range for a number from luck alone; if a difference's range includes zero, there is no winner yet. It can't see a confounder."
+  },
+  {
+   "q": "What is a confounder, and how do you avoid one?",
+   "a": "A second thing that changed alongside the one you tested, like a fixed test suite. Compare like with like, and change one thing at a time."
+  },
+  {
+   "q": "What does p mean in a sign test?",
+   "a": "The chance of seeing that many wins or more if the change did nothing and each task were a coin flip. Below 0.05 you call it a real difference."
+  },
+  {
+   "q": "Your set is small and the result is unclear. What helps?",
+   "a": "More tasks, or more tries per task. More confidence in the same small set does not."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "bootstrap",
+   "term": "Bootstrap",
+   "def": "Redrawing your tasks at random many times and recomputing the number each time, to get a range for it.",
+   "aka": []
+  },
+  {
+   "slug": "confounder",
+   "term": "Confounder",
+   "def": "A second thing that changed alongside the one you are testing, so you can't tell which one moved the number.",
+   "aka": []
+  },
+  {
+   "slug": "sign-test",
+   "term": "Sign test",
+   "def": "A test that counts the tasks where the new version won and lost, and asks how likely that split is if each task were a coin flip.",
+   "aka": []
+  },
+  {
+   "slug": "p-value",
+   "term": "p-value",
+   "def": "The chance of a result at least this strong if nothing had really changed.",
+   "aka": []
+  },
+  {
+   "slug": "one-sided-test",
+   "term": "One-sided test",
+   "def": "A test that asks only \"is B better?\", decided before looking; if you would report a difference either way, double the p-value.",
+   "aka": []
+  }
+ ]
+}

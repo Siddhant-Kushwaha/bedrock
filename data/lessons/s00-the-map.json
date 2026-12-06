@@ -1,0 +1,277 @@
+{
+ "id": "s00-the-map",
+ "part": "start",
+ "title": "The map of AI infra",
+ "depth": "gist",
+ "verified": true,
+ "promise": "Every layer from the GPU to the agent, and which ones you must own deeply.",
+ "tags": [
+  "case-studies",
+  "gpu-basics",
+  "inference",
+  "agents-harness"
+ ],
+ "gut": [
+  {
+   "q": "A team's chatbot slows down under load. The dashboard says the GPU is at <strong>100% utilization</strong>. What does that number actually tell you?",
+   "opts": [
+    {
+     "html": "The GPU's compute is fully used; you need more GPUs",
+     "correct": false
+    },
+    {
+     "html": "Some kernel was running for the whole sample period; it says nothing about how much of the chip that kernel used",
+     "correct": true
+    },
+    {
+     "html": "Memory is full, so requests are queueing",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "A <strong>kernel</strong> is one small program the GPU runs, such as one step of the model's math. <a class=\"src\" href=\"https://docs.nvidia.com/deploy/nvidia-smi/index.html\">NVIDIA's own definition</a> of the utilization number in <code>nvidia-smi</code> (the standard GPU monitoring tool) is the percent of time during which <em>one or more kernels was executing</em>.",
+    "One small kernel running nonstop reads as 100%, even if most of the chip sits idle. So \"100%\" is a busy signal, not a capacity signal. The first core lesson and its deep dives teach you to check real capacity on a napkin."
+   ]
+  },
+  {
+   "q": "Which of these is <strong>not</strong> usually the AI infra engineer's job?",
+   "opts": [
+    {
+     "html": "Deciding how many requests one GPU serves at once",
+     "correct": false
+    },
+    {
+     "html": "Choosing the model's training data and architecture",
+     "correct": true
+    },
+    {
+     "html": "Keeping a long agent run inside its context window and budget",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Data and architecture belong to research. Infra owns everything that turns a trained model into a fast, cheap, reliable product, and, in training, everything that keeps thousands of GPUs busy and alive.",
+    "Requests per GPU is a serving decision. Keeping an agent inside what the model can read at once (its context window) and inside its budget is harness work. Both are squarely infra."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture two engineers looking at the same slow chatbot. One opens the model's prompt. The other opens the GPU dashboard, then the gateway's rate-limit logs, then the trace of one slow request (the step-by-step record of where its time went). They find the answer quickly: every request re-sends a very long system prompt that could have been cached.",
+    "The second engineer isn't smarter. They carry a map: which layer can cause which symptom, and where to look first. This path builds that map, starting where you work every day, at the request, and going down only as far as you need."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Six layers, one request"
+  },
+  {
+   "t": "p",
+   "html": "Follow a single chat message on its way to an answer. It enters an <strong>application</strong>: a RAG pipeline (one that fetches documents and adds them to the prompt) or an agent loop (a model calling tools until the job is done). Then it passes through a <strong>platform</strong>: a gateway that checks your rate limit and picks a model."
+  },
+  {
+   "t": "p",
+   "html": "Next it lands on a <strong>serving engine</strong>: the software that runs the model and groups your request with many others so the GPU stays busy. Finally it runs as math on <strong>silicon</strong>: GPU cores pulling the model's numbers out of the chip's own fast memory. Behind all of that sit <strong>training</strong>, where the model was made, and <strong>the pod</strong>, the boxes and cables that let many GPUs act as one."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 420\" role=\"img\" aria-label=\"Six layers of AI infra, from silicon up to the application\" style=\"color:var(--ink)\"><text x=\"60\" y=\"49.0\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".45\" transform=\"rotate(-90 60 204)\" text-anchor=\"middle\">CLOSER TO THE USER</text><g><rect x=\"110\" y=\"18\" width=\"540\" height=\"50\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\"0.1\" stroke=\"var(--acc)\" stroke-opacity=\"0.9\" stroke-dasharray=\"\"/><text x=\"130\" y=\"40\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Application</text><text x=\"130\" y=\"59\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">RAG, agents and their harness, evals, tracing, guardrails</text><text x=\"640\" y=\"48\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"var(--acc)\" fill-opacity=\"1\">OWN IT</text></g><g><rect x=\"110\" y=\"80\" width=\"540\" height=\"50\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\"0.1\" stroke=\"var(--acc)\" stroke-opacity=\"0.9\" stroke-dasharray=\"\"/><text x=\"130\" y=\"102\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Platform</text><text x=\"130\" y=\"121\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">gateways, rate limits, routing, quotas, cost, Kubernetes</text><text x=\"640\" y=\"110\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"var(--acc)\" fill-opacity=\"1\">OWN IT</text></g><g><rect x=\"110\" y=\"142\" width=\"540\" height=\"50\" rx=\"12\" fill=\"var(--acc)\" fill-opacity=\"0.1\" stroke=\"var(--acc)\" stroke-opacity=\"0.9\" stroke-dasharray=\"\"/><text x=\"130\" y=\"164\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Serving</text><text x=\"130\" y=\"183\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">batching, KV cache, quantization, engines like vLLM</text><text x=\"640\" y=\"172\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"var(--acc)\" fill-opacity=\"1\">OWN IT</text></g><g><rect x=\"150\" y=\"204\" width=\"460\" height=\"50\" rx=\"12\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.35\" stroke-dasharray=\"5 5\"/><text x=\"170\" y=\"226\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Training</text><text x=\"170\" y=\"245\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">parallelism, sharded optimizers, checkpoints, fine-tuning</text><text x=\"600\" y=\"234\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\"0.5\">KNOW THE GIST</text></g><g><rect x=\"150\" y=\"266\" width=\"460\" height=\"50\" rx=\"12\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.35\" stroke-dasharray=\"5 5\"/><text x=\"170\" y=\"288\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">The pod</text><text x=\"170\" y=\"307\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">NVLink inside a box, InfiniBand or Ethernet between boxes</text><text x=\"600\" y=\"296\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\"0.5\">KNOW THE GIST</text></g><g><rect x=\"150\" y=\"328\" width=\"460\" height=\"50\" rx=\"12\" fill=\"none\" fill-opacity=\"0\" stroke=\"currentColor\" stroke-opacity=\"0.35\" stroke-dasharray=\"5 5\"/><text x=\"170\" y=\"350\" font-family=\"Fraunces, serif\" font-size=\"19\" fill=\"currentColor\">Silicon</text><text x=\"170\" y=\"369\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">GPU cores, HBM memory, the bandwidth between them</text><text x=\"600\" y=\"358\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\"0.5\">KNOW THE GIST</text></g><path d=\"M70 370 V 30\" stroke=\"currentColor\" stroke-opacity=\".3\" marker-end=\"url(#ar)\"/><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"5\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".4\"/></marker></defs></svg>",
+   "caption": "The layers, top to bottom. Solid: own these, because almost every production problem lands in one of them. Dashed: know the gist, enough to do the napkin math and talk to the people who own them. The names inside each box are a preview; each one gets its own lesson when you need it."
+  },
+  {
+   "t": "p",
+   "html": "The trick to the whole field is that the layers leak. A choice at the top shows up as a cost at the bottom. A longer system prompt in the application is more memory per request in serving, which is fewer requests per GPU, which is a bigger bill on the platform. An AI infra engineer is the person who can follow that chain in both directions."
+  },
+  {
+   "t": "h2",
+   "text": "One prompt change, followed all the way down"
+  },
+  {
+   "t": "p",
+   "html": "Here is that chain with real numbers. You'll earn each one in the first core lesson, so for now follow the steps rather than the arithmetic."
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "The model",
+     "A 7-billion-parameter model has seven billion learned numbers. In 16-bit each takes 2 bytes, so it needs 14 GB. It runs on one H100 GPU with <a class=\"src\" href=\"https://www.nvidia.com/en-us/data-center/h100/\">80 GB of memory</a>."
+    ],
+    [
+     "Each conversation",
+     "Every conversation also keeps a <strong>KV cache</strong>: the model's working memory of everything said so far. For this model it's <a class=\"src\" href=\"https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/\">about 0.5 MB per token</a> (a token is a chunk of text, roughly a word), so a 4,096-token chat holds about 2 GB."
+    ],
+    [
+     "How many fit",
+     "That leaves 66 GB beside the weights: room for about 30 such conversations at once (33 if every gigabyte went to cache)."
+    ],
+    [
+     "The product change",
+     "Now every conversation gets a 10,000-token system prompt. That's about 5 GB more cache each, before the user types a word, so each conversation holds about 7 GB and only 9 fit."
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Same model, same GPU, under a third of the users. To serve the same people you'd need more than three times the GPUs (33 ÷ 9 ≈ 3.7). Nobody touched the infrastructure. Prompt caching and prefix sharing exist to undo exactly that, and you'll meet both."
+  },
+  {
+   "t": "h2",
+   "text": "What to own, and what to know the gist of"
+  },
+  {
+   "t": "p",
+   "html": "You can't be deep everywhere, and you don't need to be. The layers you must own are the ones where everyday decisions get made and everyday incidents happen:"
+  },
+  {
+   "t": "take",
+   "title": "Own these",
+   "items": [
+    "<strong>The application's infra.</strong> Context and prompt caching, the agent harness (the loop, the tools, the sandbox), retrieval and vector search, tracing and evals.",
+    "<strong>Serving.</strong> Batching, the KV cache, quantization, engines, and why the first token and the next tokens behave like different workloads.",
+    "<strong>The platform.</strong> Gateways, rate limits, routing, autoscaling, and the cost of a token."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "For the other three layers, the gist is enough. For <strong>silicon</strong>, that means memory size, bandwidth and compute as numbers you can put on a napkin, not chip design. For <strong>training at frontier scale</strong>, it means knowing why a model gets split across many GPUs, without having run that yourself. For <strong>the pod</strong>, it means knowing why the links between GPUs matter, without being a network engineer."
+  },
+  {
+   "t": "drawer",
+   "sum": "The names you'll hear in those three layers",
+   "paras": [
+    "Training splits the work in three main ways. <strong>Data parallelism</strong> gives each GPU different data. <strong>Tensor parallelism</strong> splits each layer of the model across GPUs. <strong>Pipeline parallelism</strong> puts different layers on different GPUs.",
+    "In the pod, <strong>NVLink</strong> joins GPUs inside one box, and <strong>InfiniBand</strong> or Ethernet joins the boxes. On the chip, the fast memory is called <strong>HBM</strong> (high-bandwidth memory).",
+    "Kernel writing, hand-tuning the small programs a GPU runs, sits further out still: worth recognising, rarely your job."
+   ]
+  },
+  {
+   "t": "quiz",
+   "q": "A product manager asks why the new 200-page \"knowledge\" system prompt made the bill jump, when \"it's just text.\" Which layer explains it?",
+   "opts": [
+    {
+     "html": "Application only: prompts are an app concern",
+     "correct": false
+    },
+    {
+     "html": "All the way down: more tokens per request means more GPU work and memory per request, so fewer requests fit on each GPU",
+     "correct": true
+    },
+    {
+     "html": "Platform only: the gateway charges per request",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Every token of prompt has to be processed by the model on every request unless it is cached, and the work it creates lives in GPU memory while the request runs. Longer prompts mean fewer requests per GPU, and that is the bill.",
+    "That chain, from a product choice down to the hardware and back up to the cost, is the core skill of this path. Lesson after lesson, you will learn to do it with numbers."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "How this path works"
+  },
+  {
+   "t": "p",
+   "html": "One lane of <strong>core lessons</strong>, in order. Each read is five to ten minutes and opens with a <strong>gut check</strong>: two or three predictions aimed at the part people usually get wrong. If you already know a topic, prove it in a minute, read the short list of what people who know it still miss, and move on. If you miss a prediction, the read is right there."
+  },
+  {
+   "t": "p",
+   "html": "The order follows your day: one model call, then context, agents and their harness, retrieval, evals and tracing, then serving your own models, the platform and its costs, and case files. The core lessons give you the gist of what sits underneath (tokens, the math a model does, GPU memory, training) in a paragraph or two."
+  },
+  {
+   "t": "p",
+   "html": "When you want the mechanics, each core lesson ends with <strong>deep dives</strong>: optional reads on GPUs, model math, the KV cache, attention, interconnects and training at scale. They sit in the path right after the lesson they deepen, but Next always takes you to the next core lesson. A last part, the <strong>systems refresher</strong>, holds classic systems design (queues, caching, replication, consistency) for when a lesson leans on it."
+  },
+  {
+   "t": "p",
+   "html": "When a lesson leans on an idea from an earlier one, a small <strong>refresher</strong> sits right before it, closed. Open it if you need the reminder; skip it if you don't."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "The rule for every lesson",
+   "paras": [
+    "Every number in these lessons comes from a source you can open: the paper, the vendor's documentation, or the engineering post. They are listed at the end of each read. If a figure has no source, the lesson says so."
+   ]
+  }
+ ],
+ "line": "\"Before we add GPUs, let's find which layer is actually slow. A busy GPU and a full GPU are different things.\"",
+ "miss": [
+  "\"GPU utilization\" in nvidia-smi only means some kernel was running; it is not how much of the chip was used.",
+  "Choices at the top (prompt length, number of agent steps) are costs at the bottom (memory per request, requests per GPU).",
+  "Training and serving are different jobs with different bottlenecks; most product teams live in serving."
+ ],
+ "sources": [
+  {
+   "title": "Mastering LLM techniques: inference optimization (KV cache size)",
+   "by": "NVIDIA",
+   "url": "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/",
+   "note": "Llama 2 7B, 16-bit: about 2 GB of KV cache for 4,096 tokens, i.e. about 0.5 MB per token."
+  },
+  {
+   "title": "nvidia-smi documentation: the definition of GPU utilization",
+   "by": "NVIDIA",
+   "url": "https://docs.nvidia.com/deploy/nvidia-smi/index.html",
+   "note": "\"Percent of time over the past sample period during which one or more kernels was executing on the GPU.\""
+  },
+  {
+   "title": "NVIDIA H100 Tensor Core GPU",
+   "by": "NVIDIA",
+   "url": "https://www.nvidia.com/en-us/data-center/h100/",
+   "note": "H100 SXM: 80 GB of GPU memory."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why can a GPU show 100% utilization while most of the chip sits idle?",
+   "a": "nvidia-smi's utilization only measures the share of time some kernel was running. One small kernel running nonstop reads as 100%."
+  },
+  {
+   "q": "How does a longer system prompt turn into a bigger bill?",
+   "a": "Every prompt token adds KV-cache memory to every conversation, so fewer conversations fit on each GPU. Fewer users per GPU means more GPUs for the same traffic."
+  },
+  {
+   "q": "Which three layers should an AI infra engineer own deeply, and why those?",
+   "a": "The application's infra, serving and the platform. That's where everyday decisions get made and everyday incidents happen."
+  },
+  {
+   "q": "What is \"knowing the gist\" of silicon, training and the pod good enough for?",
+   "a": "Doing the napkin math and talking with the people who own those layers. You need the numbers and the reasons, not chip design."
+  },
+  {
+   "q": "A system is slow. What's the first question the map makes you ask?",
+   "a": "Which layer is actually slow? A busy GPU, a full GPU, a rate limit and a bloated prompt are different problems with different fixes."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "kernel",
+   "term": "Kernel",
+   "def": "One small program the GPU runs, such as one step of a model's math.",
+   "aka": [
+    "GPU kernel",
+    "CUDA kernel"
+   ]
+  },
+  {
+   "slug": "gpu-utilization",
+   "term": "GPU utilization",
+   "def": "The share of time some kernel was running on the GPU, which says nothing about how much of the chip it used.",
+   "aka": [
+    "GPU util"
+   ]
+  },
+  {
+   "slug": "serving-engine",
+   "term": "Serving engine",
+   "def": "The software that runs a model and groups many requests together so the GPU stays busy.",
+   "aka": [
+    "inference engine",
+    "inference server"
+   ]
+  }
+ ]
+}

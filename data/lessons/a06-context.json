@@ -1,0 +1,326 @@
+{
+ "id": "a06-context",
+ "part": "context",
+ "title": "Context engineering",
+ "depth": "gist",
+ "verified": true,
+ "promise": "What fills the window, what to cut, and when to summarize.",
+ "tags": [
+  "agents-harness",
+  "caching"
+ ],
+ "gut": [
+  {
+   "q": "An agent has a 200,000-token context window and is 150,000 tokens into a task. Is it as good at using what's in there as it was at 10,000?",
+   "opts": [
+    {
+     "html": "Yes: anything inside the window is equally available",
+     "correct": false
+    },
+    {
+     "html": "No: as the context grows, the model's ability to recall information from it goes down",
+     "correct": true
+    },
+    {
+     "html": "Better: more context always means more to work with",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents\">Anthropic</a> calls this <strong>context rot</strong>: as the number of tokens in the window increases, the model's ability to accurately recall information from that context decreases. Their conclusion: treat context \"as a finite resource with diminishing marginal returns.\"",
+    "A bigger window is a bigger budget, not free space."
+   ]
+  },
+  {
+   "q": "A sub-agent, a helper the main agent starts for one job, spends tens of thousands of tokens searching a codebase. What should it hand back?",
+   "opts": [
+    {
+     "html": "Its full transcript, so nothing is lost",
+     "correct": false
+    },
+    {
+     "html": "A condensed summary, often 1,000 to 2,000 tokens",
+     "correct": true
+    },
+    {
+     "html": "Only a yes or no",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "That's the point of a sub-agent: it burns its own clean window on the exploration and returns \"only a condensed, distilled summary of its work (often 1,000-2,000 tokens)\" (<a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents\">Anthropic</a>). The main agent's window stays for the main job."
+   ]
+  },
+  {
+   "q": "You connect an agent to five MCP servers (services that hand an agent its tools) with 80 tools between them. Before the user says anything, what has that cost?",
+   "opts": [
+    {
+     "html": "Nothing until a tool is called",
+     "correct": false
+    },
+    {
+     "html": "Context on every request: most MCP clients load all tool definitions into the window upfront",
+     "correct": true
+    },
+    {
+     "html": "Only a one-time setup delay",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "<a class=\"src\" href=\"https://www.anthropic.com/engineering/code-execution-with-mcp\">Anthropic</a>: \"Most MCP clients load all tool definitions upfront directly into context,\" and those descriptions take window space, \"increasing response time and costs.\" Every request pays for every tool, used or not."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture an agent, a model that calls tools in a loop until a job is done, two hours into a long task. Its window is full of old file listings, search results it no longer needs and twenty versions of the same test output. It starts ignoring an instruction from the start of the session and repeating work it already did.",
+    "The model didn't get worse. The context did. Deciding what goes into the window, what stays and what leaves is now its own job, and for agents it's most of the job."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The window is a budget"
+  },
+  {
+   "t": "p",
+   "html": "The <strong>context window</strong> is everything the model reads on one call: instructions, tool definitions, the conversation so far, all counted in tokens up to a fixed maximum."
+  },
+  {
+   "t": "p",
+   "html": "<a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents\">Anthropic</a> draws the line this way: prompt engineering is about writing good instructions; <strong>context engineering</strong> is curating and maintaining the best set of tokens in that window, across the whole run. In an agent, most of those tokens aren't written by you at all: they're tool definitions, tool results and the history of the loop."
+  },
+  {
+   "t": "p",
+   "html": "And more isn't better. Needle-in-a-haystack tests, which hide one fact in a long prompt and ask for it back, found what Anthropic calls <strong>context rot</strong>: recall falls as the window fills."
+  },
+  {
+   "t": "p",
+   "html": "The <a class=\"src\" href=\"https://arxiv.org/abs/2307.03172\">\"Lost in the Middle\" paper</a> found performance \"significantly degrades when models must access relevant information in the middle of long contexts.\" So the goal is the one in Anthropic's guide: the smallest possible set of high-signal tokens that gets the outcome."
+  },
+  {
+   "t": "h2",
+   "text": "What fills it"
+  },
+  {
+   "t": "p",
+   "html": "Four things, in roughly the order they pile up. First the <strong>system prompt</strong>. Then the <strong>tool definitions</strong>: each tool's name, description and input schema, <a class=\"src\" href=\"https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview\">all counted as input tokens</a>. Using tools at all also adds a small built-in system prompt (286 tokens on Sonnet 5.5 and Opus 5.5)."
+  },
+  {
+   "t": "p",
+   "html": "Then the <strong>history</strong> of the conversation. And finally <strong>tool results</strong>, which are usually the biggest: every intermediate result passes through the model, and <a class=\"src\" href=\"https://www.anthropic.com/engineering/code-execution-with-mcp\">Anthropic's example</a> is a two-hour meeting transcript adding about 50,000 tokens."
+  },
+  {
+   "t": "p",
+   "html": "Tools are where teams overspend first. <a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents\">Anthropic</a> names \"bloated tool sets that cover too much functionality\" as one of the most common failures, and gives a test worth stealing: if a human engineer can't say for sure which tool to use in a situation, the model can't either. Fewer tools, with little overlap, beat a big menu."
+  },
+  {
+   "t": "p",
+   "html": "It gets worse with <strong>MCP</strong>, the open standard for plugging tool servers into an agent; the next lesson takes it apart. Most MCP clients load every tool definition upfront. <a class=\"src\" href=\"https://www.anthropic.com/engineering/code-execution-with-mcp\">Anthropic's fix</a> was to let the agent explore the tools as code and load only what it needs."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 220\" role=\"img\" aria-label=\"150,000 tokens with all tool definitions and results in context, 2,000 with code execution\" style=\"color:var(--ink)\"><text x=\"216\" y=\"66\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".8\">every tool definition and result</text><text x=\"216\" y=\"82\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".5\">through the model</text><rect x=\"230\" y=\"50\" width=\"400.0\" height=\"38\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.4\"><title>150,000 tokens</title></rect><text x=\"640.0\" y=\"75\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"currentColor\">150,000 tokens</text><text x=\"216\" y=\"136\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".8\">only what it needs</text><text x=\"216\" y=\"152\" text-anchor=\"end\" font-family=\"Inter Tight, sans-serif\" font-size=\"12\" fill=\"currentColor\" fill-opacity=\".5\">loaded as code</text><rect x=\"230\" y=\"120\" width=\"5.3\" height=\"38\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.9\"><title>2,000 tokens</title></rect><text x=\"245.3\" y=\"145\" font-family=\"JetBrains Mono, monospace\" font-size=\"12.5\" fill=\"var(--acc)\">2,000 tokens</text><text x=\"230\" y=\"206\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".6\">Same task. Anthropic: a time and cost saving of 98.7%.</text></svg>",
+   "caption": "Anthropic's code-execution-with-MCP example: instead of loading every tool definition and passing every intermediate result through the model, the agent explores the tools as code and loads only what it needs. 150,000 tokens became 2,000."
+  },
+  {
+   "t": "h2",
+   "text": "Four ways to keep it lean"
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 300\" role=\"img\" aria-label=\"Four ways to keep the context window lean: clear and compact, take notes, delegate to sub-agents, load just in time\" style=\"color:var(--ink)\"><rect x=\"40\" y=\"40\" width=\"250\" height=\"220\" rx=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\".4\"/><text x=\"165.0\" y=\"28\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10.5\" letter-spacing=\"1.5\" fill=\"currentColor\" fill-opacity=\".6\">THE WINDOW</text><rect x=\"50\" y=\"50\" width=\"230\" height=\"28\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.55\"/><text x=\"62\" y=\"69.0\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">system + tools</text><rect x=\"50\" y=\"84\" width=\"230\" height=\"54\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.3\"/><text x=\"62\" y=\"116.0\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">history</text><rect x=\"50\" y=\"144\" width=\"230\" height=\"64\" rx=\"6\" fill=\"currentColor\" fill-opacity=\"0.18\"/><text x=\"62\" y=\"181.0\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\">old tool results</text><rect x=\"50\" y=\"214\" width=\"230\" height=\"30\" rx=\"6\" fill=\"var(--acc)\" fill-opacity=\"0.9\"/><text x=\"62\" y=\"234.0\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"var(--bg)\">the task now</text><path d=\"M304 62 H336\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"346\" y=\"60\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Clear and compact</text><text x=\"346\" y=\"80\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">drop old tool results; summarise, start fresh with the summary</text><path d=\"M304 118 H336\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"346\" y=\"116\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Take notes</text><text x=\"346\" y=\"136\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">write progress to a file; read it back later</text><path d=\"M304 174 H336\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"346\" y=\"172\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Delegate</text><text x=\"346\" y=\"192\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">a sub-agent explores in its own window, returns a short summary</text><path d=\"M304 230 H336\" stroke=\"var(--acc)\" stroke-width=\"1.5\"/><text x=\"346\" y=\"228\" font-family=\"Fraunces, serif\" font-size=\"18\" fill=\"currentColor\">Load just in time</text><text x=\"346\" y=\"248\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".62\">keep paths and queries, fetch the content when needed</text></svg>",
+   "caption": "A schematic, not measurements: what typically fills the window, and the four moves from Anthropic's context-engineering guide."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Clear and compact.</strong> The lightest move is clearing old tool results the agent no longer needs. The heavier one is <strong>compaction</strong>: when a conversation nears the limit, summarise it and start a new window with the summary."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Take notes.</strong> The agent regularly writes notes to something outside the window (a file, a memory tool) and reads them back later. Long-running coding agents use a progress file plus git history for exactly this; that's a later lesson."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Delegate.</strong> A <strong>sub-agent</strong>, a helper agent started for one focused job, gets a clean window, may spend tens of thousands of tokens on it, and returns <a class=\"src\" href=\"https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents\">a summary of about 1,000 to 2,000</a>. You trade more total tokens for a cleaner main window."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Load just in time.</strong> Keep lightweight identifiers (file paths, stored queries, links) in the window and fetch the content with a tool only when it's needed. <a class=\"src\" href=\"https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills\">Agent Skills</a>, Anthropic's packaged instructions for agents, apply the same idea: at startup the agent loads only each skill's name and description, and reads the full skill file when a task calls for it."
+  },
+  {
+   "t": "refresh",
+   "term": "Prefix",
+   "from": "a01-prompt-caching",
+   "html": "The start of a prompt, up to some point. A cache hit needs it to match token for token, so a change early on makes everything after it a miss."
+  },
+  {
+   "t": "quiz",
+   "q": "Your agent compacts its history every 50 turns. Right after each compaction, the bill per call jumps for a while. Why?",
+   "opts": [
+    {
+     "html": "Summaries are billed at a higher rate",
+     "correct": false
+    },
+    {
+     "html": "Compaction rewrote the history, so the cached prefix after the system prompt no longer matches and has to be written again",
+     "correct": true
+    },
+    {
+     "html": "The model thinks harder after a summary",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Prompt caching needs an identical prefix. Compaction, and clearing old tool results, change earlier messages, so everything from the first changed message on misses the cache and is written again.",
+    "It's still usually worth it. Compact deliberately, at natural breaks, and not a little bit on every turn."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The infra side of context"
+  },
+  {
+   "t": "refresh",
+   "term": "Prefill and the KV cache",
+   "from": "k01-one-call",
+   "html": "Prefill is the model reading the whole prompt before the first token, so longer prompts mean a later first token. The KV cache is the memory every token holds on the GPU while the conversation runs."
+  },
+  {
+   "t": "p",
+   "html": "Context decisions show up everywhere you've been so far. Every token in the window is prefill work and KV-cache memory (What happens in one model call). Every token that changes early breaks the cache (Prompt caching). So the context strategy is a cost and latency strategy: stable things first and cached, bulky tool output kept out or cleared, exploration pushed into sub-agents, and compaction at deliberate points."
+  },
+  {
+   "t": "take",
+   "items": [
+    "Context is a finite budget with diminishing returns: recall falls as the window fills.",
+    "Tool definitions and tool results usually dominate it. Fewer, non-overlapping tools; keep bulky results out of the window.",
+    "Four moves: clear and compact, take notes outside the window, delegate to sub-agents that return 1,000 to 2,000 tokens, load just in time.",
+    "Rewriting history (compaction, clearing) breaks the cached prefix from that point; do it at deliberate breaks."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A team wants to \"fix\" their agent's forgetfulness by moving to a model with a 1-million-token window. What do you tell them?",
+   "points": [
+    "A bigger window is a bigger budget, not better recall: Anthropic's context-rot finding is that recall falls as the window fills, and middle-of-context information is the most often lost.",
+    "Look at what's filling the window first. Usually it's tool definitions and old tool results; clearing, compaction, notes and sub-agents fix forgetfulness more cheaply than a bigger window."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next on the path: the agent harness itself, the loop that calls the model, runs the tools and decides what goes into the window next."
+  }
+ ],
+ "line": "\"The window is a budget, not a bucket. Before we buy a bigger one, let's see what's in it: usually tool definitions and old tool results.\"",
+ "miss": [
+  "Recall degrades as the window fills (context rot), and information in the middle of long contexts is the most often missed.",
+  "Most MCP clients load every tool definition into every request; tools cost tokens before they're called.",
+  "A sub-agent spends more tokens in total; the win is a clean main window, not a smaller bill.",
+  "Compaction and tool-result clearing break the cached prefix from the first changed message."
+ ],
+ "sources": [
+  {
+   "title": "Effective context engineering for AI agents",
+   "by": "Anthropic, 29 Sep 2025",
+   "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+   "note": "Definitions; context rot; \"finite resource with diminishing marginal returns\"; compaction, tool-result clearing, note-taking, sub-agents (summaries often 1,000-2,000 tokens), just-in-time identifiers; bloated tool sets."
+  },
+  {
+   "title": "Code execution with MCP: building more efficient agents",
+   "by": "Anthropic, 4 Nov 2025",
+   "url": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+   "note": "Clients load all tool definitions upfront; intermediate results pass through the model (about 50,000 tokens for a 2-hour meeting); 150,000 → 2,000 tokens, 98.7%."
+  },
+  {
+   "title": "Equipping agents for the real world with Agent Skills",
+   "by": "Anthropic, 16 Oct 2025",
+   "url": "https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills",
+   "note": "Progressive disclosure: name and description at startup, full SKILL.md when needed."
+  },
+  {
+   "title": "Tool use overview",
+   "by": "Anthropic (Claude API docs)",
+   "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview",
+   "note": "Tool names, descriptions and schemas count as input tokens; tool-use system prompt 286 tokens on Sonnet 5.5 and Opus 5.5 (read 5 Dec 2026)."
+  },
+  {
+   "title": "Lost in the Middle: How Language Models Use Long Contexts",
+   "by": "Liu et al., 2023",
+   "url": "https://arxiv.org/abs/2307.03172",
+   "note": "Performance \"significantly degrades when models must access relevant information in the middle of long contexts\"."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why isn't a bigger context window the fix for an agent that forgets?",
+   "a": "Recall falls as the window fills (context rot), and facts in the middle are missed most. A bigger window is a bigger budget, not better recall."
+  },
+  {
+   "q": "What usually fills an agent's window fastest?",
+   "a": "Tool results, then tool definitions. Every intermediate result passes through the model unless the harness keeps it out."
+  },
+  {
+   "q": "What does a sub-agent cost, and what does it win?",
+   "a": "It spends more tokens in total, in its own clean window. The main agent gets back a short summary, often 1,000 to 2,000 tokens, instead of the whole exploration."
+  },
+  {
+   "q": "Why do the calls right after a compaction cost more?",
+   "a": "Compaction rewrites earlier messages, so the cached prefix stops matching from the first changed message. That part has to be written to the cache again."
+  },
+  {
+   "q": "What does \"load just in time\" mean for an agent?",
+   "a": "Keep light pointers such as file paths or stored queries in the window. Fetch the content with a tool only when the task needs it."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "context-window",
+   "term": "Context window",
+   "def": "Everything the model reads on one call, counted in tokens up to a fixed maximum.",
+   "aka": [
+    "context length"
+   ]
+  },
+  {
+   "slug": "context-engineering",
+   "term": "Context engineering",
+   "def": "Choosing and maintaining what goes into the model's window across a whole run, not only writing the prompt.",
+   "aka": []
+  },
+  {
+   "slug": "context-rot",
+   "term": "Context rot",
+   "def": "The drop in a model's ability to recall what's in its window as the window fills.",
+   "aka": []
+  },
+  {
+   "slug": "compaction",
+   "term": "Compaction",
+   "def": "Summarising a conversation that nears the window limit and continuing in a fresh window from the summary.",
+   "aka": [
+    "context compaction"
+   ]
+  },
+  {
+   "slug": "sub-agent",
+   "term": "Sub-agent",
+   "def": "A helper agent started for one focused job in its own clean window, returning only a short summary.",
+   "aka": [
+    "subagent",
+    "child agent"
+   ]
+  },
+  {
+   "slug": "just-in-time-context",
+   "term": "Just-in-time loading",
+   "def": "Keeping light pointers like file paths in the window and fetching the content only when it's needed.",
+   "aka": [
+    "progressive disclosure",
+    "load just in time"
+   ]
+  }
+ ]
+}

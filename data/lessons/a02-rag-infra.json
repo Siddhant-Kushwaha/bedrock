@@ -1,0 +1,389 @@
+{
+ "id": "a02-rag-infra",
+ "part": "retrieval",
+ "title": "RAG: retrieve, then generate",
+ "depth": "deep",
+ "verified": true,
+ "promise": "Chunking, hybrid search, reranking and contextual retrieval: where answers go missing before the model sees them.",
+ "tags": [
+  "rag-vector"
+ ],
+ "gut": [
+  {
+   "q": "Your assistant must answer from 120 pages of product docs. What should you build first?",
+   "opts": [
+    {
+     "html": "A vector database and a chunking pipeline",
+     "correct": false
+    },
+    {
+     "html": "Put all 120 pages in the prompt and cache it",
+     "correct": true
+    },
+    {
+     "html": "Fine-tune the model on the docs",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Anthropic's rule of thumb: if the knowledge base is under about 200,000 tokens, roughly 500 pages, <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">include all of it in the prompt</a>. Prompt caching makes that faster and cheaper.",
+    "Retrieval earns its complexity once the corpus outgrows the window."
+   ]
+  },
+  {
+   "q": "A user searches support docs for the error code <code>TS-999</code>. Which search is most likely to find the exact page?",
+   "opts": [
+    {
+     "html": "Embedding search, because it understands meaning",
+     "correct": false
+    },
+    {
+     "html": "Keyword search, because it matches the exact string",
+     "correct": true
+    },
+    {
+     "html": "They do equally well",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "This is <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">Anthropic&#39;s own example</a>: embeddings find text about error codes in general and can miss the exact one. A keyword index matches the string itself.",
+    "That's why good retrievers run both."
+   ]
+  },
+  {
+   "q": "Your RAG bot answered wrong, and the right paragraph exists in your docs. What do you check first?",
+   "opts": [
+    {
+     "html": "Whether the model followed the system prompt",
+     "correct": false
+    },
+    {
+     "html": "Whether the right paragraph was among the chunks the model was given",
+     "correct": true
+    },
+    {
+     "html": "Whether a bigger model gets it right",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "It's the cheapest check and it splits the problem in two. If the paragraph wasn't in the prompt, no prompt change or bigger model can fix it: it's a search bug."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "paras": [
+    "Picture a support assistant that answers from 3,000 help articles. A customer asks whether they can get a refund on an annual plan after 45 days. The assistant says no, refunds end at 30 days, and sounds sure of it.",
+    "The policy says otherwise. Further down the billing page, a paragraph reads: “After that, they’re refunded pro rata.”",
+    "“They” means annual plans, but the paragraph never says so, and the search never connected it to the question. The model answered well from what it was shown; the answer went missing before the model saw anything."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "RAG is a search engine in front of a model"
+  },
+  {
+   "t": "p",
+   "html": "Retrieval-augmented generation, or RAG, was named in a <a class=\"src\" href=\"https://arxiv.org/abs/2005.11401\">2020 paper</a> that paired a language model with a searchable index of Wikipedia passages. The idea hasn't changed. Before the model answers, your code searches your own documents and pastes the best matches into the prompt. The model writes, but the search decides what it can know."
+  },
+  {
+   "t": "p",
+   "html": "So RAG is two pipelines. Indexing runs ahead of time: it splits documents into <strong>chunks</strong>, passages of usually <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">no more than a few hundred tokens</a>, and turns each into an <strong>embedding</strong>, a list of numbers that places text by meaning, so passages that mean similar things land close together. The query pipeline runs on every question: search, keep the best chunks, put them in the prompt, generate."
+  },
+  {
+   "t": "refresh",
+   "term": "The context window",
+   "from": "a06-context",
+   "html": "Everything the model sees on a call must fit in its window, and recall falls as the window fills. Retrieval is one way to decide what earns a place in it."
+  },
+  {
+   "t": "figure",
+   "svg": "<svg viewBox=\"0 0 760 330\" role=\"img\" aria-label=\"RAG as two pipelines. Indexing runs ahead of time: documents are split into chunks, embedded and stored. The query pipeline runs per question: search, rerank, place in the prompt, generate. Four numbered points mark where answers go missing: splitting, searching, the rerank cut and placement in the prompt.\" style=\"color:var(--ink)\"><defs><marker id=\"a02arr\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10z\" fill=\"currentColor\" fill-opacity=\".6\"/></marker></defs><text x=\"20\" y=\"30\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".55\">INDEXING · AHEAD OF TIME</text><rect x=\"20\" y=\"45\" width=\"140\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"90.0\" y=\"68\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Documents</text><text x=\"90.0\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">help articles</text><path d=\"M160 71 H 196\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"200\" y=\"45\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"275.0\" y=\"68\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Split into chunks</text><text x=\"275.0\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">a few hundred tokens</text><path d=\"M350 71 H 386\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"390\" y=\"45\" width=\"150\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"465.0\" y=\"68\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Embed + index</text><text x=\"465.0\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">meaning · exact words</text><path d=\"M540 71 H 576\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"580\" y=\"45\" width=\"160\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"660.0\" y=\"68\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">The index</text><text x=\"660.0\" y=\"85\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">chunk · vector · text</text><circle cx=\"345\" cy=\"45\" r=\"11\" fill=\"var(--acc)\"/><text x=\"345\" y=\"49\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"var(--bg)\">1</text><path d=\"M660 97 V 150\" stroke=\"currentColor\" stroke-opacity=\".35\" stroke-dasharray=\"4 4\"/><text x=\"20\" y=\"180\" font-family=\"JetBrains Mono, monospace\" font-size=\"11\" fill=\"currentColor\" fill-opacity=\".55\">QUERY · EVERY QUESTION</text><rect x=\"20\" y=\"195\" width=\"120\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"80.0\" y=\"218\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Question</text><path d=\"M140 221 H 166\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"170\" y=\"195\" width=\"160\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"250.0\" y=\"218\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Search both ways</text><text x=\"250.0\" y=\"235\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">top 150</text><path d=\"M330 221 H 356\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"360\" y=\"195\" width=\"120\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"420.0\" y=\"218\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Rerank</text><text x=\"420.0\" y=\"235\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">keep top 20</text><path d=\"M480 221 H 506\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"510\" y=\"195\" width=\"110\" height=\"52\" rx=\"10\" fill=\"currentColor\" fill-opacity=\".06\" stroke=\"currentColor\" stroke-opacity=\".35\"/><text x=\"565.0\" y=\"218\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Prompt</text><text x=\"565.0\" y=\"235\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".6\">best first</text><path d=\"M620 221 H 646\" stroke=\"currentColor\" stroke-opacity=\".5\" stroke-width=\"1.4\" marker-end=\"url(#a02arr)\"/><rect x=\"650\" y=\"195\" width=\"90\" height=\"52\" rx=\"10\" fill=\"var(--acc)\" fill-opacity=\".08\" stroke=\"var(--acc)\" stroke-opacity=\".8\"/><text x=\"695.0\" y=\"218\" text-anchor=\"middle\" font-family=\"Inter Tight, sans-serif\" font-size=\"13.5\" fill=\"currentColor\">Model</text><circle cx=\"325\" cy=\"195\" r=\"11\" fill=\"var(--acc)\"/><text x=\"325\" y=\"199\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"var(--bg)\">2</text><circle cx=\"475\" cy=\"195\" r=\"11\" fill=\"var(--acc)\"/><text x=\"475\" y=\"199\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"var(--bg)\">3</text><circle cx=\"615\" cy=\"195\" r=\"11\" fill=\"var(--acc)\"/><text x=\"615\" y=\"199\" text-anchor=\"middle\" font-family=\"JetBrains Mono, monospace\" font-size=\"11.5\" font-weight=\"700\" fill=\"var(--bg)\">4</text><text x=\"660\" y=\"140\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".5\">search reads the index</text><text x=\"20\" y=\"292\" font-family=\"Inter Tight, sans-serif\" font-size=\"12.5\" fill=\"currentColor\" fill-opacity=\".8\">1 chunk loses its subject   ·   2 wrong kind of search   ·   3 ranked below the cut   ·   4 lost in the middle</text><text x=\"740\" y=\"318\" text-anchor=\"end\" font-family=\"JetBrains Mono, monospace\" font-size=\"10\" fill=\"currentColor\" fill-opacity=\".4\">ALL FOUR HAPPEN BEFORE THE MODEL READS A WORD</text></svg>",
+   "caption": "Two pipelines, and four places an answer goes missing before the model reads a word. Each section below closes one."
+  },
+  {
+   "t": "h2",
+   "text": "First, check you need retrieval at all"
+  },
+  {
+   "t": "refresh",
+   "term": "Prompt caching",
+   "from": "a01-prompt-caching",
+   "html": "The provider keeps the processed form of a prompt's exact prefix, and later calls that start with the same bytes pay a small fraction of the input price for it. Stable content goes first, changing content last."
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's rule of thumb: under about 200,000 tokens of knowledge, roughly 500 pages, <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">put all of it in the prompt</a> and cache it. No index, no chunking, nothing to go stale. Retrieval earns its complexity when the corpus outgrows the window, or changes too often to rebuild a prompt."
+  },
+  {
+   "t": "h2",
+   "text": "Leak 1: chunks forget what they're about"
+  },
+  {
+   "t": "p",
+   "html": "Chunk size is a trade. Big chunks carry their context but blur the match; small chunks match sharply but lose their subject, like the paragraph that says “they” instead of “annual plans”. In <a class=\"src\" href=\"https://www.trychroma.com/research/evaluating-chunking\">Chroma&#39;s 2024 tests</a>, chunking choices alone changed how much of the relevant text the search found by up to 9%. A common default, 800-token chunks with 400 tokens of overlap, scored slightly below average."
+  },
+  {
+   "t": "p",
+   "html": "Anthropic's fix is <strong>contextual retrieval</strong>. Before indexing, a model reads each chunk alongside its whole document and writes <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">50 to 100 tokens</a> saying where the chunk sits, which are added to the front of the chunk. Their example turns “The company's revenue grew by 3% over the previous quarter” into a chunk that first names the company and the quarter. With prompt caching they priced the one-time cost at <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">$1.02 per million document tokens</a>, at September 2024 prices."
+  },
+  {
+   "t": "quiz",
+   "q": "The paragraph “After that, they’re refunded pro rata” never comes back for “annual plan refund after 45 days”. Which fix targets the cause?",
+   "opts": [
+    {
+     "html": "Retrieve 50 chunks instead of 20",
+     "correct": false
+    },
+    {
+     "html": "Add a line to the chunk at indexing time saying it's from the annual-plan refund section",
+     "correct": true
+    },
+    {
+     "html": "Use a bigger model to generate the answer",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The chunk contains neither the words nor the meaning of the question; its subject lives in a heading further up the page. Putting that context into the chunk makes it findable by both kinds of search.",
+    "Retrieving more only hopes it squeaks in. A bigger model never sees it."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Leak 2: one kind of search misses what the other finds"
+  },
+  {
+   "t": "p",
+   "html": "Embedding search matches meaning, which is great for “how do I get my money back” and weak on exact strings. Searching for the error code TS-999, <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">embeddings can return text about error codes in general</a> and miss the exact one. Keyword search catches it, usually with BM25, a ranking function that scores chunks by the exact words they share with the question."
+  },
+  {
+   "t": "p",
+   "html": "So production retrievers run both and merge the lists, which is called <strong>hybrid search</strong>. A common merge is <a class=\"src\" href=\"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion\">reciprocal rank fusion</a>, which scores each chunk by its position in each list, so you never compare a keyword score with an embedding score. Postgres can do both halves in one database: <a class=\"src\" href=\"https://github.com/pgvector/pgvector\">full-text search beside pgvector</a>, the Postgres extension for vector search."
+  },
+  {
+   "t": "drawer",
+   "sum": "How reciprocal rank fusion scores a chunk",
+   "paras": [
+    "Each list adds 1 / (k + rank) for every chunk it returns, and a chunk's score is the sum. <a class=\"src\" href=\"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion\">Elasticsearch&#39;s default k is 60</a>.",
+    "A chunk ranked 1st by keywords and 3rd by embeddings scores 1/61 + 1/63 ≈ 0.0323. A chunk ranked 1st by only one list scores 1/61 ≈ 0.0164. Agreement between the two searches wins, and since only positions count, you can merge any two retrievers without tuning their scores against each other."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Leak 3: the right chunk ranks 40th"
+  },
+  {
+   "t": "p",
+   "html": "Search is fast because it's rough. A <strong>reranker</strong> is a second, slower model that reads the question and each candidate chunk together and scores how well the chunk answers it. The pattern is fetch wide, cut late: Anthropic pulled the <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">top 150 chunks, reranked them and passed the top 20</a> to the model."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Anthropic's retriever",
+    "Right chunk missing from the top 20",
+    "Failures cut"
+   ],
+   "rows": [
+    [
+     "Embeddings only (baseline)",
+     "5.7%",
+     "–"
+    ],
+    [
+     "+ contextual embeddings",
+     "3.7%",
+     "35%"
+    ],
+    [
+     "+ contextual keyword search (hybrid)",
+     "2.9%",
+     "49%"
+    ],
+    [
+     "+ reranking",
+     "1.9%",
+     "67%"
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Read the table as a stack. Each fix closes a different leak, and the gains add up. The measure itself is worth copying: the share of questions where the relevant chunk was <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">not in the top 20</a>, checked before any answer is generated."
+  },
+  {
+   "t": "h2",
+   "text": "Leak 4: where it lands in the prompt"
+  },
+  {
+   "t": "p",
+   "html": "Even a retrieved chunk can be overlooked. A 2023 study found models use information best when it sits <a class=\"src\" href=\"https://arxiv.org/abs/2307.03172\">at the beginning or end of a long context</a>, and noticeably worse in the middle. Anthropic found 20 chunks beat 5 or 10 in <a class=\"src\" href=\"https://www.anthropic.com/engineering/contextual-retrieval\">their tests</a>, but every extra chunk pushes others toward the middle and costs input tokens on every call. Put the strongest chunks first, and measure the count rather than guess it."
+  },
+  {
+   "t": "h2",
+   "text": "The pipeline you're signing up to run"
+  },
+  {
+   "t": "steps",
+   "items": [
+    [
+     "Measure retrieval on its own.",
+     "Keep questions paired with the chunk that answers each, and track how often it lands in the top 20. Answer quality alone can't tell you which leak you have."
+    ],
+    [
+     "Log what the model saw.",
+     "Store the IDs of the chunks in every prompt, so a wrong answer traces back to a missing chunk or a misread one."
+    ],
+    [
+     "Treat the index as a copy of your data.",
+     "When a document changes or is deleted, its chunks must change too, or the bot keeps quoting last year's policy."
+    ],
+    [
+     "Filter by permission at query time.",
+     "Search only what this user may read. Never rely on the prompt to hide a chunk the user shouldn't see."
+    ],
+    [
+     "Re-embed everything when the embedding model changes.",
+     "Vectors from different models <a class=\"src\" href=\"https://www.mongodb.com/docs/voyageai/tutorials/migrate-embedding-model/\">aren&#39;t comparable</a>, even with the same number of dimensions, so an upgrade means a full re-index and a fresh run of your retrieval set."
+    ]
+   ]
+  },
+  {
+   "t": "take",
+   "items": [
+    "RAG is two pipelines: indexing (chunk, embed, store) and query (search, rerank, place, generate). Most of the fixes live before the model reads anything.",
+    "Under about 200,000 tokens of knowledge, skip retrieval and put it all in a cached prompt.",
+    "Chunks lose their subject; contextual retrieval writes it back in at indexing time.",
+    "Run keyword and embedding search together, fetch wide, rerank, and pass a measured number of chunks with the best first.",
+    "Measure retrieval separately from answers, and re-embed everything when the embedding model changes."
+   ]
+  },
+  {
+   "t": "gen",
+   "q": "A product manager asks why the bot answered wrong when the right policy is in the docs. Explain in three sentences.",
+   "points": [
+    "The model only sees what our search hands it, and for this question the right paragraph never made it into the prompt.",
+    "The paragraph didn't name its own subject, and we only searched by meaning, so neither its words nor its meaning matched the question.",
+    "We'll add document context to every chunk, run keyword search beside embeddings with a reranker, and track how often the right chunk lands in the top 20."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Next: the store under all this. What an index of embeddings costs in memory, how HNSW and IVF skip most of the work, and when Postgres is enough."
+  }
+ ],
+ "line": "“Before we change the model or the prompt, show me whether the right chunk was in the top 20. If it wasn't, this is a search bug.”",
+ "miss": [
+  "When the right document exists and the answer is still wrong, check the chunks the model actually saw before touching the prompt.",
+  "Embeddings alone miss exact strings such as IDs, error codes and product codes. Keyword search isn't legacy; it's half of a good retriever.",
+  "Changing the embedding model means re-embedding the whole corpus. Old and new vectors can't share an index."
+ ],
+ "sources": [
+  {
+   "title": "Introducing Contextual Retrieval",
+   "by": "Anthropic, 19 Sep 2024",
+   "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+   "note": "200,000-token / 500-page rule; chunks of a few hundred tokens; 50–100 tokens of context; $1.02 per million document tokens; TS-999 example; top-20 failure rates 5.7% → 3.7% (35%), 2.9% (49%), 1.9% (67%); top 150 reranked to 20; 20 chunks beat 5 and 10; metric is 1 minus recall@20."
+  },
+  {
+   "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+   "by": "Lewis et al., 2020 (NeurIPS)",
+   "url": "https://arxiv.org/abs/2005.11401",
+   "note": "The paper that named RAG: a generator paired with a retriever over Wikipedia passages."
+  },
+  {
+   "title": "Evaluating Chunking Strategies for Retrieval",
+   "by": "Smith and Troynikov, Chroma, 3 Jul 2024",
+   "url": "https://www.trychroma.com/research/evaluating-chunking",
+   "note": "Strategies differ by up to 9% in recall; 800-token chunks with 400 overlap scored slightly below average. Small dataset (about 472 queries)."
+  },
+  {
+   "title": "Reciprocal rank fusion",
+   "by": "Elastic (Elasticsearch docs)",
+   "url": "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion",
+   "note": "score += 1 / (k + rank); rank_constant defaults to 60."
+  },
+  {
+   "title": "Lost in the Middle: How Language Models Use Long Contexts",
+   "by": "Liu et al., 2023",
+   "url": "https://arxiv.org/abs/2307.03172",
+   "note": "Performance is highest when relevant information is at the beginning or end of the context and degrades in the middle."
+  },
+  {
+   "title": "Migrate to a new embedding model",
+   "by": "MongoDB / Voyage AI docs",
+   "url": "https://www.mongodb.com/docs/voyageai/tutorials/migrate-embedding-model/",
+   "note": "Embeddings from different models aren't comparable; regenerate the whole corpus even when dimensions match."
+  },
+  {
+   "title": "pgvector README",
+   "by": "pgvector (GitHub)",
+   "url": "https://github.com/pgvector/pgvector",
+   "note": "Hybrid search with Postgres full-text search, merged by reciprocal rank fusion or a cross-encoder."
+  }
+ ],
+ "cards": [
+  {
+   "q": "Why does contextual retrieval help both keyword and embedding search?",
+   "a": "It writes the chunk's missing subject (which document, which section) into the chunk before indexing. Both searches then have the words and meaning they need to match the question."
+  },
+  {
+   "q": "What is “fetch wide, cut late”?",
+   "a": "Pull many candidates with fast search (Anthropic used 150), then let a slower reranker that reads question and chunk together choose the few the model sees (they used 20)."
+  },
+  {
+   "q": "When should you skip retrieval entirely?",
+   "a": "When the whole knowledge base fits in the prompt, under about 200,000 tokens by Anthropic's rule of thumb. Cache it and there's no index to build or keep fresh."
+  },
+  {
+   "q": "Why merge keyword and embedding results by rank rather than by score?",
+   "a": "Their scores sit on different scales that can't be compared. Rank fusion uses only positions, so chunks that both searches rank highly come out on top."
+  },
+  {
+   "q": "Your team adopts a better embedding model. What has to happen?",
+   "a": "Re-embed the entire corpus with the new model and re-run your retrieval test set. Vectors from different models aren't comparable."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "chunk",
+   "term": "Chunk",
+   "def": "A passage cut from a document, usually a few hundred tokens, that is indexed and retrieved as one unit.",
+   "aka": [
+    "chunks",
+    "passage"
+   ]
+  },
+  {
+   "slug": "embedding",
+   "term": "Embedding",
+   "def": "A list of numbers a model produces for a piece of text, placed so that texts with similar meaning sit close together.",
+   "aka": [
+    "embeddings",
+    "embedding vector"
+   ]
+  },
+  {
+   "slug": "hybrid-search",
+   "term": "Hybrid search",
+   "def": "Running keyword search (such as BM25) and embedding search together and merging the results, so both exact strings and meaning get found.",
+   "aka": [
+    "BM25",
+    "keyword search",
+    "reciprocal rank fusion"
+   ]
+  },
+  {
+   "slug": "reranker",
+   "term": "Reranker",
+   "def": "A slower model that reads the question and each candidate chunk together and re-orders the candidates by how well they answer it.",
+   "aka": [
+    "reranking",
+    "cross-encoder"
+   ]
+  }
+ ]
+}

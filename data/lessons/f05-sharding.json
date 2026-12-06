@@ -1,0 +1,405 @@
+{
+ "id": "f05-sharding",
+ "part": "foundations",
+ "title": "Sharding",
+ "promise": "Split data across machines without minting hotspots, losing your queries, or dreading the resharding day.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "An IoT platform splits its readings table across 8 machines by key range, and the key is <code>timestamp + device_id</code>. At 3 p.m., where do the new writes land?",
+   "opts": [
+    {
+     "html": "Evenly across all 8: that's the point of splitting",
+     "correct": false
+    },
+    {
+     "html": "Almost all on one machine: whichever owns the newest range",
+     "correct": true
+    },
+    {
+     "html": "On each device's home machine, spread by device",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "Because the key starts with the timestamp, new rows sort into the highest range: one machine takes every write while 7 sit idle. Hashing would spread writes, but then \"last hour of readings\" has to ask all 8."
+   ]
+  },
+  {
+   "q": "You're splitting a chat app's <code>messages</code> table across machines. Which key keeps the query that matters most cheap?",
+   "opts": [
+    {
+     "html": "<code>user_id</code>: spreads load across senders",
+     "correct": false
+    },
+    {
+     "html": "<code>conversation_id</code>: keeps a chat's messages together",
+     "correct": true
+    },
+    {
+     "html": "<code>message_id</code>: perfectly even, no hotspot",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "The query that matters is \"load this conversation\". Split by <code>conversation_id</code> and a chat's messages sit on one machine: one round trip. By <code>message_id</code> you get perfect spread and every conversation read asks every machine."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "Foursquare, October 2010: <a class=\"src\" href=\"https://techcrunch.com/2010/10/05/foursquare-downtime\">down for about 11 hours</a>. <a class=\"src\" href=\"https://groups.google.com/g/mongodb-user/c/UoqU8ofp134\">Their check-in data in MongoDB was split by user across two machines.</a> Growth was uneven, and one machine's frequently used data outgrew its memory. Every request touching it fell to disk: microseconds became milliseconds, all at once.",
+    "Adding a third machine mid-incident didn't help fast enough. Moving data off the struggling machine left its memory fragmented, so it still needed all its RAM; they had to take it offline to compact it.",
+    "They had split the data in a sensible way. So what went wrong?"
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "replica",
+   "from": "f04-replication",
+   "html": "A replica is a full copy of the database. Copies add read capacity, but every copy still holds all the data and replays every write."
+  },
+  {
+   "t": "h2",
+   "text": "Splitting one dataset across machines"
+  },
+  {
+   "t": "p",
+   "html": "When the data or the writes outgrow one machine, you split the dataset. Each piece is a <strong>shard</strong>, and each machine holds some shards. The <strong>shard key</strong> is the column that decides which shard a row lives on."
+  },
+  {
+   "t": "p",
+   "html": "There are two basic ways to cut. <strong>Range sharding</strong> keeps keys in sorted order and gives each shard a contiguous slice, like A–F, G–M. A query for a range of keys (<code>WHERE ts BETWEEN …</code>) touches one or two shards."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Hash sharding</strong> runs the key through a hash function and uses the result to pick a shard. Keys spread almost perfectly evenly, but a range query now has to ask every shard."
+  },
+  {
+   "t": "figure",
+   "img": "ch05-0",
+   "caption": "The same data, two cuts: range keeps scans cheap and risks a hot shard; hash spreads load and makes scans expensive. You're choosing which query stays cheap."
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "The obvious key, an auto-increment id or <code>created_at</code>, is the <em>worst</em> range key. Keys that only go up send every new row to the last shard, so one machine takes all the writes.",
+    "Hashing those keys spreads the writes, but throws away the ordering that made them useful."
+   ]
+  },
+  {
+   "t": "refresh",
+   "term": "hot key",
+   "from": "f03-caching",
+   "html": "A hot key is one key so popular that the single machine holding it saturates while the rest stay idle."
+  },
+  {
+   "t": "h2",
+   "text": "The celebrity nobody planned for"
+  },
+  {
+   "t": "p",
+   "html": "Perfect hashing spreads <em>keys</em> evenly. It does nothing about uneven <em>load</em>. One account with tens of millions of followers, or one giant customer, lives entirely on the shard that owns its key, pinning that machine while the others idle."
+  },
+  {
+   "t": "p",
+   "html": "Hashing gives each key a home; it can't split one key's traffic. The fixes: <strong>salt</strong> the hot key into <code>key#1…N</code> and spread its writes (gathering them on read), split the hot entity into smaller ones, or serve it through a separate path in the app."
+  },
+  {
+   "t": "p",
+   "html": "Plan the celebrity before the celebrity arrives, because you can't re-split a single key at 2 a.m. The Case Files lesson shows Twitter's version."
+  },
+  {
+   "t": "h2",
+   "text": "Where did my other queries go?"
+  },
+  {
+   "t": "p",
+   "html": "Queries by the shard key stay one hop. Every <em>other</em> query just lost its easy index. There are two ways back, and both cost something."
+  },
+  {
+   "t": "p",
+   "html": "A <strong>local index</strong> means each shard indexes only its own rows. A query by any other field has to ask every shard and merge the answers, called <strong>scatter/gather</strong>, and it is only as fast as the slowest shard."
+  },
+  {
+   "t": "p",
+   "html": "A <strong>global index</strong> is a separate index, itself split by the field you search on. You look up the index first, then fetch the row: one extra hop. It's usually updated in the background, so it can briefly be stale."
+  },
+  {
+   "t": "figure",
+   "img": "ch05-1",
+   "caption": "Local index: ask every shard and wait for the slowest. Global index: one extra hop, possibly a little stale."
+  },
+  {
+   "t": "h2",
+   "text": "Resharding day"
+  },
+  {
+   "t": "p",
+   "html": "The naive scheme is <code>hash(key) mod N</code>, where N is the number of shards. Change N from 8 to 9 and the remainder changes for nearly every key, so <em>almost all your data moves at once</em>, competing with live traffic when you can least afford it."
+  },
+  {
+   "t": "p",
+   "html": "<strong>Consistent hashing</strong> places both keys and machines on a ring; a key belongs to the next machine clockwise. Add a machine and it takes over only the arc just before it, so about 1/N of keys move and the rest stay put."
+  },
+  {
+   "t": "figure",
+   "img": "ch05-2",
+   "caption": "Under mod N a resize moves nearly everything; on the ring, a change moves only one machine's arcs."
+  },
+  {
+   "t": "drawer",
+   "sum": "Virtual nodes",
+   "paras": [
+    "With one spot per machine on the ring, the keys that move all come from one neighbor. <strong>Virtual nodes</strong> give each machine many small arcs, so moved keys come evenly from everyone."
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Many systems go further and <strong>pre-split</strong>: create far more logical partitions than machines on day one, say 4,096 partitions on 8 machines. Growing then means moving whole partitions between machines; no key ever changes partition."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud: why does going from N to N+1 shards move nearly every key under <code>hash(key) mod N</code>, but only about 1/N of keys on a consistent-hashing ring?",
+   "points": [
+    "With <code>mod N</code>, changing N changes the divisor, so almost every key's remainder changes and the mapping is rebuilt wholesale.",
+    "On the ring, a key's owner is the next machine clockwise; a new machine only takes the arc between itself and its predecessor.",
+    "Every key outside that arc has the same next machine as before, so it never moves.",
+    "Virtual nodes cut each machine into many arcs, so the moved keys come evenly from all machines (see the drawer above)."
+   ],
+   "para": ""
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "When a shard is melting, adding capacity feels like the fix. Mid-incident, it isn't: moving data uses the same disks and network that are already saturated, so throughput <em>drops further</em> before it recovers.",
+    "Capacity is a decision you make weeks before the spike, not during it."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "The shard key is a product decision"
+  },
+  {
+   "t": "p",
+   "html": "Multi-tenant software makes this concrete. Split by <code>tenant_id</code> and each customer's data stays together, with cheap customer-wide queries, but a giant customer becomes a permanent hot shard."
+  },
+  {
+   "t": "p",
+   "html": "Split by <code>user_id</code> and load spreads evenly, but \"everything for this customer\" now asks every machine. There is no neutral key: you are choosing which query stays one hop. Pick the one you've promised to keep fast."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Strategy",
+    "Range queries",
+    "Even spread",
+    "Resharding pain"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Range",
+      "cls": ""
+     },
+     {
+      "html": "cheap: one shard",
+      "cls": ""
+     },
+     {
+      "html": "hot spots on keys that only go up",
+      "cls": ""
+     },
+     {
+      "html": "split hot ranges by hand",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Hash (mod N)",
+      "cls": ""
+     },
+     {
+      "html": "ask every shard",
+      "cls": ""
+     },
+     {
+      "html": "near-even",
+      "cls": ""
+     },
+     {
+      "html": "a resize moves almost everything",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Consistent hash + virtual nodes",
+      "cls": ""
+     },
+     {
+      "html": "ask every shard",
+      "cls": ""
+     },
+     {
+      "html": "near-even",
+      "cls": ""
+     },
+     {
+      "html": "moves ~1/N",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Lookup table",
+      "cls": ""
+     },
+     {
+      "html": "depends on placement",
+      "cls": ""
+     },
+     {
+      "html": "flexible: move any key",
+      "cls": ""
+     },
+     {
+      "html": "edit the table",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks why you pre-split into 4,096 logical partitions on day one when you own 8 machines. Give a three-sentence answer, then compare.",
+   "points": [
+    "Resharding is the risky part; pre-splitting turns it into moving whole partitions, so no key is ever rehashed.",
+    "4,096 partitions on 8 machines is 512 each; at 16 machines it's 256 each, and every key stays in the same partition.",
+    "The partition count is fixed cheaply up front, machines grow underneath it, and the partition-to-machine map is a small table we can edit online."
+   ],
+   "para": ""
+  },
+  {
+   "t": "refresh",
+   "term": "scale up",
+   "from": "f01-speed-limits-napkin-math",
+   "html": "Scaling up means moving to a bigger machine: more capacity with no new ways to fail."
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Shard on the query you must keep cheap; there is no neutral key.",
+    "Never range-shard on keys that only go up, like ids or timestamps.",
+    "Pre-split into far more partitions than machines, so resharding moves partitions, not keys.",
+    "Plan the celebrity in advance: you can salt or special-case a hot key, but you can't re-split one.",
+    "Add capacity before the spike; moving data mid-incident competes with the traffic.",
+    "Delay sharding while a bigger machine still works. It's hard to undo; caches and replicas aren't."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "Your data now lives on 8 machines. A user buys one item, and the order row, the stock row and the payment row land on three different shards. The next lesson asks what \"all or nothing\" can even mean now."
+  }
+ ],
+ "miss": [
+  "Even key spread is not even load; one celebrity key still lands on one machine.",
+  "Resharding with mod N moves nearly all the data at once; pre-splitting into many partitions avoids it.",
+  "Adding shards during an incident usually makes it worse before it makes it better."
+ ],
+ "sources": [
+  {
+   "title": "Foursquare downtime",
+   "by": "TechCrunch, 5 Oct 2010",
+   "url": "https://techcrunch.com/2010/10/05/foursquare-downtime",
+   "note": "Total downtime around 11 hours."
+  },
+  {
+   "title": "Foursquare outage post mortem",
+   "by": "Eliot Horowitz, mongodb-user list, 2010",
+   "url": "https://groups.google.com/g/mongodb-user/c/UoqU8ofp134",
+   "note": "Two shards by user id; one outgrew RAM; a third shard did not help due to fragmentation; offline compaction."
+  }
+ ],
+ "tags": [
+  "sharding"
+ ],
+ "cards": [
+  {
+   "q": "Why is a timestamp a bad range-shard key?",
+   "a": "Timestamps only go up, so every new row lands on the last shard and one machine takes all the writes."
+  },
+  {
+   "q": "Hash sharding spreads keys evenly. Why can one shard still melt?",
+   "a": "Even keys aren't even load: one very popular key lives on one shard. Salting or special-casing that key is the fix."
+  },
+  {
+   "q": "What does a query on a non-shard-key field cost with a local index?",
+   "a": "It has to ask every shard and merge the results, so it's only as fast as the slowest shard."
+  },
+  {
+   "q": "Why does consistent hashing move only about 1/N of keys when you add a machine?",
+   "a": "A new machine takes over only the arc just before it on the ring; every other key keeps the same owner."
+  },
+  {
+   "q": "Why pick the shard key from your most important query?",
+   "a": "Queries by the shard key stay one hop and everything else becomes scatter/gather, so the key decides which query stays cheap."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "shard",
+   "term": "shard",
+   "def": "One piece of a dataset that has been split across machines.",
+   "aka": [
+    "sharding"
+   ]
+  },
+  {
+   "slug": "shard-key",
+   "term": "shard key",
+   "def": "The column that decides which shard a row lives on, and so which queries stay one hop.",
+   "aka": [
+    "partition key"
+   ]
+  },
+  {
+   "slug": "range-vs-hash-sharding",
+   "term": "range vs hash sharding",
+   "def": "Range sharding keeps sorted slices together for cheap scans; hash sharding spreads keys evenly but makes scans ask every shard.",
+   "aka": [
+    "hash sharding"
+   ]
+  },
+  {
+   "slug": "scatter-gather",
+   "term": "scatter/gather",
+   "def": "Sending one query to every shard and merging the answers, which is as slow as the slowest shard.",
+   "aka": [
+    "fan-out query"
+   ]
+  },
+  {
+   "slug": "consistent-hashing",
+   "term": "consistent hashing",
+   "def": "Placing keys and machines on a ring so adding a machine moves only about 1/N of keys.",
+   "aka": [
+    "hash ring"
+   ]
+  }
+ ],
+ "line": "Before we pick a shard key, name the one query we've promised to keep fast; the key should serve that query."
+}

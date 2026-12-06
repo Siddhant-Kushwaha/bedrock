@@ -1,0 +1,447 @@
+{
+ "id": "f01-speed-limits-napkin-math",
+ "part": "foundations",
+ "title": "Speed Limits & Napkin Math",
+ "promise": "The dozen numbers that settle most architecture arguments before they start.",
+ "depth": "deep",
+ "origin": "scaling-atlas",
+ "verified": true,
+ "gut": [
+  {
+   "q": "Your service in Virginia makes 3 calls, one after another, to a service in Ireland, about 70 ms away there and back. What's the floor on your response time, before your code does any work at all?",
+   "opts": [
+    {
+     "html": "~15 ms: networks are fast now, encryption is the slow part",
+     "correct": false
+    },
+    {
+     "html": "~70 ms: the three calls share one connection",
+     "correct": false
+    },
+    {
+     "html": "~210 ms: physics doesn't negotiate",
+     "correct": true
+    }
+   ],
+   "explain": [
+    "One after another means you pay the round trip three times: 3 × 70 ms ≈ 210 ms, even if the remote side answers instantly. The fix is never faster code. It is fewer round trips: batch the three calls, or move the data next to the caller."
+   ]
+  },
+  {
+   "q": "Your product reaches 5 million daily users, each making about 20 requests a day. How much traffic should you plan for?",
+   "opts": [
+    {
+     "html": "~1,200 requests a second: that's what the arithmetic says",
+     "correct": false
+    },
+    {
+     "html": "~1,200 a second on average, but plan for several times that at the busiest minute",
+     "correct": true
+    },
+    {
+     "html": "~100,000 a second: better safe than sorry",
+     "correct": false
+    }
+   ],
+   "explain": [
+    "5M × 20 ÷ 86,400 seconds ≈ 1,160 requests a second, but nobody's traffic is flat. Evenings, push notifications and one viral moment stack up, so the honest plan is for a peak several times the average. Planning for 100× isn't safe, it's spending the budget you'll need for the problem you actually have."
+   ]
+  }
+ ],
+ "blocks": [
+  {
+   "t": "coldopen",
+   "tag": "Cold open",
+   "paras": [
+    "Design review, 6 p.m. The prompt on the whiteboard: \"10 million users by Q4.\" Within twenty minutes the board has microservices, Kafka, Kubernetes, three databases and a service mesh. Nobody has written down a single number.",
+    "Meanwhile, in the real world: in 2016 Stack Overflow served <a class=\"src\" href=\"https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/\">about 66 million page loads in a single day from 9 main web servers and 4 SQL Server machines</a>. Not because they were geniuses of distributed systems. Because they mostly refused to build one.",
+    "What did they know that the whiteboard didn't?"
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "Distance sets a speed limit your code can't beat"
+  },
+  {
+   "t": "p",
+   "html": "Every backend decision is quietly a bet about how long things take. Reading from memory takes about 100 nanoseconds. A <strong>round trip</strong> (sending a request to another machine and getting the answer back, often written RTT) takes about half a millisecond inside one datacenter, according to <a class=\"src\" href=\"https://static.googleusercontent.com/media/research.google.com/en//people/jeff/stanford-295-talk.pdf\">the \"numbers everyone should know\" in a Jeff Dean talk</a>."
+  },
+  {
+   "t": "p",
+   "html": "Across regions it gets much worse. Light in fiber travels at <a class=\"src\" href=\"https://en.wikipedia.org/wiki/Optical_fiber\">about 200,000 km a second</a>, roughly two-thirds of its speed in a vacuum, and it has to come back too. Between Virginia and Ireland, a round trip is <a class=\"src\" href=\"https://www.cloudping.co/\">about 70 ms</a>. No code change touches that number."
+  },
+  {
+   "t": "figure",
+   "img": "ch01-0",
+   "caption": "The ladder, log scale. Anything you can answer from memory is close to free; anything that crosses a region is a design decision."
+  },
+  {
+   "t": "p",
+   "html": "Two lessons fall out. First, a cache (a copy of data kept closer, usually in memory) isn't a small tweak; it lets you skip whole rungs of the ladder. Second, a <em>chatty</em> design, one that makes many small calls back and forth, costs nothing on your laptop and a lot across regions. The code doesn't change; the distance under it does."
+  },
+  {
+   "t": "drawer",
+   "sum": "Where these numbers come from, and how much to trust them",
+   "paras": [
+    "The ladder in the figure is rounded (its ~80 ms stands for a typical cross-region trip) to make the jumps easy to remember. The same-datacenter and memory numbers come from Jeff Dean's widely shared table; NVMe and disk numbers vary by device, so read them as orders of magnitude, not specs.",
+    "Inter-region times are measured continuously by sites like <a class=\"src\" href=\"https://www.cloudping.co/\">cloudping.co</a>. Look up your own pair of regions before an argument, not after."
+   ]
+  },
+  {
+   "t": "h2",
+   "text": "One machine does more than your instincts say"
+  },
+  {
+   "t": "p",
+   "html": "Hardware has got very fast, and many engineers' instincts haven't caught up. Treat the table below as rough orders of magnitude for one well-set-up machine, not as benchmarks. The right-hand column is what usually eats that capacity in practice."
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Component",
+    "Rough order of magnitude",
+    "What usually eats it"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Postgres, simple lookups by key",
+      "cls": ""
+     },
+     {
+      "html": "probably tens of thousands a second",
+      "cls": ""
+     },
+     {
+      "html": "joins, lock waits, data not in memory",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Postgres, complex queries",
+      "cls": ""
+     },
+     {
+      "html": "hundreds to thousands of times fewer",
+      "cls": ""
+     },
+     {
+      "html": "full table scans, sorts, one query per row in a loop",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Redis (in-memory store)",
+      "cls": ""
+     },
+     {
+      "html": "<a class=\"src\" href=\"https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/\">well over 100,000 simple operations a second</a>",
+      "cls": ""
+     },
+     {
+      "html": "big values, slow commands, one very popular key",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "NVMe SSD",
+      "cls": ""
+     },
+     {
+      "html": "<a class=\"src\" href=\"https://www.storagereview.com/news/micron-7450-ssd-announced\">roughly 500,000 to 1,000,000 random reads a second</a>",
+      "cls": ""
+     },
+     {
+      "html": "forcing every write to disk one at a time",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Network card",
+      "cls": ""
+     },
+     {
+      "html": "commonly 10–100 Gbit/s on servers",
+      "cls": ""
+     },
+     {
+      "html": "rarely the card; usually the cost of encoding your data",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "callout",
+   "kind": "anti",
+   "tag": "Counter-intuitive",
+   "paras": [
+    "You are not Google, and a distributed system starts out <em>worse</em> than one machine. Split one service into five and every function call (nanoseconds) becomes a network hop inside the datacenter (about half a millisecond): roughly 100,000 times slower.",
+    "On top of that you pay to encode and decode every argument, and you now have failures that didn't exist before. Distribution buys headroom and isolation <em>later</em>; it costs latency and complexity <em>immediately</em>."
+   ]
+  },
+  {
+   "t": "figure",
+   "img": "ch01-1",
+   "caption": "The split is sometimes right. But it is a purchase, not an upgrade."
+  },
+  {
+   "t": "gen",
+   "tag": "Make it yours",
+   "q": "Out loud, before revealing: why is the five-service version slower and more fragile <em>with no traffic at all</em>?",
+   "points": [
+    "Every in-process call became a network round trip: nanoseconds became about half a millisecond.",
+    "Arguments now get turned into bytes and back on both ends (serialization), which costs CPU a function call never paid.",
+    "New failure modes exist: the other service can be slow, half-dead or unreachable, so the caller needs timeouts and a retry policy, code that cannot exist in a single program.",
+    "Each hop adds its own slow outliers, and they compound across hops. The next lesson makes this precise."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Napkin math: find your real problem in 90 seconds"
+  },
+  {
+   "t": "p",
+   "html": "<strong>Napkin math</strong> is rough arithmetic, done before any design, that tells you which problem you actually have. Every capacity question comes down to four lines. Here is a photo-sharing app with 10 million daily active users."
+  },
+  {
+   "t": "callout",
+   "kind": "note",
+   "tag": "Example · made up to show the idea",
+   "paras": [
+    "The inputs (20 views and 2 uploads per user a day, 2 MB per photo, a peak of 5× average) are invented to show the method. Swap in your own."
+   ]
+  },
+  {
+   "t": "table",
+   "headers": [
+    "Step",
+    "Arithmetic",
+    "Result"
+   ],
+   "rows": [
+    [
+     {
+      "html": "Average reads",
+      "cls": ""
+     },
+     {
+      "html": "10M users × 20 views a day ÷ 86,400 seconds",
+      "cls": ""
+     },
+     {
+      "html": "~2,300 a second",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Peak reads",
+      "cls": ""
+     },
+     {
+      "html": "average × 5 (traffic bunches into busy hours and spikes)",
+      "cls": ""
+     },
+     {
+      "html": "~12,000 a second",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "Storage written",
+      "cls": ""
+     },
+     {
+      "html": "10M × 2 uploads × 2 MB",
+      "cls": ""
+     },
+     {
+      "html": "~40 TB a day",
+      "cls": ""
+     }
+    ],
+    [
+     {
+      "html": "The verdict",
+      "cls": ""
+     },
+     {
+      "html": "reads: a cache and one good database. Storage: <em>that's</em> the problem",
+      "cls": ""
+     },
+     {
+      "html": "move the files out of the database",
+      "cls": ""
+     }
+    ]
+   ]
+  },
+  {
+   "t": "p",
+   "html": "Ninety seconds of arithmetic just moved the whole design conversation. The read side is ordinary. The real problem is 40 TB of photos a day, which belongs in an <em>object store</em> (cheap storage for whole files, like S3) served through a <em>CDN</em> (servers near users that keep copies of popular files)."
+  },
+  {
+   "t": "p",
+   "html": "Notice the peak line. Plan for the <strong>peak</strong>, the busiest minute, not the average: real traffic bunches up, and the system has to survive its worst minute, not its typical one."
+  },
+  {
+   "t": "gen",
+   "tag": "Teach it back",
+   "q": "A junior asks: \"Only one Postgres box for a 10-million-user product? Seriously?\" Give your three-sentence answer, then compare.",
+   "points": [
+    "10 million daily users is roughly 2,000–12,000 requests a second, which one well-indexed database with a cache in front can plausibly handle.",
+    "One box means no network hops inside a transaction and no half-failed calls, so we skip whole categories of bugs until a number forces us to take them on.",
+    "When that number arrives, the next steps are well known (caching, read copies, then splitting the data, all later in this lane); starting distributed means paying for scale we don't have with complexity we can't afford."
+   ],
+   "para": ""
+  },
+  {
+   "t": "h2",
+   "text": "Scale up before you scale out"
+  },
+  {
+   "t": "p",
+   "html": "There are two ways to grow. <strong>Scaling up</strong> means buying a bigger machine. <strong>Scaling out</strong> means adding more machines and splitting the work between them."
+  },
+  {
+   "t": "p",
+   "html": "Scaling up adds capacity and no new ways to fail. Scaling out adds headroom you may need one day, and network hops and partial failures you pay for every day. So you scale up first, and scale out when a number says one box can't keep up."
+  },
+  {
+   "t": "take",
+   "title": "The architect's take",
+   "items": [
+    "Know the ladder. Every \"should we…\" starts with which rung you're on.",
+    "Napkin math before whiteboard boxes: find out which problem you actually have.",
+    "Plan for the peak minute, not the average.",
+    "Scale up before you scale out; a bigger box has no new failure modes.",
+    "Distribution is a purchase. Know the price, and pay it only when a number forces you."
+   ]
+  },
+  {
+   "t": "tease",
+   "html": "One box really does handle thousands of requests a second, until one Tuesday it crosses an invisible line and latency explodes with no deploy and no alarm. The next lesson shows you exactly where that line is."
+  }
+ ],
+ "miss": [
+  "A distributed system starts out slower and more fragile than one machine; distribution only pays off once a number outgrows the box.",
+  "Cross-region latency is fixed by physics, so a chatty design that is invisible on a laptop becomes the bottleneck in production.",
+  "Napkin math often moves the problem: the scary number (users) is fine, and a quiet one (storage per day) is the real design."
+ ],
+ "sources": [
+  {
+   "title": "Stack Overflow: The Architecture - 2016 Edition",
+   "by": "Nick Craver, 2016",
+   "url": "https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/",
+   "note": "66,294,789 page loads on 9 Feb 2016; 9 primary web servers; 4 SQL Servers."
+  },
+  {
+   "title": "Software Engineering Advice from Building Large-Scale Distributed Systems (Numbers Everyone Should Know)",
+   "by": "Jeff Dean, Google",
+   "url": "https://static.googleusercontent.com/media/research.google.com/en//people/jeff/stanford-295-talk.pdf",
+   "note": "Main memory reference 100 ns; round trip within same datacenter 500 µs."
+  },
+  {
+   "title": "Optical fiber",
+   "by": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Optical_fiber",
+   "note": "Signals in fiber travel at around 200,000 km/s, against ~300,000 km/s in a vacuum."
+  },
+  {
+   "title": "AWS inter-region latency",
+   "by": "cloudping.co",
+   "url": "https://www.cloudping.co/",
+   "note": "Measured latency between AWS regions; us-east-1 to eu-west-1 about 68 ms (P50, checked 6 Dec 2026)."
+  },
+  {
+   "title": "Redis benchmark",
+   "by": "Redis documentation",
+   "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/benchmarks/",
+   "note": "Example runs show ~180,000 SET requests a second without pipelining."
+  },
+  {
+   "title": "Micron 7450 SSD announced",
+   "by": "StorageReview",
+   "url": "https://www.storagereview.com/news/micron-7450-ssd-announced",
+   "note": "Datacenter NVMe: 530,000 to 1,000,000 random read IOPS (U.3/E1.S)."
+  }
+ ],
+ "tags": [
+  "napkin-math"
+ ],
+ "cards": [
+  {
+   "q": "Three calls in a row go from Virginia to Ireland. Why can't faster code fix the response time?",
+   "a": "Each call pays a round trip set by distance and the speed of light in fiber. The fix is fewer round trips: batch the calls or move the data closer."
+  },
+  {
+   "q": "Why is a five-service split slower than one service even with no traffic?",
+   "a": "Every function call becomes a network hop roughly 100,000 times slower, plus encoding costs and new failure modes that need timeouts and retries."
+  },
+  {
+   "q": "In the photo-app example, what did napkin math reveal?",
+   "a": "The reads fit one database with a cache; the real problem was about 40 TB of uploads a day, which needs an object store and a CDN."
+  },
+  {
+   "q": "Why plan capacity for the peak rather than the average?",
+   "a": "Traffic bunches into busy hours and spikes several times the average, and the system has to survive its worst minute, not its typical one."
+  },
+  {
+   "q": "Why scale up before scaling out?",
+   "a": "A bigger machine adds capacity without adding network hops or partial failures. Scaling out buys future headroom but charges complexity from day one."
+  }
+ ],
+ "terms": [
+  {
+   "slug": "round-trip-time",
+   "term": "round trip time",
+   "def": "How long it takes to send a request to another machine and get the reply back.",
+   "aka": [
+    "RTT",
+    "round trip"
+   ]
+  },
+  {
+   "slug": "napkin-math",
+   "term": "napkin math",
+   "def": "Rough arithmetic done before designing, to find out which problem you actually have.",
+   "aka": [
+    "back-of-the-envelope math",
+    "capacity estimate"
+   ]
+  },
+  {
+   "slug": "peak-load",
+   "term": "peak load",
+   "def": "The traffic in your busiest minute, often several times the daily average, which is what capacity must be planned for.",
+   "aka": [
+    "peak traffic",
+    "peak RPS"
+   ]
+  },
+  {
+   "slug": "scale-up",
+   "term": "scale up",
+   "def": "Grow by moving to a bigger machine, adding capacity without adding new ways to fail.",
+   "aka": [
+    "vertical scaling"
+   ]
+  },
+  {
+   "slug": "scale-out",
+   "term": "scale out",
+   "def": "Grow by adding more machines and splitting the work, which buys headroom at the cost of network hops and partial failures.",
+   "aka": [
+    "horizontal scaling"
+   ]
+  }
+ ],
+ "line": "Before we draw boxes, let's do the napkin math: which number actually forces this design?"
+}
