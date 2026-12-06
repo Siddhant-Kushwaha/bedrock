@@ -194,7 +194,9 @@ export function attachAsk({ root, host, doc, openDoc }) {
 
   /* ------------------------------------------------------------ bridge */
   async function ping() {
-    try { health = await api.health(); } catch { health = false; }
+    // the bridge lives on your own Mac: only the local copy of the site can reach it, so the public site never probes it
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) health = false;
+    else try { health = await api.health(); } catch { health = false; }
     paintFoot();
     return health;
   }
